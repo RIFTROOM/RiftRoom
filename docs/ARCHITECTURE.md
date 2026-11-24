@@ -208,6 +208,8 @@ export function createApp(config: AppConfig) {
 ```
 
 - Без DI-контейнера: явні фабрики й параметри. Обґрунтування — [ADR-0001](decisions/0001-architecture.md).
+- **Напрямок залежностей — від composition root до модулів:** `app/composition` імпортує фабрики модулів і адаптерів; модулі та їхні адаптери ніколи не імпортують `app/` (правило F3).
+- Адаптери можуть бути фабриками, що повертають об'єкт типу порту, або класами — відповідність порту перевіряє typecheck у composition root і контрактні тести (правило L7).
 - `createApp()` викликається **один раз** у `main.tsx`; модулі передаються в React через провайдери контексту.
 - У тестах той самий `createApp` збирається з fake-адаптерами.
 - Правило CI: `createRealtimeClient` і `createPlaybackModule` викликаються лише в `app/composition/**`, а `createPlaybackEngine` — лише всередині `modules/playback/playback.module.ts` (одиничність екземплярів, правило F6).
@@ -217,7 +219,7 @@ export function createApp(config: AppConfig) {
 Для гілки `mvp` ([MVP.md](MVP.md)) composition root може зібрати застосунок з **демо-адаптерами** тих самих портів (локальний каталог `local-audio`, локальний демо-чат, демо-профіль без паролів) замість мережевих.
 
 - Демо-адаптери живуть у `modules/*/infrastructure/demo/` і проходять ті самі контрактні тести портів, що й мережеві.
-- Вибір — конфігурацією збірки (`VITE_APP_MODE=demo`, окремий `adapters.demo.ts`); domain і application не знають про режим.
+- Вибір — конфігурацією збірки (`VITE_APP_MODE=demo`, окремий `app/composition/adapters.demo.ts`, який **імпортує** demo-адаптери модулів; demo-адаптери не імпортують composition root — правило F9); domain і application не знають про режим.
 - `PlaybackEngine`, `HtmlAudioDriver` і Workspace — ті самі, що в продукті; інваріанти одиничності й безперервності музики діють і в Demo.
 - Демо-код не потрапляє в production-бандл (перевірка в CI).
 
@@ -459,7 +461,7 @@ PlaybackEngine, RealtimeClient — не зачеплені (живуть поз�
 | Сховище | Дані |
 |---|---|
 | PostgreSQL | акаунти, сесії, профілі, дружба, повідомлення, треки, плейлисти, кімнати (метадані, ролі, черга, історія), **знімок відтворення кімнати** (write-behind), сповіщення |
-| Redis | **актуальний стан відтворення кімнат**, живі слухачі, presence, кеш сесій, rate limits, Socket.IO adapter, BullMQ |
+| Redis | **актуальний стан відтворення кімнат** і порядок їхньої активної черги, живі слухачі, presence, кеш сесій, rate limits, Socket.IO adapter, BullMQ |
 | Лише WebSocket | typing, реакції в кімнатах, зміни presence, знімки кімнат |
 
 Redis: `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (вимога BullMQ) → **кожен** кеш-ключ має TTL. Знімок кімнати при втраті Redis відновлюється з Postgres (кімната на паузі на останній позиції).

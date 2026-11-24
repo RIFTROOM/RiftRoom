@@ -166,7 +166,7 @@ Content-Security-Policy:
 ## 11. Ланцюжок постачання
 
 - `npm ci` у CI; один `package-lock.json`; заборона інших lockfile-ів.
-- npm 12: install-скрипти залежностей заборонені за замовчуванням, дозволи — `allowScripts` через PR ([TECH_STACK.md §9](TECH_STACK.md#9-install-скрипти-npm-12-allowscripts)); git- і tarball-залежності заборонені.
+- npm 12 (за документацією; практична перевірка — спайк Stage 1, [ADR-0002 §3–5](decisions/0002-npm-workspaces.md#3-можливості-npm-12-що-підтверджено-а-що-ні)): install-скрипти залежностей заборонені за замовчуванням, дозволи — `allowScripts` через PR ([TECH_STACK.md §9](TECH_STACK.md#9-install-скрипти-npm-12-allowscripts)); git- і tarball-залежності заборонені.
 - Захист від dependency confusion для `@riftroom/*` ([ADR-0002](decisions/0002-npm-workspaces.md)).
 - `npm audit --omit=dev` блокує high / critical без винятків; повний `npm audit` — з явно прийнятими ризиками, задокументованими з датою перегляду.
 - Dependabot для npm і GitHub Actions; actions пінуються за SHA.

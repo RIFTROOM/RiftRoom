@@ -91,11 +91,11 @@ Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
 | 1.1 | ✅ **Вже виконано фундаментом** (commit `dea055a`): новий репозиторій `RIFTROOM/RiftRoom` з чистою історією, гілки `main` / `dev` / `mvp`, CI `Repository` + `Security`, Dependabot, шаблон PR, `CONTRIBUTING.md`, чернетки ruleset-ів, `scripts/verify-repository.mjs`. Документація Stage 0 додається окремим PR у `dev`. Залишок: активувати ruleset-и в налаштуваннях GitHub |
 | 1.2 | **Оновлення** наявного кореневого `package.json` (`packageManager`, `engines`, `workspaces` + `tests/*`, скрипти) і `.nvmrc` — за таблицею розбіжностей [TECH_STACK.md](TECH_STACK.md#поточний-фундамент-репозиторію-і-розбіжності); нові `.npmrc` (`engine-strict`, `allow-git=none`) і `turbo.json`. Наявні `.gitignore`, `.editorconfig`, `verify-repository.mjs` розширюються, а не замінюються |
 | 1.3 | `@riftroom/config`: tsconfig `base` / `react` / `node`, oxlint, Prettier, пресет Vitest |
-| 1.4 | **Спайк npm 12 + Turborepo:** `install-strategy=linked` проти hoisted з мінімальними Vite + React, Nest, `prisma generate`, Storybook; `turbo prune --docker` з npm 12 lockfile. Результат — ADR-0005 |
+| 1.4 | **Спайк npm 12 + Turborepo** за планом S1–S8 з [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14): linked проти hoisted, Turborepo (`--affected`, кеш, `prune --docker`), Vite / Vitest / Nest / `prisma generate` / Storybook / Playwright, phantom-імпорт, `allowScripts` у CI, dependency confusion. Результат — ADR-0005; за невдачі — fallback з [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback) |
 | 1.5 | Скелети `apps/web` (порожня сторінка) і `apps/api` (`GET /api/health`) — без бізнес-коду |
 | 1.6 | dependency-cruiser з правилами G1–G9 і шаблонами L / F / B (на поки порожніх шляхах), `scripts/check-workspace-deps` (G10, узгодженість версій) |
 | 1.7 | **Розширення** наявного `ci.yml` (задачі `Repository` і `Security` лишаються): lint → typecheck → test → build → `check:arch` у міру появи коду; перевірку pnpm/yarn/bun-артефактів і `workspace:` уже виконує `verify-repository.mjs` — додати `catalog:` |
-| 1.8 | Окремий PR `chore/ci-mvp-branch`: гілка `mvp` у тригерах CI і ruleset `mvp.json` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку |
+| 1.8 | Окремий PR `chore/ci-mvp-branch`: гілка `mvp` у тригерах CI (`push` і `pull_request`) і ruleset `mvp.json`; перевірка в налаштуваннях GitHub, чи ruleset-и / branch protection реально **застосовуються** до `mvp` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку. **Обов'язкова передумова активної MVP-розробки** (див. трек Demo) |
 
 **Критерії приймання**
 - На чистій машині з Node 26.13 / npm 12.2: `npm ci` і `npm run build lint typecheck test check:arch` — успішні; те саме в CI.
@@ -299,6 +299,8 @@ Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
 
 **Мета:** робоча презентація ключової ідеї на тих самих модулях, без backend. Повний опис — [MVP.md](MVP.md).
 **Залежить від:** Stage 1–4; frontend-частина Stage 8 (`playback`, `music` presentation, `local-audio`-маніфест); frontend-модуль chat зі Stage 10.
+
+> **Блокер старту активної MVP-розробки** (перший PR `feat/mvp-*` у `dev` чи `mvp`): (1) задачу 1.8 злито — `ci.yml` запускається для `push` і `pull_request` у `mvp`; (2) перевірено, чи GitHub застосовує ruleset / branch protection до `mvp` на поточному плані організації. Якщо план не дозволяє застосувати правила для приватного репозиторію — це фіксується в [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) як прийнятий ризик з компенсацією (усі зміни в `mvp` лише через PR із зеленим CI, без прямих push — як робоча домовленість) і рішенням власника. Без цього Demo-задачі не починаються.
 
 | Задача | Зміст | Куди PR |
 |---|---|---|

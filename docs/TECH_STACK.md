@@ -11,7 +11,7 @@
 | **Node.js** | **26.13.1** (Active LTS «Lithium», 2026-11-10) | найсуворіші мінімальні вимоги стеку: npm 12 — `^22.22.2 \|\| ^24.15.0 \|\| >=26`; React Router 8.5 — `>=22.22.0`; Testcontainers 12 — `>=22.22`; Vitest 5 — `^22.12 \|\| ^24 \|\| >=26`. Node 26 LTS задовольняє всі з запасом і має найдовшу підтримку |
 | `engines.node` | `^26.13.0` | один мажор для dev, CI і Docker; `engine-strict=true` у `.npmrc` |
 | `.nvmrc` | `26.13.1` | точна версія для відтворюваності |
-| **npm** | **12.2.3** (2026-11-18) | обґрунтування — [ADR-0002](decisions/0002-npm-workspaces.md). Node 26.13.1 постачається з npm **11.20.0**, тож npm 12 встановлюється окремо (`npm install -g npm@12.2.3`); Corepack не можна вважати доступним за замовчуванням у нових версіях Node — перевірити в Stage 1 |
+| **npm** | **12.2.3** (2026-11-18) | обґрунтування й статус перевірки механізмів (лише документовано, не перевірено практично) — [ADR-0002 §3–5](decisions/0002-npm-workspaces.md#3-можливості-npm-12-що-підтверджено-а-що-ні). Node 26.13.1 постачається з npm **11.20.0**, тож npm 12 встановлюється окремо (`npm install -g npm@12.2.3`); Corepack не можна вважати доступним за замовчуванням у нових версіях Node — перевірити в Stage 1 |
 | `packageManager` | `npm@12.2.3` | потрібне Turborepo для визначення менеджера пакетів; документує версію |
 | **Turborepo** | **2.11.13** (2026-11-18) | регресії, через які стара версія пінила 2.11.10 (vercel/turborepo#15044 — `git ls-files` без git; #15006 — лише pnpm lockfile v13), закриті 2026-11-17. Сумісність з npm 12 і `install-strategy=linked` — **спайк Stage 1** |
 | **TypeScript** | **6.0.3** | тег `latest` — 7.0.2, але `@nestjs/cli@12.0.15` залежить від `typescript ~6.0.2`. Одна версія TS для всього monorepo, щоб `contracts` компілювався однаково для FE і BE. TS 7 (нативний компілятор) — окремим ADR, коли його підтримає Nest CLI |
@@ -159,7 +159,7 @@
 
 ## 9. Install-скрипти (npm 12 `allowScripts`)
 
-npm 12 **блокує lifecycle-скрипти залежностей за замовчуванням**, доки пакет не внесено в `allowScripts` кореневого `package.json`. Це підвищує безпеку ланцюжка постачання й вимагає явного рішення по кожному пакету.
+За документацією npm 12 **блокує lifecycle-скрипти залежностей за замовчуванням**, доки пакет не внесено в `allowScripts` кореневого `package.json`. Практично це ще **не перевірено** в RIFTROOM — зокрема взаємодію з `npm ci --ignore-scripts`, який зараз використовує CI фундаменту. Перевірка — спайк Stage 1 (S6 у [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14)); запасний варіант — [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback).
 
 Кандидати, які слід розглянути, коли вони з'являться в дереві (рішення фіксується в цій таблиці):
 
@@ -189,7 +189,8 @@ npm 12 **блокує lifecycle-скрипти залежностей за за�
 | NestJS 12.6 ↔ `@nestjs/bullmq` 12.0, `@nestjs/throttler` 6.8, `nestjs-cls` 7 / transactional 4, `@sentry/nestjs` 11 | ✓ |
 | Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✓ (`> 4 < 9`) |
 | TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
-| Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` | **не перевірено** → спайк Stage 1 |
+| Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | **не перевірено** → спайк Stage 1 (S1, S2, S8) |
+| npm 12 `allowScripts` ↔ `npm ci` у CI, Prisma, `argon2`, `esbuild`, `msw` | **не перевірено** → спайк Stage 1 (S6) |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, `radix-ui` 1.8, monorepo-розміщення в `packages/ui` | **перевірити** в Stage 3 |
 | Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
 | View Transitions API ↔ React 19.3 і цільові браузери | **перевірити** в Stage 4 |
@@ -198,7 +199,7 @@ npm 12 **блокує lifecycle-скрипти залежностей за за�
 
 | Область | Обрано | Альтернативи | Чому |
 |---|---|---|---|
-| Менеджер пакетів | npm 12 | pnpm, Yarn, Bun | рішення власника; npm 12 закрив ключові прогалини (default-deny install-скриптів, стабільна linked-стратегія). Див. ADR-0002 |
+| Менеджер пакетів | npm 12 | pnpm, Yarn, Bun | рішення власника; за документацією npm 12 має default-deny install-скриптів і стабільну linked-стратегію, але їхня практична придатність для RIFTROOM перевіряється в спайку Stage 1 (ADR-0002) |
 | Оркестрація monorepo | Turborepo | Nx, лише npm `--workspaces` | Turborepo — граф задач і кеш без генераторів і vendor lock-in; голі npm-скрипти не мають кешу й `--affected` |
 | Збирач frontend | Vite | Next.js, Rsbuild | SPA без SSR; Vite — стандарт для React + Storybook |
 | Маршрутизація | React Router 8 (data mode) | TanStack Router | зрілий, data mode покриває lazy-маршрути; TanStack Router — сильна альтернатива з типізацією маршрутів, можна переглянути на Stage 4 |

@@ -66,7 +66,7 @@ apps/web/src/
 ├─ app/composition/
 │  ├─ create-app.ts          спільна збірка модулів
 │  ├─ adapters.network.ts    мережеві адаптери (повний продукт)
-│  └─ adapters.demo.ts       демо-адаптери (лише в demo-збірці)
+│  └─ adapters.demo.ts       імпортує демо-адаптери модулів (лише в demo-збірці)
 └─ modules/<module>/infrastructure/
    ├─ http/ …                мережевий адаптер
    └─ demo/ …                демо-адаптер того самого порту
@@ -83,7 +83,8 @@ apps/web/src/
 
 Правила (доповнюють [PROJECT_STRUCTURE.md §3](PROJECT_STRUCTURE.md#3-правила-імпортів)):
 
-- `modules/*/infrastructure/demo/**` імпортує лише `app/composition/adapters.demo.ts` і контрактні тести порту (правило F9).
+- Напрямок залежностей: `app/composition/adapters.demo.ts` **імпортує** demo-адаптери з `modules/*/infrastructure/demo/` і зв'язує їх із портами. Demo-адаптери **не імпортують** composition root, інші частини `app/` чи мережеві адаптери (правила F3, F9).
+- Ніхто, крім `adapters.demo.ts` і контрактних тестів портів, не імпортує `infrastructure/demo/**`.
 - Domain і application **не знають** про режим Demo; у них немає `if (demo)`.
 - Режим обирається конфігурацією збірки (`VITE_APP_MODE=demo`), а не прапорцем у runtime-конфігурації production.
 - `PlaybackEngine` і `HtmlAudioDriver` — ті самі, що в продукті: інваріант одиничності діє і в Demo.
@@ -94,6 +95,7 @@ Demo — окремий трек [ROADMAP.md](ROADMAP.md#трек-demo--през
 
 | Потрібно для Demo | Етап | Обсяг для Demo |
 |---|---|---|
+| **CI і захист гілки `mvp`** | Stage 1, задача 1.8 | **блокер:** `mvp` у тригерах CI + перевірена дієвість ruleset / branch protection (розділ 10) |
 | Monorepo, CI, архітектурні правила | Stage 1, 2 | повністю |
 | Дизайн-система | Stage 3 | токени, `Rift`, `WorkspaceFrame`, потрібні примітиви |
 | Web foundation, Workspace, Auth UI | Stage 4 | повністю (Stage 4 і так працює на fake-адаптерах) |
@@ -153,10 +155,12 @@ Backend-етапи (5, 6, 7, 9, 11–13) для Demo не потрібні.
 
 **Поточний стан** (перевірено на commit `dea055a`): `.github/workflows/ci.yml` запускається для `push` і `pull_request` лише в гілки `main` і `dev`. **PR у `mvp` і push у `mvp` зараз не перевіряються CI.** Ruleset-и є лише для `main` і `dev` (`.github/rulesets/`), і вони не активуються самим комітом JSON-файлів ([REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md)).
 
+> **Передумова активної MVP-розробки.** Жоден PR `feat/mvp-*` (ні в `dev`, ні в `mvp`) не відкривається, доки не виконано пункти 1 і 2 нижче та не перевірено, що GitHub реально застосовує правила до `mvp`. Це задача 1.8 у [ROADMAP.md](ROADMAP.md#stage-1--monorepo--toolchain-foundation).
+
 Потрібно — **окремим PR** (`chore/ci-mvp-branch`), не в цьому документаційному PR:
 
 1. Додати `mvp` до `on.push.branches` і `on.pull_request.branches` у `ci.yml`, щоб задачі `Repository` і `Security` перевіряли `mvp`.
-2. Додати `.github/rulesets/mvp.json` за зразком `dev.json`: зміни лише через PR, обов'язкові статуси `Repository` і `Security`, заборона force push і видалення гілки. Активувати в **Settings → Rules → Rulesets** (з урахуванням обмежень плану організації для приватних репозиторіїв).
+2. Додати `.github/rulesets/mvp.json` за зразком `dev.json`: зміни лише через PR, обов'язкові статуси `Repository` і `Security`, заборона force push і видалення гілки. Активувати в **Settings → Rules → Rulesets** і **перевірити доступність**: ruleset має статус Active і GitHub не показує попередження про незастосування (на безкоштовному плані організації правила для приватних репозиторіїв можуть створюватись, але не застосовуватись). Якщо застосувати неможливо — зафіксувати прийнятий ризик і компенсацію в [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) за рішенням власника.
 3. Коли з'явиться код Demo — додати до CI **справжні** задачі: lint, typecheck, unit, контрактні тести адаптерів, build демо-збірки, аналіз бандла, Playwright-інваріант відтворення. Не додавати порожніх чи «завжди зелених» задач — відповідно до [CONTRIBUTING.md](../CONTRIBUTING.md).
 4. Розгортання Demo (статичний хостинг) — окреме рішення власника; до того Demo запускається локально з production-збірки (`vite preview`).
 

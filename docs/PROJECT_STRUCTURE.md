@@ -126,11 +126,11 @@ apps/web/src/modules/chat/
 │  ├─ use-cases/                sendMessage, editMessage, markRead, handleIncomingMessage, startTyping…
 │  └─ state/                    chat-store.ts (zustand/vanilla): activeConversationId, drafts
 ├─ infrastructure/
-│  ├─ index.ts                  фабрики адаптерів для composition root
-│  ├─ http/                     ChatHttpApi implements ChatApiPort (над HttpClient, схеми з contracts)
-│  ├─ realtime/                 ChatSocketChannel implements ChatRealtimePort
-│  ├─ demo/                     DemoChatAdapter — демо-реалізація тих самих портів (лише для demo-збірки, MVP.md)
-│  └─ query/                    TanStackTimeline implements ConversationTimelinePort
+│  ├─ index.ts                  фабрики мережевих адаптерів; його імпортує composition root (не навпаки)
+│  ├─ http/                     createChatHttpApi(http): ChatApiPort (над HttpClient, схеми з contracts)
+│  ├─ realtime/                 createChatSocketChannel(channel): ChatRealtimePort
+│  ├─ demo/                     index.ts + createDemoChatAdapter(): ChatApiPort & ChatRealtimePort (лише demo-збірка, MVP.md)
+│  └─ query/                    createTanStackTimeline(queryClient): ConversationTimelinePort
 └─ presentation/
    ├─ components/               ChatSurface (placement), ConversationList, MessageList, Composer
    ├─ hooks/                    useConversations, useConversation (TanStack Query над use cases)
@@ -140,8 +140,11 @@ apps/web/src/modules/chat/
 | Файл / шар | Хто може імпортувати |
 |---|---|
 | `index.ts` | будь-який модуль, що має право залежати від chat (розділ 3.3), і `app/` |
-| `chat.module.ts`, `infrastructure/index.ts` | **лише** `app/composition/**` і тести модуля |
+| `chat.module.ts`, `infrastructure/index.ts` | **лише** `app/composition/**` (крім `adapters.demo.ts`) і тести модуля |
+| `infrastructure/demo/index.ts` | **лише** `app/composition/adapters.demo.ts` і контрактні тести портів |
 | `domain/`, `application/`, `presentation/` | лише файли самого модуля |
+
+**Напрямок залежностей:** composition root (`app/composition/**`) імпортує модулі — їхні `index.ts`, фабрики `<m>.module.ts` і фабрики адаптерів — та зв'язує порти з реалізаціями. Жоден файл у `modules/**` (зокрема `<m>.module.ts` та будь-які адаптери в `infrastructure/**`) **не імпортує** `app/**`. Модуль отримує залежності лише параметрами своєї фабрики.
 
 Для простих модулів (наприклад, `profile` на старті) достатньо `index.ts`, `application/` (порт + кілька use cases), `infrastructure/http/`, `presentation/`. `domain/` з'являється, коли з'являються правила.
 
@@ -195,7 +198,7 @@ apps/api/src/modules/chat/
 | L4 | FE `**/application/**` ↛ npm-пакети, крім `zustand/vanilla` і `@riftroom/contracts` | dependency-cruiser (allowlist) |
 | L5 | BE `**/application/**` ↛ npm-пакети, крім `@nestjs/common` (лише `Injectable`, `Inject`) і `@riftroom/contracts` | dependency-cruiser + oxlint `no-restricted-imports` (імена) |
 | L6 | `**/presentation/**`, `**/inbound/**` ↛ `infrastructure` свого модуля | dependency-cruiser |
-| L7 | Infrastructure реалізує порти: кожен клас у `infrastructure/**` з суфіксом `Adapter`/`Repository`/`Api` має `implements <Port>` з `application/ports` | архітектурний тест (ts-morph) у Stage 2 |
+| L7 | Кожен адаптер у `infrastructure/**` — реалізація порту з `application/ports` у будь-якій формі: фабрика з явним типом результату (`createChatHttpApi(http): ChatApiPort`), об'єкт із `satisfies ChatApiPort` або клас з `implements ChatApiPort` (типово для Nest-провайдерів на backend). Форма вільна; **відповідність порту й напрямок залежностей — обов'язкові** | (1) typecheck: composition root (FE) / Nest-модуль (BE) присвоює адаптер змінній чи токену типу порту — невідповідність ламає збірку; (2) контрактні тести порту проганяються для кожного адаптера; (3) dependency-cruiser L3 / L6 / F3 / B5 — без змін. Перевірка через ts-morph — лише якщо (1)–(3) виявляться недостатніми |
 | L8 | `zustand` (React-хуки), `@tanstack/react-query`, `react`, `react-router` — лише в `presentation/**` і `app/**` | dependency-cruiser |
 
 ### 3.3 Модулі frontend
@@ -204,13 +207,13 @@ apps/api/src/modules/chat/
 |---|---|---|
 | F1 | `modules/A/**` ↛ `modules/B/**`, крім `modules/B/index.ts` | dependency-cruiser |
 | F2 | Дозволені залежності між модулями — лише з таблиці нижче | dependency-cruiser (allowlist) |
-| F3 | `modules/*/<m>.module.ts`, `modules/*/infrastructure/index.ts` імпортує лише `app/composition/**` | dependency-cruiser |
+| F3 | Напрямок «composition root → модулі». (a) `modules/**` ↛ `app/**` — модулі, їхні фабрики й адаптери ніколи не імпортують composition root чи інші частини `app/`. (b) `modules/*/<m>.module.ts` і `modules/*/infrastructure/index.ts` можуть бути імпортовані **лише** з `app/composition/**` і тестів свого модуля; решта `app/` (router, providers, layout) та інші модулі використовують лише `modules/*/index.ts` | dependency-cruiser (два правила: `forbidden` для (a), `allowed`-обмеження шляху `from` для (b)) |
 | F4 | `modules/**` ↛ `platform/**` (платформу передають через порти) | dependency-cruiser |
 | F5 | `platform/**` ↛ `modules/**`, `app/**` | dependency-cruiser |
 | F6 | `createRealtimeClient` і `createPlaybackModule` викликаються лише в `app/composition/**` і тестах; `createPlaybackEngine` — лише в `modules/playback/playback.module.ts` і тестах | `scripts/check-singletons` (пошук викликів) + runtime-guard у dev (друга спроба створення кидає помилку) |
 | F7 | `modules/workspace/**` ↛ `modules/*` (workspace не знає модулів) | dependency-cruiser |
 | F8 | `HTMLAudioElement` / `new Audio()` створюються лише в `modules/playback/infrastructure/drivers/**` | oxlint `no-restricted-syntax` / `check-singletons` |
-| F9 | `modules/*/infrastructure/demo/**` імпортують лише `app/composition/adapters.demo.ts` і контрактні тести портів ([MVP.md](MVP.md)) | dependency-cruiser + аналіз production-бандла |
+| F9 | Demo-адаптери ([MVP.md](MVP.md)). (a) `modules/*/infrastructure/demo/**` можуть бути імпортовані **лише** з `app/composition/adapters.demo.ts` і контрактних тестів портів. (b) `modules/*/infrastructure/demo/**` ↛ `app/**` (окремий випадок F3a) і ↛ мережеві адаптери (`infrastructure/http`, `infrastructure/realtime`). (c) `adapters.demo.ts` підключається лише в demo-збірці (`VITE_APP_MODE=demo`), тому demo-код відсутній у production-бандлі. (d) Кожен demo-адаптер проходить контрактні тести свого порту | (a), (b) — dependency-cruiser; (c) — CI-аналіз production-бандла (немає модулів з `infrastructure/demo`); (d) — Vitest, спільні набори контрактних тестів |
 
 Дозволені залежності frontend-модулів (лише через `index.ts`):
 
