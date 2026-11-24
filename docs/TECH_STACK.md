@@ -1,0 +1,215 @@
+# RIFTROOM — технологічний стек
+
+> **Статус:** Stage 0. Версії **перевірено 2026-11-24** за npm registry (`npm view <pkg> dist-tags`, `peerDependencies`, `engines`), nodejs.org (`dist/index.json`) і Docker Hub. Нічого не встановлювалось.
+> Версії **не вважаються затвердженими**, доки Stage 1 не підтвердить їх реальною збіркою; перед Stage 1 перевірку слід повторити (вони старіють).
+> Рішення про monorepo — [ADR-0002](decisions/0002-npm-workspaces.md).
+
+## 1. Runtime і менеджер пакетів
+
+| Що | Версія | Обґрунтування й обмеження |
+|---|---|---|
+| **Node.js** | **26.13.1** (Active LTS «Lithium», 2026-11-10) | найсуворіші мінімальні вимоги стеку: npm 12 — `^22.22.2 \|\| ^24.15.0 \|\| >=26`; React Router 8.5 — `>=22.22.0`; Testcontainers 12 — `>=22.22`; Vitest 5 — `^22.12 \|\| ^24 \|\| >=26`. Node 26 LTS задовольняє всі з запасом і має найдовшу підтримку |
+| `engines.node` | `^26.13.0` | один мажор для dev, CI і Docker; `engine-strict=true` у `.npmrc` |
+| `.nvmrc` | `26.13.1` | точна версія для відтворюваності |
+| **npm** | **12.2.3** (2026-11-18) | обґрунтування й статус перевірки механізмів (лише документовано, не перевірено практично) — [ADR-0002 §3–5](decisions/0002-npm-workspaces.md#3-можливості-npm-12-що-підтверджено-а-що-ні). Node 26.13.1 постачається з npm **11.20.0**, тож npm 12 встановлюється окремо (`npm install -g npm@12.2.3`); Corepack не можна вважати доступним за замовчуванням у нових версіях Node — перевірити в Stage 1 |
+| `packageManager` | `npm@12.2.3` | потрібне Turborepo для визначення менеджера пакетів; документує версію |
+| **Turborepo** | **2.11.13** (2026-11-18) | регресії, через які стара версія пінила 2.11.10 (vercel/turborepo#15044 — `git ls-files` без git; #15006 — лише pnpm lockfile v13), закриті 2026-11-17. Сумісність з npm 12 і `install-strategy=linked` — **спайк Stage 1** |
+| **TypeScript** | **6.0.3** | тег `latest` — 7.0.2, але `@nestjs/cli@12.0.15` залежить від `typescript ~6.0.2`. Одна версія TS для всього monorepo, щоб `contracts` компілювався однаково для FE і BE. TS 7 (нативний компілятор) — окремим ADR, коли його підтримає Nest CLI |
+
+**Увага:** середовище, у якому готувалась документація, мало Node **22.18.0** і npm **10.9.3** — це **нижче мінімуму** стеку (22.22 / npm 12). Оновлення Node і npm — передумова Stage 1.
+
+### Поточний фундамент репозиторію і розбіжності
+
+Фундамент на commit `dea055a` свідомо мінімальний і **ще не відповідає** цільовим версіям цього документа. Зміни вносяться в Stage 1 (задача 1.2), **не** в документаційному PR Stage 0:
+
+| Файл | Зараз | Ціль (Stage 1) | Примітка |
+|---|---|---|---|
+| `.nvmrc` | `22` | `26.13.1` | CI бере версію з `.nvmrc`; `22` зараз резолвиться в останній 22.x, тож CI фундаменту працює |
+| `package.json` → `engines` | `node >=22.12.0`, `npm >=10` | `node ^26.13.0`, `npm ^12.2.0` | разом з `engine-strict=true` |
+| `package.json` → `packageManager` | відсутнє | `npm@12.2.3` | `verify-repository.mjs` уже дозволяє лише `npm@…` |
+| `package.json` → `workspaces` | `apps/*`, `packages/*` | + `tests/*` | `verify-repository.mjs` перевіряє наявність `apps/*` і `packages/*`, додатковий шлях не суперечить |
+| `.github/workflows/ci.yml` | `Repository`, `Security`; гілки `main`, `dev` | + `mvp`; + реальні lint / typecheck / test / build / `check:arch` з появою коду | див. [MVP.md §10](MVP.md#10-ci-для-mvp) |
+
+Альтернатива для обговорення: лишитися на **Node 22 LTS** (≥ 22.22.2, щоб задовольнити npm 12, React Router 8.5 і Testcontainers 12). Це менша зміна фундаменту, але коротший строк підтримки (Maintenance LTS) — рішення A-9 в [ARCHITECTURE.md](ARCHITECTURE.md#15-відкриті-архітектурні-питання).
+
+## 2. Frontend (`apps/web`, `packages/ui`)
+
+| Пакет | Версія | Примітки (перевірені peer/engines) |
+|---|---|---|
+| `react`, `react-dom` | 19.3.1 | |
+| `vite` | 8.3.8 | engines `^20.19.0 \|\| >=22.12.0` |
+| `@vitejs/plugin-react` | 6.3.0 | peer `vite ^8.0.0` ✓ |
+| `react-router` | 8.5.2 | data mode; peer `react >=19.2.7` ✓, engines `node >=22.22.0` ✓ |
+| `@tanstack/react-query` | 5.108.4 | peer `react ^18 \|\| ^19` ✓ |
+| `zustand` | 5.1.0 | використовуємо `zustand/vanilla` в application і `useStore` в presentation |
+| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | CSS-first конфігурація |
+| `shadcn` (CLI) | 4.23.0 | **інструмент**, запускається через `npx shadcn@4.23.0`; компоненти копіюються в `packages/ui` |
+| `radix-ui` | 1.8.1 | єдиний пакет примітивів |
+| `lucide-react` | 1.79.0 | іконки |
+| `class-variance-authority` | 0.7.1 | варіанти компонентів (стандарт shadcn) |
+| `tailwind-merge` | 3.7.1 | `cn()` |
+| `socket.io-client` | 4.8.4 | має збігатися мажором із сервером |
+| `motion` | 14.14.0 | **лише якщо** спайк Stage 4 обере FLIP замість View Transitions API |
+| `@fontsource*` | — | self-hosted шрифти; конкретні пакети — після вибору шрифтів (DESIGN D-3) |
+| `@sentry/react` | 11.17.0 | |
+
+## 3. Backend (`apps/api`)
+
+| Пакет | Версія | Примітки |
+|---|---|---|
+| `@nestjs/core`, `@nestjs/common`, `@nestjs/platform-express`, `@nestjs/websockets`, `@nestjs/platform-socket.io` | 12.6.0 | `StandardSchemaValidationPipe` і `StandardSchemaSerializer` присутні в `@nestjs/common@12.6.0` (перевірено за вмістом пакета) — валідація Zod 4 без class-validator |
+| `@nestjs/cli` | 12.0.15 | залежність `typescript ~6.0.2` → визначає версію TS |
+| `prisma`, `@prisma/client`, `@prisma/adapter-pg` | **7.10.1 (точний пін)** | **увага:** dist-tag `latest` пакета `prisma` зараз вказує на `8.0.0-rc.35`. `npm install prisma` без версії встановить RC. Пінимо 7.10.1; engines `^20.19 \|\| ^22.12 \|\| >=24` |
+| `socket.io` | 4.8.4 | |
+| `@socket.io/redis-adapter` | 8.3.0 | peer `socket.io-adapter ^2.5.4` |
+| `ioredis` | 6.1.0 | |
+| `bullmq` | 6.7.8 | **реальна потреба з'являється в Stage 12 (Rooms)** (кінець треку) і Auth (листи) — не раніше |
+| `@nestjs/bullmq` | 12.0.2 | peer `bullmq ^…\|\| ^6`, Nest `^12` ✓ |
+| `@nestjs/throttler` | 6.8.0 | peer Nest `^12` ✓; Redis-сховище лімітів |
+| `nestjs-cls` | 7.0.2 | |
+| `@nestjs-cls/transactional` | 4.0.2 | peer Nest `>=10 <13` ✓ |
+| `@nestjs-cls/transactional-adapter-prisma` | 2.0.2 | peer `prisma >4 <9`, `@prisma/client >4 <9` ✓ |
+| Argon2id | `argon2` 0.45.2 **або** `@node-rs/argon2` 2.2.2 | вибір у Stage 6: `argon2` потребує install-скрипта (node-gyp / prebuild) — з npm 12 його треба явно дозволити; `@node-rs/argon2` постачає бінарники через optional-залежності без скрипта. Критерії: підтримка, безпека, Docker-образ |
+| `pino` / `nestjs-pino` | 10.4.0 / 5.3.2 | redact секретів |
+| `helmet` | 8.3.0 | |
+| `@sentry/nestjs` | 11.17.0 | peer Nest `^12` ✓ |
+
+## 4. Shared
+
+| Пакет | Версія | Примітки |
+|---|---|---|
+| `zod` | 4.6.7 | єдине джерело транспортних контрактів; `z.toJSONSchema` для snapshot-тестів контрактів |
+
+## 5. Тестування
+
+| Пакет | Версія | Примітки |
+|---|---|---|
+| `vitest` | 5.1.1 | peer `vite ^6.4 \|\| ^7 \|\| ^8` ✓ |
+| `@testing-library/react` | 16.3.3 | |
+| `msw` | 3.0.7 | мок HTTP у тестах presentation (має postinstall для service worker — рішення в `allowScripts` або ручне копіювання worker-а) |
+| `@playwright/test` | 1.65.1 | CI — у контейнері `mcr.microsoft.com/playwright` відповідної версії |
+| `testcontainers` | 12.2.2 | engines `node >= 22.22` ✓; потрібен Docker |
+| `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-docs`, `@storybook/addon-vitest` | 10.6.8 | `@storybook/react-vite` peer `vite ^…\|\| ^8`, `react ^19`; `addon-vitest` peer `vitest ^4 \|\| ^5` ✓ |
+| `@axe-core/playwright` | перевірити в Stage 3 | a11y в e2e |
+
+## 6. Tooling
+
+| Пакет | Версія | Примітки |
+|---|---|---|
+| `oxlint` | 1.95.0 | загальний лінтинг, правила React hooks, `no-restricted-imports` для імен (L5) |
+| `prettier` | 3.10.1 | форматування |
+| `dependency-cruiser` | 18.9.0 | архітектурні правила ([PROJECT_STRUCTURE.md §3](PROJECT_STRUCTURE.md#3-правила-імпортів)); engines `^22 \|\| ^24 \|\| >=26` ✓ |
+| `ts-morph` | перевірити в Stage 2 | архітектурний тест L7 («адаптер реалізує порт») — лише якщо dependency-cruiser недостатньо |
+
+## 7. Дані та інфраструктура
+
+| Що | Версія (Docker Hub, 2026-11-24) | Рішення |
+|---|---|---|
+| PostgreSQL | 18.7 (доступна також 19.0) | **18.x** до підтвердження сумісності Prisma 7.10 з PostgreSQL 19 і виходу 19.x з виправленнями; 18 має вбудований `uuidv7()` |
+| Redis | 8.12 | `appendonly yes`, `noeviction`. **Ліцензія** Redis 8 — RSALv2 / SSPLv1 / AGPLv3 (на вибір): для самостійного хостингу без модифікацій зазвичай прийнятно, але це рішення власника |
+| Valkey (альтернатива Redis) | 9.2 | BSD-ліцензія, сумісний протокол; код RIFTROOM працює з обома (лише `REDIS_URL`) |
+| Nginx | 1.30.x (stable) | reverse proxy, TLS, CSP |
+| Mailpit | перевірити в Stage 6 | SMTP-пастка для dev |
+| Docker / Docker Compose | актуальні на хості | dev-інфраструктура з Stage 5 |
+| GitHub Actions | — | CI з Stage 1 |
+| S3-compatible storage | вендор не обрано | аватари, аудіо `local-audio`, бекапи |
+| Sentry | SaaS або self-hosted — рішення власника | помилки й performance |
+
+## 8. npm Workspaces і Turborepo — як використовуємо
+
+Повне обґрунтування — [ADR-0002](decisions/0002-npm-workspaces.md).
+
+```jsonc
+// package.json (корінь) — ЦІЛЬОВИЙ стан після Stage 1. Наявний файл фундаменту оновлюється, а не створюється заново
+{
+  "name": "riftroom",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@12.2.3",
+  "engines": { "node": "^26.13.0", "npm": "^12.2.0" },
+  "workspaces": ["apps/*", "packages/*", "tests/*"],
+  "scripts": {
+    "verify": "node scripts/verify-repository.mjs",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "depcruise": "depcruise apps packages tests --config .dependency-cruiser.cjs",
+    "check:arch": "npm run depcruise && node scripts/check-prisma-boundaries.mjs && node scripts/check-singletons.mjs && node scripts/check-workspace-deps.mjs"
+  },
+  "allowScripts": { /* явний перелік пакетів з дозволеними install-скриптами (npm 12) */ },
+  "overrides": { /* порожньо на старті */ }
+}
+```
+
+| Задача | Команда |
+|---|---|
+| Встановлення в CI | `npm ci` |
+| Усі перевірки | `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run check:arch` |
+| Скрипт одного workspace | `npm run dev --workspace @riftroom/web` |
+| Додати залежність у workspace | `npm install zod@4.6.7 --workspace @riftroom/contracts` |
+| Додати dev-залежність | `npm install -D vitest@5.1.1 --workspace @riftroom/web` |
+| Лише змінене в CI | `npx turbo run lint typecheck test build --affected` (через `npm run` скрипт) |
+| Схвалити install-скрипт | `npm install-scripts approve` → коміт зміни `allowScripts` через PR |
+
+Заборонено: `pnpm`, `yarn`, `bun install`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock*`, синтаксис `workspace:*`, `catalog:`. CI перевіряє відсутність цих файлів.
+
+## 9. Install-скрипти (npm 12 `allowScripts`)
+
+За документацією npm 12 **блокує lifecycle-скрипти залежностей за замовчуванням**, доки пакет не внесено в `allowScripts` кореневого `package.json`. Практично це ще **не перевірено** в RIFTROOM — зокрема взаємодію з `npm ci --ignore-scripts`, який зараз використовує CI фундаменту. Перевірка — спайк Stage 1 (S6 у [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14)); запасний варіант — [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback).
+
+Кандидати, які слід розглянути, коли вони з'являться в дереві (рішення фіксується в цій таблиці):
+
+| Пакет | Навіщо скрипт | Рішення (заповнюється в Stage 1+) |
+|---|---|---|
+| `prisma` / `@prisma/engines` | завантаження / підготовка рушіїв | Stage 5 |
+| `argon2` | збірка / завантаження нативного модуля | Stage 6 (або обрати `@node-rs/argon2`) |
+| `esbuild` (транзитивно, наприклад через Storybook) | перевірка платформного бінарника | Stage 3 |
+| `msw` | копіювання service worker | Stage 4 |
+| `cpu-features`, `ssh2` (транзитивно через Testcontainers / docker-modem) | нативні прискорення, опційні | Stage 5 — ймовірно «не дозволяти» |
+
+## 10. Overrides
+
+Порожньо. Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
+
+| Пакет | Override | Чому | Додано | Зняти, коли |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+## 11. Сумісність: зведення
+
+| Пара | Статус |
+|---|---|
+| Node 26 ↔ npm 12, Vite 8, Vitest 5, React Router 8.5, Testcontainers 12, dependency-cruiser 18, Prisma 7.10 | ✓ за `engines` |
+| Vite 8 ↔ `@vitejs/plugin-react` 6.3, Vitest 5.1, Storybook 10.6 | ✓ за `peerDependencies` |
+| React 19.3 ↔ React Router 8.5, TanStack Query 5, Zustand 5.1, Storybook 10.6 | ✓ |
+| NestJS 12.6 ↔ `@nestjs/bullmq` 12.0, `@nestjs/throttler` 6.8, `nestjs-cls` 7 / transactional 4, `@sentry/nestjs` 11 | ✓ |
+| Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✓ (`> 4 < 9`) |
+| TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
+| Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | **не перевірено** → спайк Stage 1 (S1, S2, S8) |
+| npm 12 `allowScripts` ↔ `npm ci` у CI, Prisma, `argon2`, `esbuild`, `msw` | **не перевірено** → спайк Stage 1 (S6) |
+| shadcn CLI 4.23 ↔ Tailwind 4.3, `radix-ui` 1.8, monorepo-розміщення в `packages/ui` | **перевірити** в Stage 3 |
+| Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
+| View Transitions API ↔ React 19.3 і цільові браузери | **перевірити** в Stage 4 |
+
+## 12. Альтернативи й причини вибору
+
+| Область | Обрано | Альтернативи | Чому |
+|---|---|---|---|
+| Менеджер пакетів | npm 12 | pnpm, Yarn, Bun | рішення власника; за документацією npm 12 має default-deny install-скриптів і стабільну linked-стратегію, але їхня практична придатність для RIFTROOM перевіряється в спайку Stage 1 (ADR-0002) |
+| Оркестрація monorepo | Turborepo | Nx, лише npm `--workspaces` | Turborepo — граф задач і кеш без генераторів і vendor lock-in; голі npm-скрипти не мають кешу й `--affected` |
+| Збирач frontend | Vite | Next.js, Rsbuild | SPA без SSR; Vite — стандарт для React + Storybook |
+| Маршрутизація | React Router 8 (data mode) | TanStack Router | зрілий, data mode покриває lazy-маршрути; TanStack Router — сильна альтернатива з типізацією маршрутів, можна переглянути на Stage 4 |
+| Серверний стан | TanStack Query | SWR, RTK Query | кеш, інвалідація, оптимістичні оновлення, керований кеш для realtime |
+| Клієнтський стан | Zustand (vanilla) | Jotai, Redux Toolkit, власний observable | vanilla-сховища без React, малий API |
+| UI | shadcn/ui + Radix + Tailwind 4 | MUI, Mantine, Chakra | контроль над кодом і візуальною мовою |
+| Backend | NestJS 12 (Express) | Fastify-адаптер Nest, Hono, Fastify | модулі й DI Nest відповідають модульному моноліту; Express-адаптер — найбільша сумісність middleware. Fastify-адаптер можна оцінити пізніше |
+| ORM | Prisma 7 | Drizzle, Kysely, TypeORM | зрілі міграції, multi-file schema, multiSchema, адаптер транзакцій `nestjs-cls` |
+| Realtime | Socket.IO 4.8 | `ws`, uWebSockets.js, SSE | кімнати, ack, Redis-adapter, reconnect «з коробки» |
+| Черги | BullMQ (за реальної потреби) | pg-boss, Redis sorted set + poller | delayed jobs, що переживають рестарт; Redis уже є |
+| Лінтинг | oxlint | ESLint | швидкість, менше конфігурації; межі — dependency-cruiser |
+| Архітектурні правила | dependency-cruiser | eslint-plugin-boundaries, Nx boundaries, Turborepo boundaries | файлові правила для FE і BE одним інструментом |
+| Хешування паролів | Argon2id | bcrypt, scrypt | рекомендація OWASP |

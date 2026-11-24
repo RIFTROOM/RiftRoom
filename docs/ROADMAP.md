@@ -1,0 +1,367 @@
+# RIFTROOM — Roadmap
+
+> **Статус:** Stage 0, план на затвердження. Кожен етап **починається лише після явного затвердження власником** попереднього.
+> Одна задача (`N.M`) = один невеликий Pull Request з власними тестами й зеленим CI.
+> Продукт — [PRODUCT.md](PRODUCT.md) · Архітектура — [ARCHITECTURE.md](ARCHITECTURE.md) · Стек — [TECH_STACK.md](TECH_STACK.md).
+
+## 1. Огляд етапів і залежностей
+
+```
+Stage 0  Discovery & Architecture (документація)                      ◀── ми тут
+   │
+Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
+   │                                  │
+   ├──▶ Stage 3  Design System ──▶ Stage 4  Web Foundation & Workspace (на fake-адаптерах)
+   │                                  │
+   └──▶ Stage 5  Backend Foundation ──┤
+                                      ▼
+                    Stage 6  Auth & Users (end-to-end)
+                                      ▼
+                    Stage 7  Realtime & Presence ──────────────▶ Stage 14 Deployment (паралельно)
+                                      ▼
+                    Stage 8  Playback & Music (local-audio)
+                                      ▼
+            Stage 9  Social & Profile ──▶ Stage 10 Chat ──▶ Stage 11 Playlists
+                                      ▼
+                    Stage 12 Listening Rooms
+                                      ▼
+                    Stage 13 Notifications
+                                      ▼
+                    Stage 15 MVP-α Hardening → закрита бета
+
+Паралельний трек R: дослідження production-провайдера музики → ADR (до публічного запуску)
+Трек Demo: Stage 1–4 + frontend 8 і 10 → презентаційний MVP у гілці `mvp` (MVP.md)
+```
+
+| Етап | Залежить від | Можна паралельно з |
+|---|---|---|
+| 1 Monorepo & Toolchain | 0 | — |
+| 2 Contracts & Architecture Tests | 1 | 3, 5 |
+| 3 Design System | 1 | 2, 5 |
+| 4 Web Foundation & Workspace | 2, 3 | 5 |
+| 5 Backend Foundation | 1, 2 | 3, 4 |
+| 6 Auth & Users | 4, 5 | — |
+| 7 Realtime & Presence | 6 | 14 |
+| 8 Playback & Music | 7 | 14 |
+| 9 Social & Profile | 7 | 8 |
+| 10 Chat | 8 (картка треку), 9 | 11 |
+| 11 Playlists | 8, 9 | 10 |
+| 12 Listening Rooms | 8, 9 | — |
+| 13 Notifications | 9, 10, 12 | — |
+| 14 Deployment | 7 | 8–13 |
+| 15 MVP-α Hardening | 12, 13, 14 | — |
+| R Production provider research | 0 | усе |
+
+## 2. Віхи
+
+| Віха | Етапи | Що можна показати |
+|---|---|---|
+| **M0 — Architecture approved** | 0 | затверджена документація |
+| **M-Demo — Presentation MVP** | 1–4 + frontend-частини 8 і 10 + трек Demo | презентаційна версія в гілці `mvp` ([MVP.md](MVP.md)) |
+| **M1 — Skeleton** | 1, 2 | порожні застосунки, зелений CI, архітектурні правила ловлять порушення |
+| **M2 — Look & Feel** | 3, 4 | дизайн-система в Storybook; Workspace у браузері з трьома станами на fake-даних; екрани Auth |
+| **M3 — Signed In** | 5, 6, 7 | реальна реєстрація / вхід, сесії, одне WS-з'єднання, presence |
+| **M4 — Music Never Stops** | 8 | відтворення `local-audio`, переміщення віджетів без переривання музики |
+| **M5 — Social Core** | 9, 10, 11 | друзі, блокування, чат у реальному часі, плейлисти |
+| **M6 — Together** | 12, 13 | Listening Rooms із синхронізацією, сповіщення |
+| **M7 — MVP-α** | 14, 15 | закрита бета на staging / production-подібному середовищі |
+| **M8 — Public launch** | M7 + трек R + інтеграція провайдера | публічний запуск (окреме рішення власника) |
+
+## 3. Етапи
+
+Формат кожного етапу: **мета → задачі → критерії приймання → тести й CI → ризики**.
+
+---
+
+### Stage 0 — Product Discovery & Hexagonal Architecture
+
+**Мета:** продуктова й технічна специфікація без коду.
+**Результат:** документи в `docs/` і `README.md`.
+**Критерії приймання:** 13 критеріїв постановки Stage 0 (усі документи, MVP, Workspace, гексагональні модулі, узгоджені межі, незалежний PlaybackEngine, npm Workspaces, без MF, перевірений стек, roadmap невеликими задачами, явні відкриті рішення, жодного коду).
+**Вихід:** рішення власника щодо відкритих питань, позначених як блокери Stage 1 ([README.md](../README.md#статус-проєкту)).
+
+---
+
+### Stage 1 — Monorepo & Toolchain Foundation
+
+**Мета:** відтворюване monorepo на npm Workspaces + Turborepo з зеленим CI.
+
+| Задача | Зміст |
+|---|---|
+| 1.1 | ✅ **Вже виконано фундаментом** (commit `dea055a`): новий репозиторій `RIFTROOM/RiftRoom` з чистою історією, гілки `main` / `dev` / `mvp`, CI `Repository` + `Security`, Dependabot, шаблон PR, `CONTRIBUTING.md`, чернетки ruleset-ів, `scripts/verify-repository.mjs`. Документація Stage 0 додається окремим PR у `dev`. Залишок: активувати ruleset-и в налаштуваннях GitHub |
+| 1.2 | **Оновлення** наявного кореневого `package.json` (`packageManager`, `engines`, `workspaces` + `tests/*`, скрипти) і `.nvmrc` — за таблицею розбіжностей [TECH_STACK.md](TECH_STACK.md#поточний-фундамент-репозиторію-і-розбіжності); нові `.npmrc` (`engine-strict`, `allow-git=none`) і `turbo.json`. Наявні `.gitignore`, `.editorconfig`, `verify-repository.mjs` розширюються, а не замінюються |
+| 1.3 | `@riftroom/config`: tsconfig `base` / `react` / `node`, oxlint, Prettier, пресет Vitest |
+| 1.4 | **Спайк npm 12 + Turborepo** за планом S1–S8 з [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14): linked проти hoisted, Turborepo (`--affected`, кеш, `prune --docker`), Vite / Vitest / Nest / `prisma generate` / Storybook / Playwright, phantom-імпорт, `allowScripts` у CI, dependency confusion. Результат — ADR-0005; за невдачі — fallback з [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback) |
+| 1.5 | Скелети `apps/web` (порожня сторінка) і `apps/api` (`GET /api/health`) — без бізнес-коду |
+| 1.6 | dependency-cruiser з правилами G1–G9 і шаблонами L / F / B (на поки порожніх шляхах), `scripts/check-workspace-deps` (G10, узгодженість версій) |
+| 1.7 | **Розширення** наявного `ci.yml` (задачі `Repository` і `Security` лишаються): lint → typecheck → test → build → `check:arch` у міру появи коду; перевірку pnpm/yarn/bun-артефактів і `workspace:` уже виконує `verify-repository.mjs` — додати `catalog:` |
+| 1.8 | Окремий PR `chore/ci-mvp-branch`: гілка `mvp` у тригерах CI (`push` і `pull_request`) і ruleset `mvp.json`; перевірка в налаштуваннях GitHub, чи ruleset-и / branch protection реально **застосовуються** до `mvp` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку. **Обов'язкова передумова активної MVP-розробки** (див. трек Demo) |
+
+**Критерії приймання**
+- На чистій машині з Node 26.13 / npm 12.2: `npm ci` і `npm run build lint typecheck test check:arch` — успішні; те саме в CI.
+- Один `package-lock.json`; у репозиторії немає pnpm/yarn/bun-файлів.
+- `turbo run build --affected` у PR перевіряє лише змінене.
+- `npm run dev --workspace @riftroom/web` і `--workspace @riftroom/api` запускаються.
+- ADR-0005 фіксує стратегію встановлення.
+
+**Тести й CI:** smoke health-тест API; тест, що depcruise-правило ловить навмисне порушення у фікстурі.
+**Ризики:** несумісність linked-стратегії з інструментами (→ fallback hoisted + G8); npm 12 не встановлено за замовчуванням у Node 26 (→ крок у CI і README).
+
+---
+
+### Stage 2 — Contracts & Architecture Tests
+
+**Мета:** спільна мова FE ↔ BE і автоматичні межі, що реально працюють.
+
+| Задача | Зміст |
+|---|---|
+| 2.1 | `@riftroom/contracts`: `common` (UUIDv7 branded IDs, `ErrorCode`, `ApiError`, курсорна пагінація, ack), health; збірка `dist` + умова `@riftroom/source` |
+| 2.2 | Snapshot JSON Schema усіх експортованих схем (`z.toJSONSchema`); процедура свідомого оновлення |
+| 2.3 | Контракт часу кімнати: `RoomPlaybackSnapshot` + `expectedPositionMs()` + **спільні тест-вектори** (JSON), які пізніше проганяють FE і BE |
+| 2.4 | Архітектурні фікстури: навмисно погані імпорти для кожного правила L / F / B → CI доводить, що правила спрацьовують |
+| 2.5 | `scripts/check-singletons` (F6, F8) і `scripts/check-prisma-boundaries` (B6, на фікстурній схемі) |
+
+**Критерії приймання:** web і api імпортують схеми з `contracts`; зміна схеми без оновлення snapshot ламає CI; кожне правило з [PROJECT_STRUCTURE.md §3](PROJECT_STRUCTURE.md#3-правила-імпортів) має фікстуру-порушення, яку CI ловить.
+**Ризики:** надто рання деталізація контрактів → у Stage 2 лише спільні базові схеми, доменні — разом із модулями.
+
+---
+
+### Stage 3 — Design System Foundation
+
+**Мета:** візуальна мова RIFTROOM у `@riftroom/ui` + Storybook. **Дизайн-гейт:** власник затверджує напрям.
+
+| Задача | Зміст |
+|---|---|
+| 3.1 | Прототипи неону A і D (DESIGN D-1), фону (D-2), шрифтів (D-3) на трьох екранах (Auth, порожній Workspace, Workspace з чатом) у Storybook → **рішення власника** |
+| 3.2 | Токени (примітиви + семантика), Tailwind 4 `@theme`, вимкнена стандартна палітра; тести контрасту всіх пар |
+| 3.3 | Ініціалізація shadcn у `packages/ui`; базові примітиви: Button, Input, Label / Field, Textarea, Checkbox, Switch, Dialog, Popover, DropdownMenu, Tooltip, Slider, ScrollArea, Avatar, Toast |
+| 3.4 | `Rift` (`hero`, `compact`, `mark`), reduced-motion, forced-colors |
+| 3.5 | `WorkspaceFrame` (Dock + Stage, слоти, порожній стан із розломом) |
+| 3.6 | `apps/storybook`: foundations (MDX), stories усіх компонентів, a11y-перевірки, interaction tests |
+| 3.7 | Перевірка production-CSP (`style-src 'self'`) для компонентів UI |
+
+**Критерії приймання:** усі stories проходять axe без порушень; контраст-тести зелені; `Rift` і три стани `WorkspaceFrame` затверджені власником; немає `<style>`-інжекцій, що порушують CSP (або є задокументоване рішення).
+**Ризики:** «вічний» вибір кольору → обмежити 3.1 двома варіантами й одним раундом правок; shadcn-компоненти, що конфліктують із CSP.
+
+---
+
+### Stage 4 — Web Foundation & Workspace
+
+**Мета:** каркас frontend і Dynamic Workspace, що працює на **fake-адаптерах** (без backend).
+
+| Задача | Зміст |
+|---|---|
+| 4.1 | `app/composition` (`createApp`), провайдери, React Router (data mode), lazy-розділи; `platform/http` + `platform/storage` |
+| 4.2 | Модуль `workspace`: domain `computeLayout` + інваріанти, use cases, `SurfaceNavigatorPort` (React Router), `LayoutPreferencesPort` |
+| 4.3 | Плейсхолдер-модулі Chat і Music з трьома `placement`; реєстр dockable-дескрипторів |
+| 4.4 | **Спайк A-2 і D-8:** «стабільні екземпляри» (portal host) vs лише винесений стан; View Transitions vs FLIP → ADR-0006 |
+| 4.5 | Переміщення: кнопки, клавіатурні скорочення (якщо D-4 затверджено), фокус і `aria-live`, «Назад» |
+| 4.6 | Модуль `auth` (presentation + application) з fake `AuthApiPort`: Login, Register, Verify, Reset — повний UX без backend |
+| 4.7 | Адаптивний Workspace за затвердженим мобільним сценарієм (D-9 / P-4) |
+
+**Критерії приймання:** WS-1…WS-8 виконуються на fake-даних; модуль ніколи не в двох місцях (unit + e2e); переміщення не перемонтовує фіктивний «engine-лічильник» поза React (доказ інваріанту ще до справжнього плеєра); повна клавіатурна навігація; axe чисто.
+**Тести й CI:** unit `computeLayout` (усі переходи), use cases з in-memory навігатором; Playwright: три стани, перемикання, повернення, deep link, back/forward, reduced-motion.
+**Ризики:** складність анімації з React-перемонтуванням → рішення спайку 4.4 до 4.5.
+
+---
+
+### Stage 5 — Backend Foundation
+
+**Мета:** платформа API, дані, тестова інфраструктура.
+
+| Задача | Зміст |
+|---|---|
+| 5.1 | `platform/config` (Zod env, fail fast), `platform/observability` (pino redact, health live / ready) |
+| 5.2 | `infrastructure/docker/compose.dev.yml`: PostgreSQL 18, Redis (або Valkey — A-5), Mailpit |
+| 5.3 | `platform/database`: Prisma 7.10.1 + `@prisma/adapter-pg`, multi-file schema, multiSchema, `UnitOfWork` через `@nestjs-cls/transactional` |
+| 5.4 | `platform/redis` (ioredis, AOF/noeviction у compose, TTL-правило), `platform/http` (prefix, Helmet, ліміти тіла, Origin-guard, глобальний фільтр помилок → `ApiError`) |
+| 5.5 | Testcontainers-пресет для інтеграційних тестів; `check-prisma-boundaries` на справжній схемі |
+| 5.6 | Шаблон модуля (генератор не потрібен — документований приклад) на мінімальному модулі `users` |
+
+**Критерії приймання:** `GET /api/health/ready` перевіряє БД і Redis; некоректний env не дає стартувати; інтеграційний тест репозиторію на Testcontainers проходить у CI; міграції застосовуються з нуля.
+**Ризики:** Docker недоступний у середовищі розробки (вирішити до старту етапу); сумісність Prisma з обраною версією PostgreSQL.
+
+---
+
+### Stage 6 — Auth & Users (end-to-end)
+
+**Мета:** AUTH-1…6, PROF-1 (базово), PROF-3.
+
+| Задача | Зміст |
+|---|---|
+| 6.1 | `users`: акаунт, профіль (handle, display name), приватність; `UsersFacade` |
+| 6.2 | `auth`: credentials (Argon2id — вибір пакета), сесії (cookie, хеш, кеш Redis), `SessionValidator`, guard, `@CurrentUser` |
+| 6.3 | Реєстрація + верифікація email (`Mailer`, Mailpit), повторне надсилання |
+| 6.4 | Вхід / вихід, rate limits, прогресивна затримка |
+| 6.5 | Відновлення пароля, revoke інших сесій |
+| 6.6 | Список сесій і завершення |
+| 6.7 | Web: справжні адаптери auth, guard маршрутів, стани unverified / authenticated |
+
+**Критерії приймання:** сценарії S1 і S7 e2e; жодного токена в JS-сховищах (e2e-перевірка); тести безпеки з [SECURITY.md §13](SECURITY.md#13-тести-безпеки) для auth-endpoints.
+**Ризики:** доставлюваність листів (SMTP-провайдер — A-6) — не блокує етап завдяки Mailpit.
+
+---
+
+### Stage 7 — Realtime & Presence
+
+| Задача | Зміст |
+|---|---|
+| 7.1 | BE `platform/realtime`: Socket.IO `/ws`, лише `websocket`, handshake (сесія + Origin), канали `user:` / `session:`, Redis-adapter, rate limit, ack-формат |
+| 7.2 | FE `platform/realtime`: **один** `RealtimeClient`, backoff з jitter, типізовані канали, `onReconnect`; `check-singletons` у CI |
+| 7.3 | `time.ping` + `ServerClock` (FE) + зсув інстансу до часу Redis (BE) |
+| 7.4 | `presence` (Redis, TTL, затримка offline), подія друзям (після Stage 9 — справжні друзі; до того — заглушка порту) |
+| 7.5 | Revoke сесії → від'єднання сокетів |
+
+**Критерії приймання:** одне з'єднання на вкладку (e2e рахує WS-з'єднання при переміщенні віджетів і навігації); чужий Origin відхиляється; інтеграційний тест на **двох** інстансах API зі спільним Redis.
+**Ризики:** шторм перепідключень після деплою → backoff з jitter із самого початку.
+
+---
+
+### Stage 8 — Playback & Music (`local-audio`)
+
+| Задача | Зміст |
+|---|---|
+| 8.1 | Набір легальних аудіофайлів (CC0 / CC-BY) з файлом атрибуції; зберігання (dev — FS, далі — S3) з HTTP Range |
+| 8.2 | BE `music`: порт `MusicProvider`, `ProviderRegistry`, `LocalAudioProvider`, каталог, пошук, `resolvePlayback`, «Вподобане» |
+| 8.3 | FE `playback`: `PlaybackEngine` (машина станів), `DriverRegistry`, `HtmlAudioDriver` (поза React), `LocalController`, `PlaybackControlPort`; guard одиничності |
+| 8.4 | FE `music`: MusicWidget (три `placement`), пошук, бібліотека, локальна черга |
+| 8.5 | Обробка autoplay-блокування й помилок драйвера |
+
+**Критерії приймання:** MUS-1…6; **e2e-інваріант:** під час 20 переміщень віджетів і навігації `currentTime` аудіо зростає монотонно, аудіоелемент один, `play()` не викликається повторно; unit-тести машини станів.
+**Ризики:** ліцензійна чистота тестових файлів (лише перевірені джерела з атрибуцією).
+
+---
+
+### Stage 9 — Social & Profile
+
+**Задачі:** 9.1 дружба й заявки (SOC-1, 2); 9.2 блокування (SOC-3) з `isBlockedEitherWay` для інших модулів; 9.3 presence друзям (SOC-4); 9.4 профілі й аватари (PROF-1, 2; перекодування зображень); 9.5 FE `social` і `profile`; 9.6 доменні події для майбутніх сповіщень.
+**Критерії приймання:** сценарій S6 (блокування) покритий тестами політик у кожному вже наявному модулі; presence без «мерехтіння» при reload.
+**Ризики:** складність симетричних блокувань — централізувати політику в social.
+
+---
+
+### Stage 10 — Chat
+
+**Задачі:** 10.1 розмови direct / group (CHAT-1, 9); 10.2 надсилання з `clientMessageId`, оптимістичний UI, realtime (CHAT-2, 3); 10.3 редагування / видалення / реакції (CHAT-4, 5); 10.4 typing (CHAT-6); 10.5 прочитання (CHAT-7); 10.6 історія й догрузка після reconnect (CHAT-8); 10.7 картка треку (CHAT-10); 10.8 ChatWidget у трьох `placement`, збереження активної розмови й чернеток при переміщенні.
+**Критерії приймання:** сценарій S2 e2e (два користувачі); без дублів при reconnect; заблокований не може писати.
+**Ризики:** узгодженість кешу TanStack Query з realtime-подіями → use cases злиття з unit-тестами.
+
+---
+
+### Stage 11 — Playlists
+
+**Задачі:** 11.1 CRUD плейлистів (PL-1, 4); 11.2 позиції з fractional indexing (PL-2); 11.3 співавтори-друзі (PL-3); 11.4 відтворення / у чергу (PL-5).
+**Критерії приймання:** сценарій S5; конкурентні переміщення двох співавторів дають стабільний порядок.
+
+---
+
+### Stage 12 — Listening Rooms
+
+| Задача | Зміст |
+|---|---|
+| 12.1 | BE domain кімнати: ролі, `control_policy`, host migration, машина станів (unit з fake clock) |
+| 12.2 | Redis Lua: стан відтворення, `version` / `playbackEpoch` / `queueRevision`, час Redis; integration-тести |
+| 12.3 | Команди й черга (ROOM-4, 5) з конкурентністю за [ADR-0004](decisions/0004-playback-architecture.md) |
+| 12.4 | Кінець треку: BullMQ delayed job з epoch-guard; write-behind знімка в Postgres; відновлення після втрати Redis |
+| 12.5 | Створення, запрошення, join / leave, late join, reconnect (ROOM-1, 2, 3, 9) |
+| 12.6 | FE `rooms`: `RoomSyncSource`, `RoomSurface`, жест «Слухати разом»; `SyncController` у `playback` з тест-векторами Stage 2.3 |
+| 12.7 | Реакції (ROOM-8), kick / ban (ROOM-10), закриття порожньої кімнати (ROOM-11) |
+| 12.8 | **Вимірювання гіпотез** (запас старту, пороги дрейфу, heartbeat, grace) → оновлення ADR-0004 значеннями |
+
+**Критерії приймання:** сценарії S3, S4; e2e два браузерні контексти: розбіжність у межах NFR-SYNC-1; host закриває вкладку → відтворення триває, host мігрує після grace; два інстанси API + рестарт одного; рестарт Redis.
+**Ризики:** точність годинника на реальних мережах; поведінка фонових вкладок; autoplay-політики. Етап найризиковіший — допускається розбиття на 12a (без черги й ролей) і 12b.
+
+---
+
+### Stage 13 — Notifications
+
+**Задачі:** 13.1 споживачі подій (social, chat, rooms) → BullMQ → `notifications`; 13.2 WS-доставка в `user:{id}`; 13.3 FE стрічка, бейдж, toast для запрошень; 13.4 «не турбувати».
+**Критерії приймання:** NOTIF-1…3; сповіщення не дублюються між вкладками; повторна подія не створює дубль (ідемпотентність job-а).
+
+---
+
+### Stage 14 — Deployment Foundation (паралельно з 8–13)
+
+**Задачі:** 14.1 Dockerfile-и (`turbo prune`, non-root, multi-stage); 14.2 Nginx (TLS, CSP, кешування статики, `/api`, `/ws` upgrade); 14.3 compose для staging / production, blue/green API, окремий крок міграцій; 14.4 бекапи PostgreSQL (WAL-G або pgBackRest) + **тест відновлення**; 14.5 Sentry FE / BE, uptime-перевірки; 14.6 CI/CD у staging з GitHub Environments.
+**Критерії приймання:** staging розгортається з `main` автоматично; rollback API за хвилини; відновлення з бекапу перевірене (RPO ≤ 5 хв, RTO ≤ 2 год); CSP без порушень на staging.
+**Ризики:** вибір вендорів VPS / S3 / SMTP (рішення власника до старту етапу).
+
+---
+
+### Stage 15 — MVP-α Hardening & закрита бета
+
+**Задачі:** 15.1 a11y-аудит WCAG 2.2 AA; 15.2 performance budgets (NFR-PERF); 15.3 security review + `npm audit`; 15.4 навантажувальний тест кімнат (NFR-SCALE-1); 15.5 метрики продукту (PRODUCT §8); 15.6 документація експлуатації (runbooks).
+**Критерії приймання:** усі NFR MVP-α виміряні й виконані або мають затверджені винятки; власник ухвалює запуск бети.
+
+---
+
+### Трек Demo — презентаційний MVP (гілка `mvp`)
+
+**Мета:** робоча презентація ключової ідеї на тих самих модулях, без backend. Повний опис — [MVP.md](MVP.md).
+**Залежить від:** Stage 1–4; frontend-частина Stage 8 (`playback`, `music` presentation, `local-audio`-маніфест); frontend-модуль chat зі Stage 10.
+
+> **Блокер старту активної MVP-розробки** (перший PR `feat/mvp-*` у `dev` чи `mvp`): (1) задачу 1.8 злито — `ci.yml` запускається для `push` і `pull_request` у `mvp`; (2) перевірено, чи GitHub застосовує ruleset / branch protection до `mvp` на поточному плані організації. Якщо план не дозволяє застосувати правила для приватного репозиторію — це фіксується в [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) як прийнятий ризик з компенсацією (усі зміни в `mvp` лише через PR із зеленим CI, без прямих push — як робоча домовленість) і рішенням власника. Без цього Demo-задачі не починаються.
+
+| Задача | Зміст | Куди PR |
+|---|---|---|
+| D.1 | Контрактні тести портів `AuthApiPort`, `MusicApiPort`, `ChatApiPort`, `ChatRealtimePort` (спільні для мережевих і демо-адаптерів) | `dev` |
+| D.2 | Демо-адаптери (`DemoAuthAdapter`, `LocalAudioCatalogAdapter`, `DemoChatAdapter`) у `modules/*/infrastructure/demo/` + правило F9 | `dev` |
+| D.3 | Демо-збірка (`VITE_APP_MODE=demo`, `adapters.demo.ts`), перевірка відсутності демо-коду в production-бандлі | `dev` |
+| D.4 | Демо-контент: маніфест легальних треків з атрибуцією, демо-розмови, екран «Про демо», позначка «Демо-режим» | `mvp` |
+| D.5 | E2E-сценарій презентації й інваріант «музика не переривається» на демо-збірці | `dev` (тест), `mvp` (сценарій) |
+| D.6 | Синхронізаційні PR `dev → mvp` за [MVP.md §8](MVP.md#8-git-workflow-і-синхронізація-dev--mvp) | `mvp` |
+
+**Критерії приймання:** [MVP.md §7](MVP.md#7-критерії-приймання-demo).
+**Ризики:** розходження `mvp` і `dev`; спокуса обійти архітектуру «для демо» — ті самі правила CI на `mvp`.
+
+---
+
+### Трек R — Production-провайдер музики
+
+**Задачі:** R.1 дослідження кандидатів за критеріями [ADR-0004 §10](decisions/0004-playback-architecture.md#10-дослідження-production-провайдера-окремий-adr-пізніше); R.2 юридична консультація щодо синхронного групового прослуховування; R.3 технічний прототип драйвера обраного кандидата (capabilities, точність); R.4 ADR провайдера; R.5 інтеграція (після MVP-α).
+**Критерії приймання:** ADR з посиланнями на актуальні умови використання й результатами прототипу; рішення власника.
+**Ризик:** жоден провайдер не дозволяє бажаний сценарій → продуктове рішення (ліцензовані власні каталоги, лише `local-audio`-подібні джерела, зміна концепції кімнат).
+
+## 4. Тести й CI по етапах (накопичувально)
+
+| З етапу | Що додається в CI |
+|---|---|
+| 1 | `npm ci`, lint, typecheck, unit, build, `check:arch` (G-правила), заборона pnpm/yarn/bun-артефактів |
+| 2 | snapshot контрактів, фікстури-порушення L / F / B, `check-singletons`, тест-вектори часу кімнати |
+| 3 | Storybook build + axe для всіх stories, контраст токенів, CSP-перевірка UI |
+| 4 | Playwright (Chromium + WebKit + Firefox) для Workspace і Auth на fake-адаптерах |
+| 5 | Testcontainers (PostgreSQL, Redis), `check-prisma-boundaries`, міграції з нуля |
+| 6 | тести безпеки auth, e2e S1 / S7 з реальним API |
+| 7 | realtime-інтеграція на двох інстансах API |
+| 8 | e2e-інваріант «музика не переривається» |
+| 10–13 | e2e S2, S5, S6; два користувачі |
+| 12 | e2e S3 / S4 у двох контекстах браузера, вимір дрейфу, хаос-тести (рестарт інстансу, Redis) |
+| 14 | збірка Docker-образів, deploy у staging, smoke після деплою |
+| 15 | навантажувальні тести (за розкладом, не в кожному PR) |
+
+## 5. Ризики проєкту
+
+| Ризик | Ймовірність | Вплив | Пом'якшення |
+|---|---|---|---|
+| Ліцензії / ToS музичних провайдерів не дозволяють синхронне прослуховування | висока | критичний для публічного запуску | трек R з першого дня; архітектура не прив'язана до провайдера; MVP-α на `local-audio` |
+| Точність синхронізації на реальних мережах і пристроях | середня | високий | гіпотези з вимірюванням, телеметрія дрейфу, `precise`-провайдер для тестів |
+| Autoplay-політики й фонові вкладки браузерів | висока | середній | жест «Слухати разом», стан `blocked`, e2e фонових вкладок |
+| npm 12 linked-стратегія / Turborepo несумісні | середня | середній | спайк 1.4, fallback hoisted + G8 |
+| Середовище розробки нижче мінімальних версій (Node < 22.22 / npm < 12) | висока | блокує Stage 1 | оновлення Node і npm до старту (рішення A-9) |
+| `mvp` розходиться з `dev` | середня | середній | правила синхронізації [MVP.md §8](MVP.md#8-git-workflow-і-синхронізація-dev--mvp), ручні sync-PR |
+| Demo сприймається як готовий продукт | середня | середній | позначка «Демо-режим», чесна презентація ([MVP.md §4](MVP.md#4-критичні-вимоги)) |
+| Docker недоступний для розробки | невідомо | блокує Stage 5 | вирішити до Stage 5 |
+| Розмивання меж модулів з часом | середня | високий | обов'язкові правила CI з Stage 1, фікстури-порушення |
+| Обсяг MVP завеликий для однієї людини | висока | високий | вузькі задачі, віхи з демонстраціями, можливість зрізати Playlists / Notifications до мінімуму |
+| Redis як критична залежність кімнат | середня | високий | AOF, noeviction, знімки в Postgres, моніторинг пам'яті |
+| Ліцензія Redis 8 | низька | середній | Valkey як сумісна альтернатива |
+| Бібліотеки UI, що порушують суворий CSP | середня | низький | перевірка в Stage 3, nonce як запасний варіант |
+| Prisma dist-tag `latest` = RC | висока, якщо не пінити | середній | точний пін 7.10.1, перевірка в `check-workspace-deps` |
+
+## 6. Визначення «готово» для будь-якої задачі
+
+- Код відповідає правилам [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md); `check:arch` зелений.
+- Тести на бізнес-інваріанти задачі (unit для domain / use cases; integration / e2e — для критичних сценаріїв).
+- Доступність перевірена (axe, клавіатура) для змін UI.
+- Документація й ADR оновлені, якщо змінилось рішення.
+- PR невеликий, зрозумілий, з описом і зеленим CI.
