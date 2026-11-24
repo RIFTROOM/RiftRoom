@@ -6,7 +6,7 @@
 
 ## Поточний маршрут: MVP-first
 
-**Спершу перша робоча версія у `mvp`, потім PR `mvp → dev` і подальші функції у `dev`.** Цей порядок замінює колишній «dev-first». Повна дорожня карта нижче описує весь продукт; етапи Backend/Auth/Re­altime/Rooms не блокують презентаційну версію на demo-адаптерах. Детальний backlog і критерії — [MVP.md](MVP.md).
+**Спершу перша робоча версія у `mvp`, потім PR `mvp → dev` і подальші функції у `dev`.** Цей порядок замінює колишній «dev-first». Повна дорожня карта нижче описує весь продукт; етапи Backend/Auth/Realtime/Rooms не блокують презентаційну версію на demo-адаптерах. Детальний backlog і критерії — [MVP.md](MVP.md).
 
 ### Backlog першої версії (послідовні PR у `mvp`)
 
@@ -108,7 +108,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 
 | Задача | Зміст |
 |---|---|
-| 1.1 | ✅ **Вже виконано фундаментом** (commit `dea055a`): новий репозиторій `RIFTROOM/RiftRoom` з чистою історією, гілки `main` / `dev` / `mvp`, CI `Repository` + `Security`, Dependabot, шаблон PR, `CONTRIBUTING.md`, чернетки ruleset-ів, `scripts/verify-repository.mjs`. Документація Stage 0 додається окремим PR у `dev`. Залишок: активувати ruleset-и в налаштуваннях GitHub |
+| 1.1 | ✅ **Вже виконано фундаментом** (commit `dea055a`): новий репозиторій `RIFTROOM/RiftRoom` з чистою історією, гілки `main` / `dev` / `mvp`, CI `Repository` + `Security`, Dependabot, шаблон PR, `CONTRIBUTING.md`, чернетки ruleset-ів, `scripts/verify-repository.mjs`. Документація Stage 0 вже інтегрована через PR #1 у `dev`, а потім до `mvp`; PR #2 додав CI-тригери. Ruleset-и неможливо активувати на поточному приватному плані організації — ризик задокументовано |
 | 1.2 | **Оновлення** наявного кореневого `package.json` (`packageManager`, `engines`, `workspaces` + `tests/*`, скрипти) і `.nvmrc` — за таблицею розбіжностей [TECH_STACK.md](TECH_STACK.md#поточний-фундамент-репозиторію-і-розбіжності); нові `.npmrc` (`engine-strict`, `allow-git=none`) і `turbo.json`. Наявні `.gitignore`, `.editorconfig`, `verify-repository.mjs` розширюються, а не замінюються |
 | 1.3 | `@riftroom/config`: tsconfig `base` / `react` / `node`, oxlint, Prettier, пресет Vitest |
 | 1.4 | **Спайк npm 12 + Turborepo** за планом S1–S8 з [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14): linked проти hoisted, Turborepo (`--affected`, кеш, `prune --docker`), Vite / Vitest / Nest / `prisma generate` / Storybook / Playwright, phantom-імпорт, `allowScripts` у CI, dependency confusion. Результат — ADR-0005; за невдачі — fallback з [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback) |
@@ -320,7 +320,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 **Мета:** робоча презентація ключової ідеї на тих самих модулях, без backend. Повний опис — [MVP.md](MVP.md).
 **Залежить від:** Stage 1–4; frontend-частина Stage 8 (`playback`, `music` presentation, `local-audio`-маніфест); frontend-модуль chat зі Stage 10.
 
-> **Блокер старту активної MVP-розробки** (перший PR `feat/mvp-*` у `dev` чи `mvp`): (1) задачу 1.8 злито — `ci.yml` запускається для `push` і `pull_request` у `mvp`; (2) перевірено, чи GitHub застосовує ruleset / branch protection до `mvp` на поточному плані організації. Якщо план не дозволяє застосувати правила для приватного репозиторію — це фіксується в [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) як прийнятий ризик з компенсацією (усі зміни в `mvp` лише через PR із зеленим CI, без прямих push — як робоча домовленість) і рішенням власника. Без цього Demo-задачі не починаються.
+> **Стартовий gate виконано частково:** PR #2 уже додав CI для `mvp`, але GitHub не застосовує branch protection у приватному репозиторії на поточному плані. Ризик зафіксовано у [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md). До залучення інших учасників власник має прийняти цей ризик або змінити план. Усі PR до `mvp` вимагають зеленого CI і явного схвалення merge; це процедурний, а не технічний захист.
 
 | Задача | Зміст | Куди PR |
 |---|---|---|
@@ -328,8 +328,8 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | D.2 | Демо-адаптери (`DemoAuthAdapter`, `LocalAudioCatalogAdapter`, `DemoChatAdapter`) у `modules/*/infrastructure/demo/` + правило F9 | `dev` |
 | D.3 | Демо-збірка (`VITE_APP_MODE=demo`, `adapters.demo.ts`), перевірка відсутності демо-коду в production-бандлі | `dev` |
 | D.4 | Демо-контент: маніфест легальних треків з атрибуцією, демо-розмови, екран «Про демо», позначка «Демо-режим» | `mvp` |
-| D.5 | E2E-сценарій презентації й інваріант «музика не переривається» на демо-збірці | `dev` (тест), `mvp` (сценарій) |
-| D.6 | Синхронізаційні PR `dev → mvp` за [MVP.md §8](MVP.md#8-git-workflow-і-синхронізація-dev--mvp) | `mvp` |
+| D.5 | E2E-сценарій презентації й інваріант «музика не переривається» на демо-збірці | `mvp` |
+| D.6 | Після готовності першої версії — один reviewed PR `mvp → dev` за [MVP.md §8](MVP.md#8-git-workflow--mvp-first-далі-dev) | `dev` |
 
 **Критерії приймання:** [MVP.md §7](MVP.md#7-критерії-приймання-demo).
 **Ризики:** розходження `mvp` і `dev`; спокуса обійти архітектуру «для демо» — ті самі правила CI на `mvp`.
@@ -368,7 +368,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | Autoplay-політики й фонові вкладки браузерів | висока | середній | жест «Слухати разом», стан `blocked`, e2e фонових вкладок |
 | npm 12 linked-стратегія / Turborepo несумісні | середня | середній | спайк 1.4, fallback hoisted + G8 |
 | Середовище розробки нижче мінімальних версій (Node < 22.22 / npm < 12) | висока | блокує Stage 1 | оновлення Node і npm до старту (рішення A-9) |
-| `mvp` розходиться з `dev` | середня | середній | правила синхронізації [MVP.md §8](MVP.md#8-git-workflow-і-синхронізація-dev--mvp), ручні sync-PR |
+| `mvp` і `dev` ведуться як два паралельні продукти | середня | середній | один фінальний PR `mvp → dev` та перехід усіх нових задач у `dev` за [MVP.md §8](MVP.md#8-git-workflow--mvp-first-далі-dev) |
 | Demo сприймається як готовий продукт | середня | середній | позначка «Демо-режим», чесна презентація ([MVP.md §4](MVP.md#4-критичні-вимоги)) |
 | Docker недоступний для розробки | невідомо | блокує Stage 5 | вирішити до Stage 5 |
 | Розмивання меж модулів з часом | середня | високий | обов'язкові правила CI з Stage 1, фікстури-порушення |
