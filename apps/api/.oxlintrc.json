@@ -1,0 +1,13 @@
+{
+  "extends": [
+    "../../packages/config/oxlint/base.json"
+  ],
+  "rules": {
+    "typescript/no-extraneous-class": [
+      "error",
+      {
+        "allowWithDecorator": true
+      }
+    ]
+  }
+}

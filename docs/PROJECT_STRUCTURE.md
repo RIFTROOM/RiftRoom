@@ -318,6 +318,27 @@ export class ExecutePlaybackCommand {
 
 Unit-тест збирає use case з in-memory store, fake-годинником і recording publisher — без Redis і Nest-контейнера.
 
+### 3.5 Стан перевірок після Stage 1
+
+Правила реалізуються тоді, коли з'являється код, якого вони стосуються. Таблиця — фактичний стан гілки Stage 1; «ще ні» означає, що правило **не перевіряється**, а не що воно виконується. Для Stage 1 це очікувано, бо бізнес-модулів ще немає. **Обов'язок наступних етапів:** PR, що вперше додає відповідний код, реалізує правило, додає фікстуру-порушення в `scripts/tests/fixtures/arch/` і оновлює цю таблицю ([ROADMAP.md §6](ROADMAP.md#6-визначення-готово-для-будь-якої-задачі)).
+
+| Правило | Стан | Де |
+|---|---|---|
+| G1, G2, G3, G4, G7, G8 | ✅ перевіряється | `.dependency-cruiser.cjs` |
+| Заборона Module Federation, нерезолвлені імпорти | ✅ перевіряється | `.dependency-cruiser.cjs` (`no-module-federation`, `not-to-unresolvable`) |
+| G6 | ✅ фізично: `exports` у `@riftroom/contracts` і `@riftroom/config` | `package.json` пакетів |
+| G10, одна версія спільної залежності, заборона `workspace:` / `catalog:` | ✅ перевіряється | `scripts/check-workspace-deps.mjs` |
+| L1, L2, L3, L6 | ✅ перевіряється (шаблони за шляхами `domain/`, `application/` …) | `.dependency-cruiser.cjs` |
+| F1, F3a, F4, F5, B1, B4 | ✅ перевіряється | `.dependency-cruiser.cjs` |
+| Навмисні порушення L1, L3, F1, F3a, F5, B1, G7 | ✅ тест доводить, що правило спрацьовує | `scripts/tests/architecture-rules.test.mjs` + `scripts/tests/fixtures/arch/` |
+| G5, G9 (ui, Storybook) | ще ні — пакетів немає | етап дизайн-системи |
+| L4, L5 (allowlist npm у application), L7 (контрактні тести портів) | ще ні — портів і application-коду немає | з першим модулем |
+| F2, B3 (allowlist залежностей між модулями), F3b, F7, F9 | ще ні — модулів немає | з першими модулями |
+| F6, F8 (одиничність `RealtimeClient` / `PlaybackEngine`, аудіоелемент) | ще ні — цих об'єктів немає | етапи realtime і відтворення |
+| B5, B6, B7 (Prisma, Redis, BullMQ) | ще ні — залежностей немає | backend foundation |
+
+Фактичні каталоги Stage 1: `apps/web/src/{app/{composition,foundation},platform/http}`, `apps/api/src/{platform/health}`, `packages/{contracts,config}`, `scripts/tests/fixtures/arch/` (навмисні порушення; не входять у жоден workspace, tsconfig чи збірку). `apps/web/src/app/foundation/` — тимчасовий екран фундаменту, його замінять Auth і Workspace. Каталоги `modules/` з'являться разом із першим модулем.
+
 ## 5. Правила workspace-пакетів
 
 | Правило | Значення |

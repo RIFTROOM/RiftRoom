@@ -20,7 +20,7 @@
 | 5 | `feat/mvp-chat` | demo Chat із надсиланням/редагуванням/реакціями | контрактні тести demo ports, UI e2e |
 | 6 | `feat/mvp-auth-profile` | demo login/register/profile, без production credential storage | validation, session UI, keyboard/a11y |
 | 7 | `chore/mvp-release-candidate` | зібраний сценарій, smoke в Chromium/Firefox/WebKit, демо-дані | повний e2e, CI зелений, ліцензії треків |
-| 8 | PR `mvp → dev` | фіксація першої версії як бази для розвитку | review, CI, merge лише за дозволом |
+| 8 | PR `mvp → dev` | фіксація першої версії як бази для розвитку; у тому самому PR `target-branch` Dependabot повертається з `mvp` на `dev` | review, CI, merge лише за дозволом |
 
 Не вдавати, що однаковий код Demo є production backend. Невизначені етапи — Node/npm compatibility spike, музичні ліцензії й точність плеєра — обов'язкові технічні перевірки, а не формальність.
 
@@ -109,12 +109,12 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | Задача | Зміст |
 |---|---|
 | 1.1 | ✅ **Вже виконано фундаментом** (commit `dea055a`): новий репозиторій `RIFTROOM/RiftRoom` з чистою історією, гілки `main` / `dev` / `mvp`, CI `Repository` + `Security`, Dependabot, шаблон PR, `CONTRIBUTING.md`, чернетки ruleset-ів, `scripts/verify-repository.mjs`. Документація Stage 0 вже інтегрована через PR #1 у `dev`, а потім до `mvp`; PR #2 додав CI-тригери. Ruleset-и неможливо активувати на поточному приватному плані організації — ризик задокументовано |
-| 1.2 | **Оновлення** наявного кореневого `package.json` (`packageManager`, `engines`, `workspaces` + `tests/*`, скрипти) і `.nvmrc` — за таблицею розбіжностей [TECH_STACK.md](TECH_STACK.md#поточний-фундамент-репозиторію-і-розбіжності); нові `.npmrc` (`engine-strict`, `allow-git=none`) і `turbo.json`. Наявні `.gitignore`, `.editorconfig`, `verify-repository.mjs` розширюються, а не замінюються |
-| 1.3 | `@riftroom/config`: tsconfig `base` / `react` / `node`, oxlint, Prettier, пресет Vitest |
-| 1.4 | **Спайк npm 12 + Turborepo** за планом S1–S8 з [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14): linked проти hoisted, Turborepo (`--affected`, кеш, `prune --docker`), Vite / Vitest / Nest / `prisma generate` / Storybook / Playwright, phantom-імпорт, `allowScripts` у CI, dependency confusion. Результат — ADR-0005; за невдачі — fallback з [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback) |
-| 1.5 | Скелети `apps/web` (порожня сторінка) і `apps/api` (`GET /api/health`) — без бізнес-коду |
-| 1.6 | dependency-cruiser з правилами G1–G9 і шаблонами L / F / B (на поки порожніх шляхах), `scripts/check-workspace-deps` (G10, узгодженість версій) |
-| 1.7 | **Розширення** наявного `ci.yml` (задачі `Repository` і `Security` лишаються): lint → typecheck → test → build → `check:arch` у міру появи коду; перевірку pnpm/yarn/bun-артефактів і `workspace:` уже виконує `verify-repository.mjs` — додати `catalog:` |
+| 1.2 | ✅ **Stage 1 PR** — **Оновлення** наявного кореневого `package.json` (`packageManager`, `engines`, скрипти; `workspaces` + `tests/*` — разом із першим e2e-workspace) і `.nvmrc` — за таблицею розбіжностей [TECH_STACK.md](TECH_STACK.md#поточний-фундамент-репозиторію-і-розбіжності); нові `.npmrc` (`engine-strict`, `allow-git=none`) і `turbo.json`. Наявні `.gitignore`, `.editorconfig`, `verify-repository.mjs` розширюються, а не замінюються |
+| 1.3 | ✅ **Stage 1 PR** — `@riftroom/config`: tsconfig `base` / `react` / `node`, oxlint (`base`, `react`). Prettier і спільний пресет Vitest **не додано**: поки немає споживачів (кожен workspace має власний `vitest.config`) |
+| 1.4 | ✅ **Stage 1 PR** ([STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md), [ADR-0005](decisions/0005-npm-install-strategy.md); Prisma / Storybook / Playwright — у відповідних етапах) — **Спайк npm 12 + Turborepo** за планом S1–S8 з [ADR-0002 §4](decisions/0002-npm-workspaces.md#4-спайк-stage-1-задача-14): linked проти hoisted, Turborepo (`--affected`, кеш, `prune --docker`), Vite / Vitest / Nest / `prisma generate` / Storybook / Playwright, phantom-імпорт, `allowScripts` у CI, dependency confusion. Результат — ADR-0005; за невдачі — fallback з [ADR-0002 §5](decisions/0002-npm-workspaces.md#5-fallback) |
+| 1.5 | ✅ **Stage 1 PR** — `apps/web` (тимчасовий екран фундаменту з перевіркою API) і `apps/api` (`GET /api/health`), `packages/contracts` (`HealthResponse`, споживають обидва) — без бізнес-коду |
+| 1.6 | ✅ **Stage 1 PR** — dependency-cruiser (перелік реалізованих правил — [PROJECT_STRUCTURE.md §3.5](PROJECT_STRUCTURE.md#35-стан-перевірок-після-stage-1)), тести правил на навмисних порушеннях, `scripts/check-workspace-deps` (G10, узгодженість версій, `workspace:` / `catalog:`) |
+| 1.7 | ✅ **Stage 1 PR** — **Розширення** наявного `ci.yml` (задачі `Repository` і `Security` лишаються): lint → typecheck → test → build → `check:arch` у міру появи коду; перевірку pnpm/yarn/bun-артефактів і `workspace:` уже виконує `verify-repository.mjs` — додати `catalog:` |
 | 1.8 | **Виконано (PR #2)**: `chore/ci-mvp-branch` — гілка `mvp` у тригерах CI (`push` і `pull_request`) і ruleset `mvp.json`; перевірка в налаштуваннях GitHub, чи ruleset-и / branch protection реально **застосовуються** до `mvp` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку. **CI triggers виконано; захист гілок наразі недоступний через план GitHub** (див. трек MVP-first) |
 
 **Критерії приймання**
@@ -381,6 +381,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 ## 6. Визначення «готово» для будь-якої задачі
 
 - Код відповідає правилам [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md); `check:arch` зелений.
+- **Перевірки — разом із кодом.** Якщо задача вперше додає код, якого стосується ще не реалізоване правило з [PROJECT_STRUCTURE.md §3.5](PROJECT_STRUCTURE.md#35-стан-перевірок-після-stage-1) (наприклад, перший модуль → F2 / F3b / L4 / L7; `packages/ui` → G5 / G9; `PlaybackEngine` → F6 / F8; Prisma → B5 / B6), той самий PR реалізує це правило, додає фікстуру-порушення і оновлює таблицю §3.5. Код без відповідної перевірки не вважається готовим.
 - Тести на бізнес-інваріанти задачі (unit для domain / use cases; integration / e2e — для критичних сценаріїв).
 - Доступність перевірена (axe, клавіатура) для змін UI.
 - Документація й ADR оновлені, якщо змінилось рішення.

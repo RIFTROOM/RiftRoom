@@ -12,9 +12,9 @@
 
 **Stage 0 завершено:** ADR-0001…0004 reviewed, документацію злито в `dev` через PR #1. **Поточний фокус — MVP-first:** початковий робочий RIFTROOM розробляється в `mvp`.
 
-- Застосунків **ще немає**: React-застосунок, NestJS API і workspace-пакети не створено. У репозиторії є лише фундамент (npm-корінь без залежностей, CI гігієни й безпеки, правила роботи) і документація.
-- Stage 1 (Monorepo & Toolchain) — наступний технічний етап MVP, виконується окремими PR у `mvp` після затвердження задачі.
-- Рішення, потрібні до старту Stage 1, — у [ROADMAP.md](docs/ROADMAP.md#stage-0--product-discovery--hexagonal-architecture) і в розділі «Відкриті питання» кожного документа (префікси **P-**, **D-**, **A-**, **PB-**, **S-**, **M-**).
+- **Stage 1 (Monorepo & Toolchain Foundation)** — технічний фундамент: npm Workspaces + Turborepo, `apps/web` (React + Vite, тимчасовий екран фундаменту), `apps/api` (NestJS, `GET /api/health`), `packages/contracts`, `packages/config`, архітектурні перевірки й CI. Продуктових функцій (Auth, Workspace, Music, Chat) **ще немає** — вони з'являються в наступних етапах MVP.
+- Результати перевірки npm 12 / Turborepo — [STAGE_1_SPIKE.md](docs/implementation/STAGE_1_SPIKE.md).
+- Відкриті питання — у розділі «Відкриті питання» кожного документа (префікси **P-**, **D-**, **A-**, **PB-**, **S-**, **M-**).
 
 ## Основні можливості (ціль продукту)
 
@@ -38,10 +38,10 @@
 - **Один `PlaybackEngine` і одне WebSocket-з'єднання на вкладку** — створюються composition root поза React; переміщення віджетів не може зупинити музику.
 - **Сервер — джерело правди** для прав доступу й стану кімнат (server-authoritative синхронізація з часом Redis).
 - **Межі перевіряє CI**, а не лише code review.
-- **npm Workspaces** з одним кореневим `package-lock.json`; **Turborepo** — коли з'являться пакети застосунків.
+- **npm Workspaces** з одним кореневим `package-lock.json` і **Turborepo** для збірки й перевірок.
 - **Безпека за замовчуванням:** серверні HttpOnly cookie-сесії, жодних токенів у браузерних сховищах, суворий CSP.
 
-## Цільова структура monorepo (план, ще не створена)
+## Структура monorepo (ціль; зараз створено `apps/web`, `apps/api`, `packages/contracts`, `packages/config`)
 
 ```
 RiftRoom/
@@ -78,17 +78,40 @@ RiftRoom/
 | [REPOSITORY_GOVERNANCE.md](docs/REPOSITORY_GOVERNANCE.md) | гілки, CI, ruleset-и, правила безпеки репозиторію |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | правила внеску |
 
-## Перевірки репозиторію
+## Локальний запуск
 
-Зараз доступні лише перевірки фундаменту:
+Потрібні **Node.js 26.13.1** (`.nvmrc`) і **npm 12.2.x** (`packageManager`). Node 26 постачається з npm 11, тому npm 12 встановлюється окремо, наприклад через менеджер версій Node (nvm, fnm, volta) і `npm install --global npm@12.2.3` у його оточенні. `engine-strict=true` у `.npmrc` не дасть встановити залежності на старших версіях.
 
 ```sh
 npm ci
-npm run verify
-npm audit --omit=dev --audit-level=high
 ```
 
-CI (`.github/workflows/ci.yml`) зараз має дві задачі: **Repository** (`npm ci --ignore-scripts` + `npm run verify`: політика npm, lockfile, заборонені pnpm/yarn/bun-файли, `workspace:` і Module Federation) і **Security** (`npm audit`). Build, lint, typecheck, unit, архітектурні та браузерні e2e-перевірки будуть додані разом із реальним кодом і **не заявляються** як наявні.
+```sh
+npm run dev
+```
+
+| Що | Адреса |
+|---|---|
+| Web (Vite) | http://localhost:5173 — проксіює `/api/*` на API |
+| API (NestJS) | http://localhost:3000/api/health → `{"status":"ok","service":"riftroom-api"}` |
+
+Один застосунок: `npm run dev --workspace @riftroom/web` або `--workspace @riftroom/api`.
+
+## Перевірки
+
+Ті самі команди виконує CI (`.github/workflows/ci.yml`):
+
+| Команда | Що робить |
+|---|---|
+| `npm run build` | збірка всіх workspace-ів через Turborepo (з кешем) |
+| `npm run lint` | oxlint у кожному workspace |
+| `npm run typecheck` | TypeScript у кожному workspace |
+| `npm run test` | Vitest (web, api, contracts) і тести пресетів `config` |
+| `npm run check:arch` | dependency-cruiser (правила [PROJECT_STRUCTURE.md §3](docs/PROJECT_STRUCTURE.md#3-правила-імпортів)), узгодженість workspace-залежностей, тести правил на навмисних порушеннях |
+| `npm run verify` | політика npm, lockfile, заборонені pnpm/yarn/bun-файли, `workspace:` і Module Federation |
+| `npm audit --omit=dev --audit-level=high` | вразливості production-залежностей |
+
+CI-задачі: **Repository**, **Security**, **Lint**, **Typecheck**, **Unit Tests**, **Build**, **Architecture Checks**. Браузерні e2e-тести (Playwright) з'являться разом із першими користувацькими сценаріями і **не заявляються** як наявні.
 
 ## Git workflow
 

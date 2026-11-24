@@ -13,12 +13,20 @@
 
 ## Local setup
 
+Requires Node.js 26.13.1 (`.nvmrc`) and npm 12.2.x (`packageManager`; Node 26 bundles npm 11, so install npm 12 inside your Node version manager).
+
 ```sh
 npm ci
-npm run verify
+npm run dev
 ```
 
-Application build/test commands will be added when the corresponding applications are created. Do not use fake passing jobs or empty placeholder scripts to represent unimplemented checks.
+Before opening a PR, run the same checks as CI:
+
+```sh
+npm run lint && npm run typecheck && npm run test && npm run build && npm run check:arch && npm run verify
+```
+
+Dependency install scripts are blocked unless recorded in `allowScripts` (`npm install-scripts approve|deny <pkg>`); with `strict-allow-scripts=true` an unreviewed script fails the install. Never bypass it with `--dangerously-allow-all-scripts`. Do not use fake passing jobs or empty placeholder scripts to represent unimplemented checks.
 
 ## Reviews
 
