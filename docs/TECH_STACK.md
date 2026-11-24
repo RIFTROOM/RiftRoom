@@ -20,17 +20,37 @@
 
 ### Поточний фундамент репозиторію і розбіжності
 
-Фундамент на commit `dea055a` свідомо мінімальний і **ще не відповідає** цільовим версіям цього документа. Зміни вносяться в Stage 1 (задача 1.2), **не** в документаційному PR Stage 0:
+Розбіжності фундаменту `dea055a` з цільовими версіями **усунено в Stage 1** (гілка `chore/mvp-monorepo-foundation`):
 
-| Файл | Зараз | Ціль (Stage 1) | Примітка |
-|---|---|---|---|
-| `.nvmrc` | `22` | `26.13.1` | CI бере версію з `.nvmrc`; `22` зараз резолвиться в останній 22.x, тож CI фундаменту працює |
-| `package.json` → `engines` | `node >=22.12.0`, `npm >=10` | `node ^26.13.0`, `npm ^12.2.0` | разом з `engine-strict=true` |
-| `package.json` → `packageManager` | відсутнє | `npm@12.2.3` | `verify-repository.mjs` уже дозволяє лише `npm@…` |
-| `package.json` → `workspaces` | `apps/*`, `packages/*` | + `tests/*` | `verify-repository.mjs` перевіряє наявність `apps/*` і `packages/*`, додатковий шлях не суперечить |
-| `.github/workflows/ci.yml` | `Repository`, `Security`; гілки `main`, `dev` | + `mvp`; + реальні lint / typecheck / test / build / `check:arch` з появою коду | див. [MVP.md §10](MVP.md#10-ci-для-mvp) |
+| Файл | Було | Стало (Stage 1) |
+|---|---|---|
+| `.nvmrc` | `22` | `26.13.1` |
+| `package.json` → `engines` | `node >=22.12.0`, `npm >=10` | `node ^26.13.0`, `npm ^12.2.0` (+ `engine-strict=true` у `.npmrc`) |
+| `package.json` → `packageManager` | відсутнє | `npm@12.2.3` |
+| `package.json` → `workspaces` | `apps/*`, `packages/*` | без змін; `tests/*` додається разом із першим e2e-workspace |
+| `.npmrc` | відсутній | `install-strategy=linked`, `strict-allow-scripts=true`, `allow-git=none`, `allow-remote=none` ([ADR-0005](decisions/0005-npm-install-strategy.md)) |
+| `.github/workflows/ci.yml` | `Repository`, `Security`, actions `@v4` | + `Lint`, `Typecheck`, `Unit Tests`, `Build`, `Architecture Checks`; `actions/checkout` v7.0.1 і `actions/setup-node` v7.1.0, закріплені за SHA; npm 12.2.3 у кожній задачі |
 
-Альтернатива для обговорення: лишитися на **Node 22 LTS** (≥ 22.22.2, щоб задовольнити npm 12, React Router 8.5 і Testcontainers 12). Це менша зміна фундаменту, але коротший строк підтримки (Maintenance LTS) — рішення A-9 в [ARCHITECTURE.md](ARCHITECTURE.md#15-відкриті-архітектурні-питання).
+Рішення A-9: **Node 26 LTS** підтверджено практично — уся ланка інструментів Stage 1 працює на 26.13.1 ([STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)).
+
+### Підтверджено практично в Stage 1
+
+| Пакет | Версія в lockfile | Де |
+|---|---|---|
+| `turbo` | 2.11.13 | корінь |
+| `typescript` | 6.0.3 | корінь, усі workspace-и |
+| `dependency-cruiser` | 18.9.0 | корінь |
+| `react`, `react-dom` | 19.3.1 | web |
+| `vite` | 8.3.8 | web |
+| `@vitejs/plugin-react` | 6.3.0 | web |
+| `@nestjs/core`, `@nestjs/common`, `@nestjs/platform-express`, `@nestjs/testing` | 12.6.0 | api (NestJS 12 — ESM-пакети, API зібрано як ESM з `module: NodeNext`) |
+| `@nestjs/cli` | 12.0.15 | api |
+| `zod` | 4.6.7 | contracts |
+| `vitest` | 5.1.1 | web, api, contracts (Nest DI у тестах — через `oxc.decorator.emitDecoratorMetadata`, без SWC) |
+| `jsdom` / `@testing-library/react` / `@testing-library/dom` | 31.0.1 / 16.3.3 / 10.4.2 | web |
+| `oxlint` | 1.95.0 | усі workspace-и з кодом |
+
+Кожен пакет присутній у lockfile в **одній** версії. React Router, TanStack Query, Zustand, Tailwind, shadcn/ui, Prisma, Redis, Socket.IO, Storybook, Playwright **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -165,6 +185,7 @@
 
 | Пакет | Навіщо скрипт | Рішення (заповнюється в Stage 1+) |
 |---|---|---|
+| `fsevents` 2.3.3 (опційна залежність Vite, лише macOS) | `node-gyp rebuild` | **заборонено** (`"fsevents": false`): пакет містить готовий `fsevents.node`, на Linux не встановлюється — Stage 1 |
 | `prisma` / `@prisma/engines` | завантаження / підготовка рушіїв | Stage 5 |
 | `argon2` | збірка / завантаження нативного модуля | Stage 6 (або обрати `@node-rs/argon2`) |
 | `esbuild` (транзитивно, наприклад через Storybook) | перевірка платформного бінарника | Stage 3 |
@@ -189,8 +210,9 @@
 | NestJS 12.6 ↔ `@nestjs/bullmq` 12.0, `@nestjs/throttler` 6.8, `nestjs-cls` 7 / transactional 4, `@sentry/nestjs` 11 | ✓ |
 | Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✓ (`> 4 < 9`) |
 | TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
-| Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | **не перевірено** → спайк Stage 1 (S1, S2, S8) |
-| npm 12 `allowScripts` ↔ `npm ci` у CI, Prisma, `argon2`, `esbuild`, `msw` | **не перевірено** → спайк Stage 1 (S6) |
+| Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | ✅ перевірено практично (S1, S2, S8 у [STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)) |
+| npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
+| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `esbuild`, `msw`, Storybook, Playwright | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, `radix-ui` 1.8, monorepo-розміщення в `packages/ui` | **перевірити** в Stage 3 |
 | Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
 | View Transitions API ↔ React 19.3 і цільові браузери | **перевірити** в Stage 4 |
