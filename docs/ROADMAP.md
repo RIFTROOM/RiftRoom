@@ -1,13 +1,33 @@
 # RIFTROOM — Roadmap
 
-> **Статус:** Stage 0, план на затвердження. Кожен етап **починається лише після явного затвердження власником** попереднього.
+> **Статус:** Stage 0 approved (PR #1 merged). Поточний фокус — MVP-first у `mvp`; кожен наступний технічний етап запускаємо після погодження PR попереднього.
 > Одна задача (`N.M`) = один невеликий Pull Request з власними тестами й зеленим CI.
 > Продукт — [PRODUCT.md](PRODUCT.md) · Архітектура — [ARCHITECTURE.md](ARCHITECTURE.md) · Стек — [TECH_STACK.md](TECH_STACK.md).
+
+## Поточний маршрут: MVP-first
+
+**Спершу перша робоча версія у `mvp`, потім PR `mvp → dev` і подальші функції у `dev`.** Цей порядок замінює колишній «dev-first». Повна дорожня карта нижче описує весь продукт; етапи Backend/Auth/Re­altime/Rooms не блокують презентаційну версію на demo-адаптерах. Детальний backlog і критерії — [MVP.md](MVP.md).
+
+### Backlog першої версії (послідовні PR у `mvp`)
+
+| Крок | Гілка (приклад) | Результат | Мінімальна перевірка |
+|---|---|---|---|
+| 0 | `chore/ci-mvp-branch` | CI для mvp (PR #2, виконано) | Repository + Security на PR у mvp |
+| 1 | `chore/mvp-monorepo` | npm/Turbo toolchain, React/Vite skeleton, NestJS skeleton за потреби, архітектурні правила | npm ci; збірка, typecheck, lint, boundary fixture |
+| 2 | `feat/mvp-design-system` | токени, shadcn/ui, Storybook, Neon Rift | story smoke / a11y / responsive |
+| 3 | `feat/mvp-workspace` | Dock + Stage, URL navigation, три стани, переміщення | unit computeLayout, Playwright переходи й клавіатура |
+| 4 | `feat/mvp-local-audio` | справжній PlaybackEngine/HtmlAudioDriver, local-audio, playlist queue | play/pause/seek/next; 20 переміщень без перезапуску аудіо |
+| 5 | `feat/mvp-chat` | demo Chat із надсиланням/редагуванням/реакціями | контрактні тести demo ports, UI e2e |
+| 6 | `feat/mvp-auth-profile` | demo login/register/profile, без production credential storage | validation, session UI, keyboard/a11y |
+| 7 | `chore/mvp-release-candidate` | зібраний сценарій, smoke в Chromium/Firefox/WebKit, демо-дані | повний e2e, CI зелений, ліцензії треків |
+| 8 | PR `mvp → dev` | фіксація першої версії як бази для розвитку | review, CI, merge лише за дозволом |
+
+Не вдавати, що однаковий код Demo є production backend. Невизначені етапи — Node/npm compatibility spike, музичні ліцензії й точність плеєра — обов'язкові технічні перевірки, а не формальність.
 
 ## 1. Огляд етапів і залежностей
 
 ```
-Stage 0  Discovery & Architecture (документація)                      ◀── ми тут
+Stage 0  Discovery & Architecture (документація)                      ✓ завершено
    │
 Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
    │                                  │
@@ -30,7 +50,7 @@ Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
                     Stage 15 MVP-α Hardening → закрита бета
 
 Паралельний трек R: дослідження production-провайдера музики → ADR (до публічного запуску)
-Трек Demo: Stage 1–4 + frontend 8 і 10 → презентаційний MVP у гілці `mvp` (MVP.md)
+MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптерах → готова перша версія в `mvp` → PR у `dev`
 ```
 
 | Етап | Залежить від | Можна паралельно з |
@@ -95,7 +115,7 @@ Stage 1  Monorepo & Toolchain ──▶ Stage 2  Contracts & Architecture Tests
 | 1.5 | Скелети `apps/web` (порожня сторінка) і `apps/api` (`GET /api/health`) — без бізнес-коду |
 | 1.6 | dependency-cruiser з правилами G1–G9 і шаблонами L / F / B (на поки порожніх шляхах), `scripts/check-workspace-deps` (G10, узгодженість версій) |
 | 1.7 | **Розширення** наявного `ci.yml` (задачі `Repository` і `Security` лишаються): lint → typecheck → test → build → `check:arch` у міру появи коду; перевірку pnpm/yarn/bun-артефактів і `workspace:` уже виконує `verify-repository.mjs` — додати `catalog:` |
-| 1.8 | Окремий PR `chore/ci-mvp-branch`: гілка `mvp` у тригерах CI (`push` і `pull_request`) і ruleset `mvp.json`; перевірка в налаштуваннях GitHub, чи ruleset-и / branch protection реально **застосовуються** до `mvp` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку. **Обов'язкова передумова активної MVP-розробки** (див. трек Demo) |
+| 1.8 | **Виконано (PR #2)**: `chore/ci-mvp-branch` — гілка `mvp` у тригерах CI (`push` і `pull_request`) і ruleset `mvp.json`; перевірка в налаштуваннях GitHub, чи ruleset-и / branch protection реально **застосовуються** до `mvp` ([MVP.md §10](MVP.md#10-ci-для-mvp)). Може йти до Stage 1 — це не код застосунку. **CI triggers виконано; захист гілок наразі недоступний через план GitHub** (див. трек MVP-first) |
 
 **Критерії приймання**
 - На чистій машині з Node 26.13 / npm 12.2: `npm ci` і `npm run build lint typecheck test check:arch` — успішні; те саме в CI.
