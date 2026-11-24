@@ -10,10 +10,10 @@
 
 ## Статус проєкту
 
-**Stage 0 — Product Discovery & Hexagonal Architecture: документація на review.**
+**Stage 0 завершено:** ADR-0001…0004 reviewed, документацію злито в `dev` через PR #1. **Поточний фокус — MVP-first:** початковий робочий RIFTROOM розробляється в `mvp`.
 
 - Застосунків **ще немає**: React-застосунок, NestJS API і workspace-пакети не створено. У репозиторії є лише фундамент (npm-корінь без залежностей, CI гігієни й безпеки, правила роботи) і документація.
-- Stage 1 (Monorepo & Toolchain) починається **лише після затвердження** документації Stage 0 власником.
+- Stage 1 (Monorepo & Toolchain) — наступний технічний етап MVP, виконується окремими PR у `mvp` після затвердження задачі.
 - Рішення, потрібні до старту Stage 1, — у [ROADMAP.md](docs/ROADMAP.md#stage-0--product-discovery--hexagonal-architecture) і в розділі «Відкриті питання» кожного документа (префікси **P-**, **D-**, **A-**, **PB-**, **S-**, **M-**).
 
 ## Основні можливості (ціль продукту)
@@ -28,7 +28,7 @@
 | **Auth** | реєстрація, вхід, верифікація email, відновлення пароля, керування сесіями |
 | **Dynamic Workspace** | ліворуч — ChatWidget і MusicWidget, праворуч — активний модуль або чорний простір із неоновим розломом |
 
-Обсяг MVP і майбутні можливості — [PRODUCT.md](docs/PRODUCT.md). Презентаційна версія (гілка `mvp`) — [MVP.md](docs/MVP.md).
+Обсяг MVP і майбутні можливості — [PRODUCT.md](docs/PRODUCT.md). Перша робоча версія (гілка `mvp`) — [MVP.md](docs/MVP.md).
 
 ## Принципи архітектури
 
@@ -66,7 +66,7 @@ RiftRoom/
 | Документ | Зміст |
 |---|---|
 | [PRODUCT.md](docs/PRODUCT.md) | vision, користувачі, сценарії, MVP, функціональні й нефункціональні вимоги |
-| [MVP.md](docs/MVP.md) | презентаційна версія (гілка `mvp`): обсяг, вимоги, синхронізація `dev` ↔ `mvp`, CI |
+| [MVP.md](docs/MVP.md) | перша робоча версія (гілка `mvp`): обсяг, backlog, критерії готовності, перехід до `dev` |
 | [DESIGN.md](docs/DESIGN.md) | Dark Minimalism + Neon Rift, Auth, Dynamic Workspace, accessibility, responsive |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | схема системи, гексагон, frontend, backend, дані, потоки, real-time, playback, deployment |
 | [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) | дерево каталогів, анатомія модулів, правила імпортів, приклади use cases |
@@ -93,9 +93,10 @@ CI (`.github/workflows/ci.yml`) зараз має дві задачі: **Reposit
 ## Git workflow
 
 - `main` — стабільна гілка; зміни лише з `dev` окремим reviewed PR після успішних перевірок.
-- `dev` — інтеграційна гілка; сюди спрямовуються PR з робочих гілок.
-- `mvp` — презентаційна інтеграційна гілка; синхронізація з `dev` — за правилами [MVP.md §8](docs/MVP.md#8-git-workflow-і-синхронізація-dev--mvp).
-- Робочі гілки: `feat/*`, `fix/*`, `docs/*`, `chore/*`, а для задач Demo — `feat/mvp-*`.
+- `mvp` — **поточна інтеграційна гілка**: всі MVP feature/fix/chore PR спрямовуємо сюди.
+- `dev` — розвиток після MVP. Після стабілізації переносимо MVP **одним reviewed PR `mvp → dev`**, потім нові PR спрямовуємо до `dev`.
+- Робочі гілки: `feat/*`, `fix/*`, `docs/*`, `chore/*`; для MVP — `feat/mvp-*`, `fix/mvp-*`.
+- `main` не змінюємо до окремо схваленого релізу. Ніяких автоматичних merge.
 - Conventional Commits. Жодних автоматичних merge між `dev`, `mvp` і `main`, жодного автоматичного production-деплою.
 
 Детально — [CONTRIBUTING.md](CONTRIBUTING.md) і [REPOSITORY_GOVERNANCE.md](docs/REPOSITORY_GOVERNANCE.md).
