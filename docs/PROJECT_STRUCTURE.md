@@ -1,0 +1,347 @@
+# RIFTROOM — структура проєкту
+
+> **Статус:** Stage 0. Описує **майбутню** структуру. Каталоги створюються разом із першим кодом, який їм належить (порожніх «на виріст» не створюємо).
+> Архітектура — [ARCHITECTURE.md](ARCHITECTURE.md). Рішення про monorepo — [ADR-0002](decisions/0002-npm-workspaces.md).
+
+## 1. Дерево каталогів
+
+```
+RiftRoom/
+├─ package.json                 корінь: workspaces, packageManager, engines, scripts, allowScripts, overrides
+├─ package-lock.json            ЄДИНИЙ lockfile (вже є у фундаменті, поки без залежностей)
+├─ .nvmrc                       версія Node.js для розробки й CI
+├─ .editorconfig, .gitignore    вже є у фундаменті
+├─ CONTRIBUTING.md              правила внеску (вже є)
+├─ .npmrc                       engine-strict, allow-git=none, install-strategy (після спайку Stage 1)
+├─ turbo.json                   граф задач Turborepo
+├─ .dependency-cruiser.cjs      архітектурні правила (розділ 3)
+├─ .oxlintrc.json               лінтинг
+├─ .prettierrc.json             форматування
+├─ .github/
+│  ├─ workflows/                ci.yml (вже є: Repository + Security; розширюється з появою коду), deploy.yml (Stage 14)
+│  ├─ rulesets/                 main.json, dev.json (вже є, активуються в налаштуваннях GitHub); mvp.json (MVP.md §10)
+│  ├─ PULL_REQUEST_TEMPLATE.md   вже є
+│  └─ dependabot.yml             вже є
+│
+├─ apps/
+│  ├─ web/                      @riftroom/web — єдиний React-застосунок
+│  │  ├─ index.html
+│  │  ├─ vite.config.ts
+│  │  ├─ public/                статичні файли (favicon, шрифти не тут — у ui)
+│  │  └─ src/
+│  │     ├─ main.tsx            точка входу: createApp() один раз → render
+│  │     ├─ app/                COMPOSITION ROOT + каркас застосунку
+│  │     │  ├─ composition/     createApp(), створення platform-сервісів і модулів, реєстр dockable-модулів
+│  │     │  ├─ providers/       React-провайдери модулів, QueryClient
+│  │     │  ├─ router/          дерево маршрутів, lazy-розділи, guards сесії
+│  │     │  └─ layout/          AppLayout: WorkspaceFrame з @riftroom/ui + слоти Dock / Stage
+│  │     ├─ platform/           технічні адаптери-одинаки, БЕЗ бізнес-логіки
+│  │     │  ├─ http/            HttpClient (fetch), мапінг ApiError
+│  │     │  ├─ realtime/        RealtimeClient (одне Socket.IO-з'єднання), типізовані канали
+│  │     │  ├─ clock/           ServerClock (зсув до «часу кімнат»)
+│  │     │  ├─ storage/         несекретні налаштування в localStorage
+│  │     │  └─ observability/   Sentry
+│  │     ├─ shared/             frontend shared kernel: Result, DomainError, assertNever, утиліти часу; без React
+│  │     ├─ styles/             підключення токенів і глобальних стилів з @riftroom/ui
+│  │     └─ modules/
+│  │        ├─ auth/
+│  │        ├─ workspace/
+│  │        ├─ playback/
+│  │        ├─ music/
+│  │        ├─ playlists/
+│  │        ├─ rooms/
+│  │        ├─ chat/
+│  │        ├─ social/
+│  │        ├─ profile/
+│  │        └─ notifications/
+│  │
+│  ├─ api/                      @riftroom/api — єдиний NestJS-застосунок
+│  │  ├─ prisma/
+│  │  │  ├─ schema/             base.prisma + <module>.prisma (multi-file, @@schema на модель)
+│  │  │  ├─ migrations/
+│  │  │  └─ seed.ts             лише dev / staging
+│  │  └─ src/
+│  │     ├─ main.ts             bootstrap
+│  │     ├─ app.module.ts       лише імпорти PlatformModule і бізнес-модулів
+│  │     ├─ platform/           config · database · redis · queue · realtime · http · observability
+│  │     ├─ shared/             backend shared kernel: DomainError, Clock-інтерфейс, ідентифікатори
+│  │     └─ modules/
+│  │        ├─ auth/  users/  social/  presence/  chat/
+│  │        ├─ music/  playlists/  rooms/  notifications/
+│  │
+│  └─ storybook/                @riftroom/storybook — лише dev-інструмент дизайн-системи
+│     ├─ .storybook/            main.ts, preview.tsx
+│     └─ src/
+│        ├─ foundations/        токени, кольори, типографіка, рух (MDX)
+│        └─ stories/            stories компонентів @riftroom/ui, стани Workspace, Auth
+│
+├─ packages/
+│  ├─ contracts/                @riftroom/contracts — транспортні контракти (Zod)
+│  │  └─ src/
+│  │     ├─ common/             ідентифікатори (UUIDv7, branded), ErrorCode, ApiError, пагінація, ack
+│  │     ├─ auth/ users/ social/ presence/ chat/ music/ playlists/ rooms/ notifications/
+│  │     └─ realtime/           карти подій ServerToClient / ClientToServer
+│  ├─ ui/                       @riftroom/ui — дизайн-система
+│  │  ├─ components.json        конфігурація shadcn CLI
+│  │  └─ src/
+│  │     ├─ tokens/             tokens.css (примітиви + семантика), theme.css (Tailwind @theme)
+│  │     ├─ primitives/         компоненти на основі shadcn/ui (Button, Input, Dialog, Slider…)
+│  │     ├─ brand/              Rift, WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
+│  │     ├─ lib/                cn() та інші чисто презентаційні утиліти
+│  │     └─ index.ts            публічні named exports
+│  └─ config/                   @riftroom/config — tsconfig-и, oxlint, prettier, пресети Vitest
+│
+├─ tests/
+│  └─ e2e/                      @riftroom/e2e — Playwright (сценарії S1–S7, кімнати з двома контекстами)
+│
+├─ infrastructure/              з'являється в Stage 5 / Deployment
+│  ├─ docker/                   compose.dev.yml (postgres, redis, mailpit), Dockerfile.api, Dockerfile.web
+│  ├─ nginx/                    reverse proxy, CSP, кешування
+│  └─ deployment/               blue/green API, міграції, бекапи
+│
+├─ scripts/                     verify-repository.mjs (вже є) + архітектурні перевірки: check-prisma-boundaries, check-singletons, check-workspace-deps
+└─ docs/                        ця документація, REPOSITORY_GOVERNANCE.md (вже є), MVP.md
+```
+
+### Чого немає і чому
+
+| Відсутнє | Чому |
+|---|---|
+| `apps/shell`, `apps/remotes/*`, `packages/remote-kit`, runtime manifest | Module Federation і Micro-Frontends відхилено ([ADR-0001](decisions/0001-architecture.md)) |
+| `packages/player`, `packages/realtime-client`, `packages/api-client` | мають рівно одного споживача (`apps/web`), тому живуть у ньому: `modules/playback`, `platform/realtime`, `platform/http` |
+| `packages/utils`, `packages/shared-types` | «смітник» без власника; спільні транспортні типи — це `contracts`, решта належить конкретному модулю |
+| `packages/design-tokens`, `packages/icons` | токени — частина `ui`; іконки — `lucide-react` через `ui`. Окремі пакети — коли з'являться не-React споживачі |
+
+## 2. Анатомія модуля
+
+### 2.1 Frontend-модуль (повний гексагон)
+
+```
+apps/web/src/modules/chat/
+├─ index.ts                     ПУБЛІЧНИЙ API для інших модулів і app/: типи, public API, presentation entry points
+├─ chat.module.ts               фабрика createChatModule(ports) → { api, stores, useCases } — без імпортів infrastructure
+├─ domain/                      Conversation, Message, правила злиття оптимістичних повідомлень; чистий TS
+├─ application/
+│  ├─ ports/                    ChatApiPort, ChatRealtimePort, ConversationTimelinePort, SessionPort
+│  ├─ use-cases/                sendMessage, editMessage, markRead, handleIncomingMessage, startTyping…
+│  └─ state/                    chat-store.ts (zustand/vanilla): activeConversationId, drafts
+├─ infrastructure/
+│  ├─ index.ts                  фабрики адаптерів для composition root
+│  ├─ http/                     ChatHttpApi implements ChatApiPort (над HttpClient, схеми з contracts)
+│  ├─ realtime/                 ChatSocketChannel implements ChatRealtimePort
+│  ├─ demo/                     DemoChatAdapter — демо-реалізація тих самих портів (лише для demo-збірки, MVP.md)
+│  └─ query/                    TanStackTimeline implements ConversationTimelinePort
+└─ presentation/
+   ├─ components/               ChatSurface (placement), ConversationList, MessageList, Composer
+   ├─ hooks/                    useConversations, useConversation (TanStack Query над use cases)
+   └─ context.ts                React-контекст модуля
+```
+
+| Файл / шар | Хто може імпортувати |
+|---|---|
+| `index.ts` | будь-який модуль, що має право залежати від chat (розділ 3.3), і `app/` |
+| `chat.module.ts`, `infrastructure/index.ts` | **лише** `app/composition/**` і тести модуля |
+| `domain/`, `application/`, `presentation/` | лише файли самого модуля |
+
+Для простих модулів (наприклад, `profile` на старті) достатньо `index.ts`, `application/` (порт + кілька use cases), `infrastructure/http/`, `presentation/`. `domain/` з'являється, коли з'являються правила.
+
+### 2.2 Backend-модуль
+
+```
+apps/api/src/modules/chat/
+├─ index.ts                     ПУБЛІЧНИЙ API: ChatModule (Nest), CHAT_FACADE + інтерфейс ChatFacade, типи подій
+├─ chat.module.ts               локальний composition root: provide порт → useClass адаптер; exports: лише фасад
+├─ domain/                      Conversation, Membership, MessagePolicy; без Nest, Prisma, Redis
+├─ application/
+│  ├─ ports/                    MessageRepository, ConversationRepository, SocialGraphPort, UserDirectoryPort,
+│  │                            RealtimePublisher, EventPublisher, UnitOfWork, RateLimiter
+│  ├─ use-cases/                SendMessage, EditMessage, DeleteMessage, React, MarkRead, CreateConversation…
+│  └─ facade/                   ChatFacadeImpl
+├─ infrastructure/
+│  ├─ persistence/              Prisma-репозиторії (лише моделі chat.*)
+│  ├─ modules/                  SocialGraphAdapter (→ SocialFacade), UserDirectoryAdapter (→ UsersFacade)
+│  └─ realtime/                 SocketRealtimePublisher (через platform/realtime)
+└─ inbound/
+   ├─ http/                     ConversationsController, MessagesController
+   └─ ws/                       ChatTypingHandler (typing.start)
+```
+
+## 3. Правила імпортів
+
+Кожне правило має інструмент перевірки. Порушення ламає CI.
+
+### 3.1 Глобальні правила
+
+| # | Правило | Перевірка |
+|---|---|---|
+| G1 | `packages/**` ↛ `apps/**`, `tests/**` | dependency-cruiser |
+| G2 | `apps/api/**` ↛ `apps/web/**`, `@riftroom/ui`, будь-які frontend-бібліотеки (react, vite…) | dependency-cruiser |
+| G3 | `apps/web/**` ↛ `apps/api/**`, `@nestjs/*`, `@prisma/*`, `ioredis`, `bullmq` | dependency-cruiser |
+| G4 | `@riftroom/contracts` залежить **лише** від `zod`; не імпортує React, NestJS, Prisma, DOM- чи Node-специфічні API | dependency-cruiser + `package.json` без інших dependencies |
+| G5 | `@riftroom/ui` ↛ `@riftroom/contracts`, `apps/**`; залежить лише від react, radix, tailwind-утиліт, lucide | dependency-cruiser |
+| G6 | Пакети імпортуються лише через поле `exports` (без `@riftroom/ui/src/...`) | `exports` + dependency-cruiser |
+| G7 | Немає циклічних залежностей (між файлами, модулями, пакетами) | dependency-cruiser `no-circular` |
+| G8 | Будь-який імпортований пакет оголошено в `package.json` свого workspace (без phantom dependencies) | dependency-cruiser `no-non-package-json` (+ npm linked strategy, якщо підтвердить спайк) |
+| G9 | `storybook`, `@storybook/*`, `apps/storybook` не імпортуються жодним production-кодом | dependency-cruiser |
+| G10 | Кожна залежність `@riftroom/*` резолвиться у workspace (захист від dependency confusion) | `scripts/check-workspace-deps` (перевіряє `package-lock.json`: `link: true`) |
+
+### 3.2 Шари (frontend і backend)
+
+| # | Правило | Перевірка |
+|---|---|---|
+| L1 | `**/domain/**` ↛ `application`, `infrastructure`, `presentation`, `inbound` | dependency-cruiser |
+| L2 | `**/domain/**` ↛ будь-які npm-пакети, крім `import type` ідентифікаторів з `@riftroom/contracts` | dependency-cruiser (allowlist) |
+| L3 | `**/application/**` ↛ `infrastructure`, `presentation`, `inbound` | dependency-cruiser |
+| L4 | FE `**/application/**` ↛ npm-пакети, крім `zustand/vanilla` і `@riftroom/contracts` | dependency-cruiser (allowlist) |
+| L5 | BE `**/application/**` ↛ npm-пакети, крім `@nestjs/common` (лише `Injectable`, `Inject`) і `@riftroom/contracts` | dependency-cruiser + oxlint `no-restricted-imports` (імена) |
+| L6 | `**/presentation/**`, `**/inbound/**` ↛ `infrastructure` свого модуля | dependency-cruiser |
+| L7 | Infrastructure реалізує порти: кожен клас у `infrastructure/**` з суфіксом `Adapter`/`Repository`/`Api` має `implements <Port>` з `application/ports` | архітектурний тест (ts-morph) у Stage 2 |
+| L8 | `zustand` (React-хуки), `@tanstack/react-query`, `react`, `react-router` — лише в `presentation/**` і `app/**` | dependency-cruiser |
+
+### 3.3 Модулі frontend
+
+| # | Правило | Перевірка |
+|---|---|---|
+| F1 | `modules/A/**` ↛ `modules/B/**`, крім `modules/B/index.ts` | dependency-cruiser |
+| F2 | Дозволені залежності між модулями — лише з таблиці нижче | dependency-cruiser (allowlist) |
+| F3 | `modules/*/<m>.module.ts`, `modules/*/infrastructure/index.ts` імпортує лише `app/composition/**` | dependency-cruiser |
+| F4 | `modules/**` ↛ `platform/**` (платформу передають через порти) | dependency-cruiser |
+| F5 | `platform/**` ↛ `modules/**`, `app/**` | dependency-cruiser |
+| F6 | `createRealtimeClient` і `createPlaybackModule` викликаються лише в `app/composition/**` і тестах; `createPlaybackEngine` — лише в `modules/playback/playback.module.ts` і тестах | `scripts/check-singletons` (пошук викликів) + runtime-guard у dev (друга спроба створення кидає помилку) |
+| F7 | `modules/workspace/**` ↛ `modules/*` (workspace не знає модулів) | dependency-cruiser |
+| F8 | `HTMLAudioElement` / `new Audio()` створюються лише в `modules/playback/infrastructure/drivers/**` | oxlint `no-restricted-syntax` / `check-singletons` |
+| F9 | `modules/*/infrastructure/demo/**` імпортують лише `app/composition/adapters.demo.ts` і контрактні тести портів ([MVP.md](MVP.md)) | dependency-cruiser + аналіз production-бандла |
+
+Дозволені залежності frontend-модулів (лише через `index.ts`):
+
+| Модуль | Може залежати від |
+|---|---|
+| `auth` | — |
+| `workspace` | — |
+| `playback` | — |
+| `social` | `auth` |
+| `profile` | `auth`, `social` |
+| `music` | `auth`, `playback` |
+| `playlists` | `auth`, `music`, `playback`, `social` |
+| `chat` | `auth`, `social`, `music` |
+| `rooms` | `auth`, `playback`, `music`, `social` |
+| `notifications` | `auth` |
+
+### 3.4 Модулі backend
+
+| # | Правило | Перевірка |
+|---|---|---|
+| B1 | `modules/A/**` ↛ `modules/B/**`, крім `modules/B/index.ts` | dependency-cruiser |
+| B2 | Імпорт `modules/B/index.ts` дозволено лише з `modules/A/infrastructure/**` (адаптери до фасадів) і з `<A>.module.ts` (імпорт Nest-модуля); типи подій — також з `modules/A/application/**` | dependency-cruiser |
+| B3 | Дозволені залежності між модулями — лише з графа [ARCHITECTURE.md §5.3](ARCHITECTURE.md#53-взаємодія-backend-модулів) | dependency-cruiser (allowlist) |
+| B4 | `platform/**`, `shared/**` ↛ `modules/**` | dependency-cruiser |
+| B5 | `PrismaService` і `@prisma/client` імпортуються лише в `modules/*/infrastructure/**` і `platform/database/**` | dependency-cruiser |
+| B6 | Модуль звертається лише до Prisma-моделей своєї схеми | `scripts/check-prisma-boundaries` |
+| B7 | `ioredis`, `bullmq`, `socket.io` — лише в `platform/**` і `modules/*/infrastructure/**`, `modules/*/inbound/**` (для jobs/ws-декораторів) | dependency-cruiser |
+
+## 4. Приклади потоків use case
+
+> Код нижче — **ілюстрація меж**, а не реалізація. Імена й сигнатури уточнюються на відповідних етапах.
+
+### 4.1 Frontend: `sendMessage`
+
+```ts
+// modules/chat/application/ports/chat-api.port.ts
+export interface ChatApiPort {
+  sendMessage(input: { conversationId: ConversationId; clientMessageId: ClientMessageId; body: string }): Promise<ChatMessage>;
+}
+
+// modules/chat/application/use-cases/send-message.ts
+export function makeSendMessage(deps: { api: ChatApiPort; timeline: ConversationTimelinePort; session: SessionPort; ids: IdGenerator }) {
+  return async (conversationId: ConversationId, body: string) => {
+    const draft = createOptimisticMessage({ conversationId, body, senderId: deps.session.currentUserId(), clientMessageId: deps.ids.next() }); // domain
+    deps.timeline.insertOptimistic(draft);
+    try {
+      const saved = await deps.api.sendMessage({ conversationId, clientMessageId: draft.clientMessageId, body });
+      deps.timeline.confirm(draft.clientMessageId, saved);   // злиття за clientMessageId (domain-правило)
+    } catch (error) {
+      deps.timeline.markFailed(draft.clientMessageId, toDomainError(error));
+    }
+  };
+}
+
+// modules/chat/application/use-cases/send-message.test.ts — fake-адаптери, без React і мережі
+const timeline = createInMemoryTimeline();
+const send = makeSendMessage({ api: fakeChatApi({ failWith: null }), timeline, session: fakeSession(USER), ids: sequentialIds() });
+await send(CONVERSATION, 'привіт');
+expect(timeline.messages(CONVERSATION)).toMatchObject([{ body: 'привіт', status: 'sent' }]);
+```
+
+Presentation (`useSendMessage`) лише викликає use case з контексту модуля; React-компонент не знає про HTTP.
+
+### 4.2 Frontend: переміщення віджета
+
+```ts
+// modules/workspace/domain/layout.ts — чиста функція, інваріант «не в двох місцях» за побудовою
+export function computeLayout(surface: ActiveSurface, dockables: readonly DockableId[]): WorkspaceLayout {
+  const stage = surface.kind === 'dockable' ? surface.id : surface.kind === 'page' ? { page: surface.page } : null;
+  const dock = dockables.filter((id) => !(surface.kind === 'dockable' && surface.id === id));
+  return { stage, dock };
+}
+
+// modules/workspace/application/use-cases/open-in-stage.ts
+export const makeOpenInStage = (nav: SurfaceNavigatorPort, registry: DockableRegistry) =>
+  (id: DockableId) => nav.open(registry.get(id).stagePath());
+```
+
+### 4.3 Backend: `ExecutePlaybackCommand` у кімнаті
+
+```ts
+// modules/rooms/application/use-cases/execute-playback-command.ts
+@Injectable()
+export class ExecutePlaybackCommand {
+  constructor(
+    @Inject(ROOM_REPOSITORY) private readonly rooms: RoomRepository,
+    @Inject(ROOM_PLAYBACK_STORE) private readonly playback: RoomPlaybackStore,
+    @Inject(REALTIME_PUBLISHER) private readonly realtime: RealtimePublisher,
+    @Inject(TRACK_END_SCHEDULER) private readonly scheduler: TrackEndScheduler,
+  ) {}
+
+  async execute(actor: UserId, roomId: RoomId, command: PlaybackCommand): Promise<RoomSnapshot> {
+    const room = await this.rooms.getMembership(roomId, actor);         // порт → Prisma
+    assertCanControl(room, actor, command);                               // domain: ControlPolicy
+    const next = await this.playback.apply(roomId, command);              // порт → Redis Lua (атомарно, version+1, час Redis)
+    await this.realtime.toRoom(roomId, 'room.snapshot', next);            // порт → Socket.IO
+    await this.scheduler.scheduleTrackEnd(roomId, next);                  // порт → BullMQ (version-guard)
+    return next;
+  }
+}
+```
+
+Unit-тест збирає use case з in-memory store, fake-годинником і recording publisher — без Redis і Nest-контейнера.
+
+## 5. Правила workspace-пакетів
+
+| Правило | Значення |
+|---|---|
+| Іменування | застосунки й пакети — `@riftroom/<name>`: `@riftroom/web`, `@riftroom/api`, `@riftroom/storybook`, `@riftroom/contracts`, `@riftroom/ui`, `@riftroom/config`, `@riftroom/e2e`. Корінь — `riftroom` |
+| Приватність | усі workspace-и `"private": true`, `"version": "0.0.0"` — нічого не публікується в npm |
+| Внутрішні залежності | оголошуються як `"@riftroom/contracts": "*"` у `dependencies` споживача. npm лінкує workspace; синтаксис `workspace:*` **не використовується** (його не підтримує npm) |
+| Захист від dependency confusion | рекомендовано зареєструвати npm-організацію `@riftroom` (відкрите рішення); CI-скрипт `check-workspace-deps` (G10) |
+| Встановлення залежності | `npm install <pkg> --workspace @riftroom/web` (з кореня); dev-залежність — з `--save-dev` |
+| Запуск скриптів | `npm run <script> --workspace @riftroom/api`; усі пакети — через Turborepo: `npm run build` → `turbo run build` |
+| Новий пакет | лише коли з'являються **два** споживачі або вимога ізоляції (як `contracts` для FE+BE); оформлюється ADR, якщо змінює граф залежностей |
+| `exports` | обов'язкове поле; без wildcard; глибокі імпорти неможливі |
+| `type` | `"module"` (ESM) для всіх workspace-ів |
+| Збірка `contracts` | `tsc -b` → `dist/` (ESM + `.d.ts`), бо його виконує Node (API). Власна умова `exports` `"@riftroom/source"` віддає `src/` для Vite, Vitest і frontend-typecheck |
+| Збірка `ui` | без збірки: `exports` вказує на `src/` (споживачі — лише Vite-застосунки: web і Storybook) |
+| Збірка `config` | JSON / JS-конфіги без збірки |
+| Версії зовнішніх залежностей | однакова версія спільної залежності в усіх workspace-ах (React, TypeScript, Zod, Vitest…); перевіряє `scripts/check-workspace-deps` (npm не має catalog) |
+| `overrides` | лише в кореневому `package.json`, лише для безпекових виправлень транзитивних залежностей або підтверджених конфліктів peer; кожен запис документується в [TECH_STACK.md](TECH_STACK.md#10-overrides) з датою перегляду |
+| Install-скрипти | дозволяються явно через `allowScripts` кореневого `package.json` (npm 12) — перелік і обґрунтування в [TECH_STACK.md](TECH_STACK.md) |
+
+## 6. Іменування файлів
+
+| Що | Шаблон | Приклад |
+|---|---|---|
+| Порт | `<name>.port.ts`, інтерфейс `<Name>Port` (FE) / `<Name>` + токен `<NAME>` (BE) | `chat-api.port.ts` |
+| Use case | FE: `make<Name>` фабрика; BE: клас `<VerbNoun>` | `send-message.ts`, `ExecutePlaybackCommand` |
+| Адаптер | `<technology>-<name>.adapter.ts` / `*.repository.ts` | `prisma-message.repository.ts` |
+| React-компонент | `PascalCase.tsx` | `ChatSurface.tsx` |
+| Тест | поруч: `*.test.ts(x)`; інтеграційні BE — `*.int.test.ts` | `layout.test.ts` |
+| Story | `apps/storybook/src/stories/<Name>.stories.tsx` | `Rift.stories.tsx` |
