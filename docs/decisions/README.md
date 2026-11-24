@@ -13,7 +13,7 @@
 | [0002](0002-npm-workspaces.md) | Monorepo на npm Workspaces + Turborepo | Запропоновано |
 | [0003](0003-ui-architecture.md) | Архітектура UI: Workspace, відокремлення UI від domain, shadcn/ui, Storybook, стан | Запропоновано |
 | [0004](0004-playback-architecture.md) | Відтворення: PlaybackEngine, PlaybackDriver, MusicProvider, RoomSync | Запропоновано |
-| [0005](0005-npm-install-strategy.md) | npm 12: linked install strategy і строга політика install-скриптів | Запропоновано |
+| [0005](0005-npm-install-strategy.md) | npm 12: linked install strategy і строга політика install-скриптів | Прийнято (зі злиттям PR #4) |
 
 Заплановані ADR (з'являться на відповідних етапах [ROADMAP.md](../ROADMAP.md)):
 

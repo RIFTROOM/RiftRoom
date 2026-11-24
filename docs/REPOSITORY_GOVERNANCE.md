@@ -26,7 +26,7 @@ Browser E2E jobs are added with the first user-facing scenarios. Do not substitu
 - Configure environment-scoped deployment secrets only after infrastructure and deployment pipelines exist.
 - No working deployment pipeline is installed at Stage 0. Old repository deployment templates must not be reused.
 - Enable secret scanning and push protection where available; use required reviews for production environment when supported.
-- Audit Dependabot PRs; lockfile updates must pass CI.
+- Audit Dependabot PRs; lockfile updates must pass CI. During MVP-first, Dependabot targets `mvp`; switch `target-branch` back to `dev` in the `mvp → dev` PR.
 - Do not enable auto-merge or automatic production deployment by default.
 
 ## Fresh-start requirements

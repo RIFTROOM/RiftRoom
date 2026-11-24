@@ -20,7 +20,7 @@
 | 5 | `feat/mvp-chat` | demo Chat із надсиланням/редагуванням/реакціями | контрактні тести demo ports, UI e2e |
 | 6 | `feat/mvp-auth-profile` | demo login/register/profile, без production credential storage | validation, session UI, keyboard/a11y |
 | 7 | `chore/mvp-release-candidate` | зібраний сценарій, smoke в Chromium/Firefox/WebKit, демо-дані | повний e2e, CI зелений, ліцензії треків |
-| 8 | PR `mvp → dev` | фіксація першої версії як бази для розвитку | review, CI, merge лише за дозволом |
+| 8 | PR `mvp → dev` | фіксація першої версії як бази для розвитку; у тому самому PR `target-branch` Dependabot повертається з `mvp` на `dev` | review, CI, merge лише за дозволом |
 
 Не вдавати, що однаковий код Demo є production backend. Невизначені етапи — Node/npm compatibility spike, музичні ліцензії й точність плеєра — обов'язкові технічні перевірки, а не формальність.
 
@@ -381,6 +381,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 ## 6. Визначення «готово» для будь-якої задачі
 
 - Код відповідає правилам [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md); `check:arch` зелений.
+- **Перевірки — разом із кодом.** Якщо задача вперше додає код, якого стосується ще не реалізоване правило з [PROJECT_STRUCTURE.md §3.5](PROJECT_STRUCTURE.md#35-стан-перевірок-після-stage-1) (наприклад, перший модуль → F2 / F3b / L4 / L7; `packages/ui` → G5 / G9; `PlaybackEngine` → F6 / F8; Prisma → B5 / B6), той самий PR реалізує це правило, додає фікстуру-порушення і оновлює таблицю §3.5. Код без відповідної перевірки не вважається готовим.
 - Тести на бізнес-інваріанти задачі (unit для domain / use cases; integration / e2e — для критичних сценаріїв).
 - Доступність перевірена (axe, клавіатура) для змін UI.
 - Документація й ADR оновлені, якщо змінилось рішення.
