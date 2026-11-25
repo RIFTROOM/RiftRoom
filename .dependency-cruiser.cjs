@@ -111,10 +111,11 @@ module.exports = {
     },
     {
       name: 'ui-main-entry-not-to-rift',
-      comment: 'The main entry of @riftroom/ui must not pull in the 3D entry (it would defeat lazy loading).',
+      comment:
+        'The main entry of @riftroom/ui must not STATICALLY pull in the 3D code (it would put Three.js in the main bundle). The <Rift> hero reaches it only through a dynamic import().',
       severity: 'error',
       from: { path: '^packages/ui/src/', pathNot: '^packages/ui/src/rift/' },
-      to: { path: '^packages/ui/src/rift/' },
+      to: { path: '^packages/ui/src/rift/', dependencyTypesNot: ['dynamic-import'] },
     },
     {
       name: 'no-storybook-in-production',

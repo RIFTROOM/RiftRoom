@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { HealthResponse } from '@riftroom/contracts';
-import { Activity, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, CircleAlert, CircleCheck, Separator } from '@riftroom/ui';
+import { Activity, Badge, Rift, Card, CardContent, CardDescription, CardHeader, CardTitle, CircleAlert, CircleCheck, Separator } from '@riftroom/ui';
 
 type ApiState = { kind: 'checking' } | { kind: 'ok'; service: string } | { kind: 'unavailable' };
 
@@ -25,7 +25,8 @@ export function FoundationScreen({ checkApiHealth }: { checkApiHealth: () => Pro
   const StatusIcon = api.kind === 'ok' ? CircleCheck : api.kind === 'unavailable' ? CircleAlert : Activity;
 
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
+    <main className="grid min-h-dvh place-content-center justify-items-center gap-8 p-4">
+      <Rift variant="compact" />
       <Card className="w-full max-w-sm text-center">
         <CardHeader>
           <CardTitle>

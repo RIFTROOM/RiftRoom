@@ -90,6 +90,7 @@ RiftRoom/
 │  │     ├─ styles/globals.css  єдиний CSS-вхід ("@riftroom/ui/styles.css"): Tailwind, шрифт, токени
 │  │     ├─ primitives/         компоненти на основі shadcn/ui (Button, Input, Dialog, Slider…)
 │  │     ├─ components/         navigation/ (NavigationSidebar) · workspace/ (WorkspaceFrame, Dock, Stage, Header, WidgetPanel) · chat/ (ChatWidget) · music/ (MusicWidget, MusicMiniPlayer) — PR B
+│  │     ├─ brand/rift/          Rift (hero / compact / mark), генератор форми, 2.5D-шари, mark — без Three.js (PR C)
 │  │     ├─ brand/              Rift, WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
 │  │     ├─ tokens/index.ts     "@riftroom/ui/tokens": метадані семантичних токенів і WCAG-хелпери (для Storybook foundations)
 │  │     ├─ motion/             токени руху для JS, RiftMotionConfig ("@riftroom/ui/motion")
@@ -340,7 +341,7 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | F1, F3a, F4, F5, B1, B4 | ✅ перевіряється | `.dependency-cruiser.cjs` |
 | Навмисні порушення L1, L3, F1, F3a, F5, B1, G7 | ✅ тест доводить, що правило спрацьовує | `scripts/tests/architecture-rules.test.mjs` + `scripts/tests/fixtures/arch/` |
 | G5 (`ui-not-to-apps-or-contracts`, `ui-npm-allowlist`, `ui-no-node-builtins`), G9 (`no-storybook-in-production`) | ✅ перевіряється | `.dependency-cruiser.cjs` |
-| Ізоляція 3D: `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` | ✅ перевіряється | `.dependency-cruiser.cjs` |
+| Ізоляція 3D: `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` (з PR C статичний імпорт `rift/` з головного входу заборонено, `import()` — дозволено) | ✅ перевіряється + фікстури `entry-to-rift.ts` (порушення) / `dynamic-to-rift.ts` (дозволено); бандл web — `scripts/check-web-bundle.mjs` | `.dependency-cruiser.cjs`, `npm run build` (web) |
 | G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
 | Навмисні порушення G5, G9, ізоляції 3D (ui → apps / contracts / backend / не-allowlist npm / `node:fs` / three поза `rift/` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
 | L4, L5 (allowlist npm у application), L7 (контрактні тести портів) | ще ні — портів і application-коду немає | з першим модулем |

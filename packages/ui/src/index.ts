@@ -111,3 +111,7 @@ export {
   type MusicWidgetLabels,
   type MusicWidgetProps,
 } from './components/music/MusicWidget';
+
+// Infinite Rift (Stage 3 PR C). The hero lazy-loads Three.js; compact and mark are SVG only.
+export { Rift, type RiftProps, type RiftQuality, type RiftVariant } from './brand/rift/Rift';
+export type { RiftRenderInfo } from './brand/rift/types';
