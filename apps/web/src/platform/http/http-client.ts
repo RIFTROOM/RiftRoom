@@ -19,7 +19,12 @@ export interface HttpClient {
   getJson<T>(path: string, schema: ResponseSchema<T>): Promise<T>;
 }
 
-export function createHttpClient(options: { baseUrl: string; fetch?: FetchLike | undefined }): HttpClient {
+export function createHttpClient(options: {
+  baseUrl: string;
+  fetch?: FetchLike | undefined;
+  /** Aborts every in-flight and future request (the app passes its lifetime signal). */
+  signal?: AbortSignal | undefined;
+}): HttpClient {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
   return {
@@ -27,6 +32,7 @@ export function createHttpClient(options: { baseUrl: string; fetch?: FetchLike |
       const response = await doFetch(`${options.baseUrl}${path}`, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
+        signal: options.signal,
       });
       if (!response.ok) {
         throw new HttpError(response.status, path);

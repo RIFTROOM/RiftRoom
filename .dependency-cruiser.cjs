@@ -174,6 +174,21 @@ module.exports = {
       to: { path: '^apps/web/src/(modules|app)/' },
     },
     {
+      name: 'web-react-only-in-app-and-presentation',
+      comment:
+        "L8: React, React Router, TanStack Query and Zustand's React bindings belong to the app shell (app/**, main.tsx) and to modules' presentation/** (plus a module's public index). Domain, application, infrastructure, platform and shared stay framework-free; application uses zustand/vanilla.",
+      severity: 'error',
+      from: {
+        path: '^apps/web/src/',
+        pathNot: [
+          '^apps/web/src/(app/|test/|main\\.tsx$|vite-env\\.d\\.ts$)',
+          '^apps/web/src/modules/[^/]+/(presentation/|index\\.tsx?$)',
+          '\\.test\\.tsx?$',
+        ],
+      },
+      to: { path: '(^|/)node_modules/(react|react-dom|react-router|@tanstack/react-query)/|(^|/)node_modules/zustand/(?!vanilla)' },
+    },
+    {
       name: 'web-no-deep-module-imports',
       comment: 'F1: another module is reachable only through its public index.ts.',
       severity: 'error',

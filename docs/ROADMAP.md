@@ -192,6 +192,15 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 4.6 | Модуль `auth` (presentation + application) з fake `AuthApiPort`: Login, Register, Verify, Reset — повний UX без backend |
 | 4.7 | Адаптивний Workspace за затвердженим мобільним сценарієм (D-9 / P-4) |
 
+**Стан (2026-11-25):**
+
+| Задача | Стан |
+|---|---|
+| 4.1 | **реалізовано (PR A, `feat/mvp-web-app-foundation`), очікує review:** `createApp` + типізовані `AppDependencies` (DI через композицію, `dispose()`), `AppProviders`, межі помилок, React Router 8.5.2 (data mode): `/`, `/login`, `/register` (presentation-only), `*`; усі екрани lazy; доступність маршрутизації (title, фокус, `aria-live`); `platform/http` (+ in-memory fetch), `platform/storage`; Workspace із компонентів `@riftroom/ui` і Infinite Rift на демо-даних; правило L8 — [WEB_FOUNDATION.md](implementation/WEB_FOUNDATION.md) |
+| 4.2–4.7 | не почато (PR B — `modules/workspace`, `computeLayout`, `SurfaceNavigatorPort`) |
+
+Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не закрито; PR A від нього не залежить (CSP у web не змінювався).
+
 **Критерії приймання:** WS-1…WS-8 виконуються на fake-даних; модуль ніколи не в двох місцях (unit + e2e); переміщення не перемонтовує фіктивний «engine-лічильник» поза React (доказ інваріанту ще до справжнього плеєра); повна клавіатурна навігація; axe чисто.
 **Тести й CI:** unit `computeLayout` (усі переходи), use cases з in-memory навігатором; Playwright: три стани, перемикання, повернення, deep link, back/forward, reduced-motion.
 **Ризики:** складність анімації з React-перемонтуванням → рішення спайку 4.4 до 4.5.
