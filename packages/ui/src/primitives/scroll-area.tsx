@@ -16,9 +16,11 @@ function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
+        // Radix wraps content in `display: table`, which lets long text widen the area instead of
+        // truncating; block layout keeps `truncate` / `min-w-0` working inside.
         // Keyboard users must be able to scroll even when the content has nothing focusable (WCAG 2.1.1).
         tabIndex={0}
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-1"
+        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none [&>div]:!block focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-1"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

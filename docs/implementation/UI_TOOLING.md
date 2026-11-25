@@ -175,6 +175,15 @@ npx shadcn@4.23.0 add <component>
 | storybook `rift-*.js` (lazy) | — | 945.1 kB / 248.5 kB gzip | three + fiber + drei; завантажується лише story WebGL |
 | storybook `iframe-*.js` | — | 1219 kB / 345 kB gzip | рантайм Storybook (dev-інструмент, не деплоїться) |
 
+### Знахідки Stage 3 PR B (Workspace UI)
+
+- **Radix ScrollArea** обгортає вміст у `display: table`, через що довгий текст розширював віджет (1251px замість 380px) замість обрізання. Виправлено в примітиві: `[&>div]:!block` у viewport; перевіряє story `Workspace/Widgets → Chat · Long text`.
+- **Container queries** (`@container/workspace`, `@container/widget`) замість media queries: каркас і віджети адаптуються до свого місця; stories Tablet / Mobile рендерять каркас у контейнері потрібного розміру. Рамка контейнера зменшує його ширину, тому для превʼю — `ring`, а не `border`.
+- **axe** знайшов і ми виправили: `role="log"` на `<ol>` (перенесено на обгортку), `display: contents` на `<ul>` нижньої панелі (Chrome втрачає семантику списку), ініціали аватара всередині кнопки з `aria-label` (WCAG 2.5.3 — ім'я тепер через `sr-only` текст).
+- **Container queries рахують внутрішню ширину** контейнера (без padding / border): поріг розміру обкладинки в Music `dock-shared` — 20rem від внутрішньої ширини віджета (144px від 1440px, 112px на 1280px і планшеті).
+- **Music у вузькому Stage** (вікно ~1024px) обрізав керування й чергу: дві колонки тепер від 28rem ширини віджета, а вужчий (мобільний) Stage прокручується. Регресію ловить story `Workspace/Widgets → Music · Stage narrow`.
+- **Storybook:** декоратори meta й story складаються, тому композиції з різними обгортками — окремими файлами; `<header>` у віджетах замінено на `div` (не landmark).
+
 ## 10. Відомі проблеми
 
 1. ~~**4 moderate вразливості (dev-only)**~~ — **усунено в цьому PR** (зауваження review): `glob` 9–14.0.1 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)) і `minimatch` 7–11.0.0 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)) приходили через `@joshwooding/vite-plugin-react-docgen-typescript@0.7.0` ← `@storybook/react-vite@10.6.8` (пінить `^0.7.0`). Плагін 0.9.1 (2026-11-05) замінив `glob` на `tinyglobby`, а Storybook підключає його лише за `typescript.reactDocgen: 'react-docgen-typescript'` (у нас типовий `react-docgen`). Безпековий override `"@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"` → `npm audit`: **0 вразливостей**; Storybook dev / build / story-тести проходять. Відстеження: рядок у [TECH_STACK.md §10](../TECH_STACK.md#10-overrides) з умовою зняття, Dependabot (щотижня) і `npm audit` у CI. `npm audit fix --force` (даунгрейд Storybook до 8.5.3) не застосовувався.

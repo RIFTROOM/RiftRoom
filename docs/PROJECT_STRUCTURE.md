@@ -89,6 +89,7 @@ RiftRoom/
 │  │     ├─ tokens/             tokens.css (примітиви + семантика), theme.css (Tailwind @theme), тести контрасту
 │  │     ├─ styles/globals.css  єдиний CSS-вхід ("@riftroom/ui/styles.css"): Tailwind, шрифт, токени
 │  │     ├─ primitives/         компоненти на основі shadcn/ui (Button, Input, Dialog, Slider…)
+│  │     ├─ components/         navigation/ (NavigationSidebar) · workspace/ (WorkspaceFrame, Dock, Stage, Header, WidgetPanel) · chat/ (ChatWidget) · music/ (MusicWidget, MusicMiniPlayer) — PR B
 │  │     ├─ brand/              Rift, WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
 │  │     ├─ tokens/index.ts     "@riftroom/ui/tokens": метадані семантичних токенів і WCAG-хелпери (для Storybook foundations)
 │  │     ├─ motion/             токени руху для JS, RiftMotionConfig ("@riftroom/ui/motion")
@@ -348,6 +349,8 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | B5, B6, B7 (Prisma, Redis, BullMQ) | ще ні — залежностей немає | backend foundation |
 
 Фактичні каталоги Stage 1: `apps/web/src/{app/{composition,foundation},platform/http}`, `apps/api/src/{platform/health}`, `packages/{contracts,config}`, `scripts/tests/fixtures/arch/` (навмисні порушення; не входять у жоден workspace, tsconfig чи збірку).
+
+Stage 3 PR B: `packages/ui/src/components/{navigation,workspace,chat,music}` — лише презентаційні компоненти зі слотами, presentation DTO й callbacks; React Router, Zustand, TanStack Query, мережа й `HTMLAudioElement` у `ui` заборонені правилом `ui-npm-allowlist` (G5) і відсутні. Mock-дані — лише `apps/storybook/src/mocks/`.
 
 Додано UI tooling ([UI_TOOLING.md](implementation/UI_TOOLING.md)): `packages/ui/{components.json,src/{tokens,styles,primitives,motion,rift,lib}}` (каталог `brand/` з'явиться з першим брендовим компонентом), `apps/storybook/{.storybook,src/stories}`, `scripts/tests/fixtures/ui-arch/`. `apps/web/src/styles.css` лише імпортує `@riftroom/ui/styles.css`. `apps/web/src/app/foundation/` — тимчасовий екран фундаменту, його замінять Auth і Workspace. Каталоги `modules/` з'являться разом із першим модулем.
 
