@@ -76,3 +76,38 @@ export {
   toastVariants,
 } from './primitives/toast';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './primitives/tooltip';
+
+// Brand / layout components (Stage 3 PR B). Presentational: slots, data and callbacks only.
+export {
+  NavigationSidebar,
+  type NavigationItem,
+  type NavigationLinkRenderProps,
+  type NavigationProfile,
+  type NavigationSidebarProps,
+} from './components/navigation/NavigationSidebar';
+export { WorkspaceFrame, type WorkspaceFrameProps } from './components/workspace/WorkspaceFrame';
+export { WorkspaceHeader, type WorkspaceHeaderProps } from './components/workspace/WorkspaceHeader';
+export {
+  WorkspaceDock,
+  WorkspaceDockItem,
+  type WorkspaceDockItemProps,
+  type WorkspaceDockProps,
+  type WorkspacePlacement,
+} from './components/workspace/WorkspaceDock';
+export { WorkspaceStage, type WorkspaceStageProps } from './components/workspace/WorkspaceStage';
+export {
+  ChatWidget,
+  type ChatConversationItem,
+  type ChatMessageItem,
+  type ChatWidgetLabels,
+  type ChatWidgetProps,
+} from './components/chat/ChatWidget';
+export {
+  MusicMiniPlayer,
+  MusicWidget,
+  TrackCover,
+  type MusicMiniPlayerProps,
+  type MusicTrackItem,
+  type MusicWidgetLabels,
+  type MusicWidgetProps,
+} from './components/music/MusicWidget';
