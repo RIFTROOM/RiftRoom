@@ -160,6 +160,7 @@ const musicState = {
 
 export interface WorkspaceDemoProps {
   surface: Surface;
+  /** D-7: A (approved) or B (rejected variant, kept for comparison). */
   header: HeaderVariant;
   /** Fixed-size preview (container queries make the frame adapt to it). */
   size?: { width: number; height: number };

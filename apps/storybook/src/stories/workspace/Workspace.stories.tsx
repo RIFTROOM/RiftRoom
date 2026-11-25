@@ -3,15 +3,15 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { WorkspaceDemo } from '../../mocks/workspace';
 
 /**
- * Workspace compositions on the real components. Header variant B (integrated) is used by default
- * here; the D-7 comparison lives in Workspace/Navigation. Fixed-size stories exercise the container
+ * Workspace compositions on the real components with the approved global header (D-7 = A,
+ * 2026-11-25); the A/B comparison stays in Workspace/Header (D-7). Fixed-size stories exercise the container
  * queries of WorkspaceFrame, so tablet and mobile can be reviewed inside Storybook.
  */
 const meta = {
   title: 'Workspace/Workspace',
   component: WorkspaceDemo,
   parameters: { layout: 'fullscreen' },
-  args: { surface: 'empty', header: 'B' },
+  args: { surface: 'empty', header: 'A' },
 } satisfies Meta<typeof WorkspaceDemo>;
 
 export default meta;

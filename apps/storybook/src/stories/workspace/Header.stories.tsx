@@ -3,9 +3,9 @@ import { expect } from 'storybook/test';
 import { WorkspaceDemo } from '../../mocks/workspace';
 
 /**
- * DESIGN D-7 — where the system controls live. NOT decided: two compositions of the same components.
- * A: thin full-width transparent bar (brand · search · notifications · profile).
- * B: no top bar; mark at the top of the rail, notifications + profile at its bottom, search in the Chat widget.
+ * DESIGN D-7 — where the system controls live. DECIDED 2026-11-25: A (global bar).
+ * A: thin full-width transparent bar (brand · search · notifications · profile) — approved, used everywhere.
+ * B: no top bar; mark at the top of the rail, notifications + profile at its bottom — rejected, kept for the record.
  */
 const meta = {
   title: 'Workspace/Header (D-7)',
@@ -17,7 +17,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const HeaderA: Story = {
-  name: 'A · Global header',
+  name: 'A · Global header ✓ затверджено',
   args: { surface: 'empty', header: 'A' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('banner')).toBeInTheDocument();
@@ -25,7 +25,7 @@ export const HeaderA: Story = {
 };
 
 export const HeaderB: Story = {
-  name: 'B · Integrated',
+  name: 'B · Integrated (відхилено)',
   args: { surface: 'empty', header: 'B' },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('banner')).toBeNull();
