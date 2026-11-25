@@ -50,7 +50,29 @@
 | `jsdom` / `@testing-library/react` / `@testing-library/dom` | 31.0.1 / 16.3.3 / 10.4.2 | web |
 | `oxlint` | 1.95.0 | усі workspace-и з кодом |
 
-Кожен пакет присутній у lockfile в **одній** версії. React Router, TanStack Query, Zustand, Tailwind, shadcn/ui, Prisma, Redis, Socket.IO, Storybook, Playwright **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+Кожен пакет присутній у lockfile в **одній** версії.
+
+### Підтверджено практично: UI tooling (2026-11-25)
+
+Встановлено й перевірено збіркою, тестами та в браузері (гілка `chore/mvp-ui-tooling`, деталі — [UI_TOOLING.md](implementation/UI_TOOLING.md)):
+
+| Пакет | Версія в lockfile | Де |
+|---|---|---|
+| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | ui (peer), web, storybook |
+| `lucide-react` | 1.79.0 | ui (1.80.0 вийшла в день встановлення — свідомо не взята) |
+| `class-variance-authority` / `clsx` / `tailwind-merge` | 0.7.1 / 2.1.1 / 3.7.1 | ui |
+| `@radix-ui/react-slot` / `-avatar` / `-separator` / `-tooltip` | 1.5.0 / 1.3.1 / 1.2.0 / 1.4.1 | ui — лише примітиви доданих компонентів (не `radix-ui`, див. UI_TOOLING §4) |
+| `motion` | 14.14.0 | ui (вхід `@riftroom/ui/motion`) |
+| `tw-animate-css` | 1.4.0 | ui (анімації shadcn Tooltip) |
+| `@fontsource-variable/inter` | 5.3.0 | ui (self-hosted, з кирилицею) |
+| `three` / `@types/three` | 0.187.0 / 0.187.0 | ui (опційний peer + dev), storybook |
+| `@react-three/fiber` / `@react-three/drei` | 9.8.2 / 10.7.9 | ui (опційні peers + dev), storybook |
+| `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` | 10.6.8 | storybook (10.6.9 вийшла в день встановлення — свідомо не взята) |
+| `@vitest/browser`, `@vitest/browser-playwright` | 5.1.1 | storybook |
+| `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
+| `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
+
+React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -62,15 +84,20 @@
 | `react-router` | 8.5.2 | data mode; peer `react >=19.2.7` ✓, engines `node >=22.22.0` ✓ |
 | `@tanstack/react-query` | 5.108.4 | peer `react ^18 \|\| ^19` ✓ |
 | `zustand` | 5.1.0 | використовуємо `zustand/vanilla` в application і `useStore` в presentation |
-| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | CSS-first конфігурація |
-| `shadcn` (CLI) | 4.23.0 | **інструмент**, запускається через `npx shadcn@4.23.0`; компоненти копіюються в `packages/ui` |
-| `radix-ui` | 1.8.1 | єдиний пакет примітивів |
-| `lucide-react` | 1.79.0 | іконки |
+| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | CSS-first конфігурація; ✅ встановлено |
+| `shadcn` (CLI) | 4.23.0 | **інструмент**, запускається через `npx shadcn@4.23.0`; компоненти копіюються в `packages/ui`. ✅ перевірено: CLI генерує імпорти `cn` і `radix-ui`, які нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
+| `@radix-ui/react-*` | slot 1.5.0, avatar 1.3.1, separator 1.2.0, tooltip 1.4.1 | ✅ встановлено лише примітиви доданих компонентів. Єдиний пакет `radix-ui` 1.8.1 свідомо **не** використовується |
+| `lucide-react` | 1.79.0 | іконки; ✅ встановлено |
 | `class-variance-authority` | 0.7.1 | варіанти компонентів (стандарт shadcn) |
 | `tailwind-merge` | 3.7.1 | `cn()` |
 | `socket.io-client` | 4.8.4 | має збігатися мажором із сервером |
-| `motion` | 14.14.0 | **лише якщо** спайк Stage 4 обере FLIP замість View Transitions API |
-| `@fontsource*` | — | self-hosted шрифти; конкретні пакети — після вибору шрифтів (DESIGN D-3) |
+| `motion` | 14.14.0 | ✅ встановлено в `ui` (окремий вхід `@riftroom/ui/motion`, `MotionConfig` з токенами й reduced-motion). Вибір FLIP vs View Transitions для Workspace — усе ще спайк Stage 4 |
+| `tw-animate-css` | 1.4.0 | ✅ CSS-анімації shadcn (`animate-in`, `fade-in` …) |
+| `@fontsource-variable/inter` | 5.3.0 | ✅ self-hosted Inter Variable з кирилицею. Display / mono шрифти — після DESIGN D-3 |
+| `three` | 0.187.0 | ✅ Infinite Rift; лише в `packages/ui/src/rift` і лише lazy |
+| `@react-three/fiber` | 9.8.2 | ✅ peer `react >=19 <19.4` (React 19.3.1 ✓) — **оновлення React до 19.4 заблоковане**, доки fiber не розширить діапазон |
+| `@react-three/drei` | 10.7.9 | ✅ peer fiber ^9, three >=0.159. Тягне `stats-gl` (override, §10) і `tunnel-rat` (phantom `react`, обхід — `resolve.dedupe`) |
+| `@types/three` | 0.187.0 | ✅ |
 | `@sentry/react` | 11.17.0 | |
 
 ## 3. Backend (`apps/api`)
@@ -109,7 +136,8 @@
 | `msw` | 3.0.7 | мок HTTP у тестах presentation (має postinstall для service worker — рішення в `allowScripts` або ручне копіювання worker-а) |
 | `@playwright/test` | 1.65.1 | CI — у контейнері `mcr.microsoft.com/playwright` відповідної версії |
 | `testcontainers` | 12.2.2 | engines `node >= 22.22` ✓; потрібен Docker |
-| `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-docs`, `@storybook/addon-vitest` | 10.6.8 | `@storybook/react-vite` peer `vite ^…\|\| ^8`, `react ^19`; `addon-vitest` peer `vitest ^4 \|\| ^5` ✓ |
+| `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` | 10.6.8 | ✅ встановлено в `apps/storybook`; `@storybook/react-vite` peer `vite ^…\|\| ^8`, `react ^19`; `addon-vitest` peer `vitest ^4 \|\| ^5` ✓. `@storybook/addon-docs` — з першими MDX-foundations |
+| `@vitest/browser`, `@vitest/browser-playwright` / `playwright` | 5.1.1 / 1.65.1 | ✅ story-тести в Chrome; без install-скриптів і без завантаження браузерів |
 | `@axe-core/playwright` | перевірити в Stage 3 | a11y в e2e |
 
 ## 6. Tooling
@@ -188,17 +216,17 @@
 | `fsevents` 2.3.3 (опційна залежність Vite, лише macOS) | `node-gyp rebuild` | **заборонено** (`"fsevents": false`): пакет містить готовий `fsevents.node`, на Linux не встановлюється — Stage 1 |
 | `prisma` / `@prisma/engines` | завантаження / підготовка рушіїв | Stage 5 |
 | `argon2` | збірка / завантаження нативного модуля | Stage 6 (або обрати `@node-rs/argon2`) |
-| `esbuild` (транзитивно, наприклад через Storybook) | перевірка платформного бінарника | Stage 3 |
+| `esbuild` 0.28.2 (транзитивно через Storybook) | `postinstall: node install.js` — перевірка й оптимізація бінарника; **мережеве завантаження**, якщо немає `@esbuild/<platform>` | **заборонено** (`"esbuild": false`): платформний бінарник постачається optionalDependency; Storybook dev / build / tests працюють — UI tooling, 2026-11-25 |
 | `msw` | копіювання service worker | Stage 4 |
 | `cpu-features`, `ssh2` (транзитивно через Testcontainers / docker-modem) | нативні прискорення, опційні | Stage 5 — ймовірно «не дозволяти» |
 
 ## 10. Overrides
 
-Порожньо. Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
+Один запис (UI tooling). Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
 
 | Пакет | Override | Чому | Додано | Зняти, коли |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| `stats-gl` (через `@react-three/drei`) | `{ "three": "^0.187.0" }` | `stats-gl@2.4.2` має жорстку залежність `three ^0.170.0` → друга копія Three.js у дереві (підтверджений конфлікт) | 2026-11-25 | drei перейде на `stats-gl` з `three` лише як peer, або drei прибрано з `ui` |
 
 ## 11. Сумісність: зведення
 
@@ -212,8 +240,10 @@
 | TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
 | Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | ✅ перевірено практично (S1, S2, S8 у [STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)) |
 | npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
-| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `esbuild`, `msw`, Storybook, Playwright | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
-| shadcn CLI 4.23 ↔ Tailwind 4.3, `radix-ui` 1.8, monorepo-розміщення в `packages/ui` | **перевірити** в Stage 3 |
+| npm 12 `allowScripts` / linked ↔ `esbuild`, Storybook 10.6, Vitest browser + `playwright` 1.65, Three.js / R3F / drei | ✅ перевірено (UI tooling): `esbuild` — deny; Storybook потребує `getAbsolutePath`; R3F JSX-типи і `tunnel-rat` потребують обходів ([UI_TOOLING.md §7](implementation/UI_TOOLING.md#7-npm-12-install-strategylinked-результати-сумісності)) |
+| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `msw`, `@playwright/test` (e2e) | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
+| shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
+| React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | ✅ один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |
 | Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
 | View Transitions API ↔ React 19.3 і цільові браузери | **перевірити** в Stage 4 |
 

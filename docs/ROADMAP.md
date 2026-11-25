@@ -14,6 +14,7 @@
 |---|---|---|---|
 | 0 | `chore/ci-mvp-branch` | CI для mvp (PR #2, виконано) | Repository + Security на PR у mvp |
 | 1 | `chore/mvp-monorepo` | npm/Turbo toolchain, React/Vite skeleton, NestJS skeleton за потреби, архітектурні правила | npm ci; збірка, typecheck, lint, boundary fixture |
+| 2a | `chore/mvp-ui-tooling` | **інструменти** дизайн-системи: `packages/ui` (Tailwind 4, тимчасові токени, shadcn/ui ×7, Radix, lucide, Motion, Inter), `apps/storybook` (a11y + story-тести в Chrome), 3D-стек Infinite Rift із WebGL smoke test, правила G5 / G9 — [UI_TOOLING.md](implementation/UI_TOOLING.md) | npm ci, lint, typecheck, test (у т. ч. Storybook у Chrome), build, check:arch, audit |
 | 2 | `feat/mvp-design-system` | токени, shadcn/ui, Storybook, Neon Rift | story smoke / a11y / responsive |
 | 3 | `feat/mvp-workspace` | Dock + Stage, URL navigation, три стани, переміщення | unit computeLayout, Playwright переходи й клавіатура |
 | 4 | `feat/mvp-local-audio` | справжній PlaybackEngine/HtmlAudioDriver, local-audio, playlist queue | play/pause/seek/next; 20 переміщень без перезапуску аудіо |
@@ -159,6 +160,18 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 3.5 | `WorkspaceFrame` (Dock + Stage, слоти, порожній стан із розломом) |
 | 3.6 | `apps/storybook`: foundations (MDX), stories усіх компонентів, a11y-перевірки, interaction tests |
 | 3.7 | Перевірка production-CSP (`style-src 'self'`) для компонентів UI |
+
+**Стан після UI tooling (`chore/mvp-ui-tooling`, 2026-11-25) — підготовка, а не виконання етапу:**
+
+| Задача | Стан |
+|---|---|
+| 3.1 | не почато (рішення D-1, D-2, D-3 відкриті) |
+| 3.2 | частково: двошарова структура токенів, `@theme`, вимкнена стандартна палітра, автоматичні тести контрасту — на **тимчасових** значеннях (варіант A) |
+| 3.3 | частково: shadcn ініціалізовано в `packages/ui`; Button, Input, Card, Avatar, Badge, Separator, Tooltip |
+| 3.4 | не почато; є лише WebGL smoke test (`RiftWebGLProbe`) і ізольований вхід `@riftroom/ui/rift-3d` |
+| 3.5 | не почато |
+| 3.6 | частково: `apps/storybook`, axe як помилка тесту, interaction tests у Chrome (addon-vitest); MDX foundations — ні |
+| 3.7 | не почато |
 
 **Критерії приймання:** усі stories проходять axe без порушень; контраст-тести зелені; `Rift` і три стани `WorkspaceFrame` затверджені власником; немає `<style>`-інжекцій, що порушують CSP (або є задокументоване рішення).
 **Ризики:** «вічний» вибір кольору → обмежити 3.1 двома варіантами й одним раундом правок; shadcn-компоненти, що конфліктують із CSP.
@@ -348,7 +361,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 |---|---|
 | 1 | `npm ci`, lint, typecheck, unit, build, `check:arch` (G-правила), заборона pnpm/yarn/bun-артефактів |
 | 2 | snapshot контрактів, фікстури-порушення L / F / B, `check-singletons`, тест-вектори часу кімнати |
-| 3 | Storybook build + axe для всіх stories, контраст токенів, CSP-перевірка UI |
+| 3 | Storybook build + axe для всіх stories, контраст токенів, CSP-перевірка UI (✅ build, axe і контраст уже в CI з UI tooling — у задачах Build і Unit Tests; CSP — ні) |
 | 4 | Playwright (Chromium + WebKit + Firefox) для Workspace і Auth на fake-адаптерах |
 | 5 | Testcontainers (PostgreSQL, Redis), `check-prisma-boundaries`, міграції з нуля |
 | 6 | тести безпеки auth, e2e S1 / S7 з реальним API |

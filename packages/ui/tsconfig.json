@@ -1,0 +1,12 @@
+{
+  "extends": "@riftroom/config/tsconfig/react.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // Used only by the shadcn CLI to locate folders from components.json aliases.
+    // Runtime imports inside the package are relative, so consumers need no alias.
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

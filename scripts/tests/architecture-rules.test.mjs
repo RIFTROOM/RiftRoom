@@ -93,6 +93,7 @@ test('build-output exclusion does not hide npm packages that resolve into their 
   const exclude = new RegExp(config.options.exclude.path);
   assert.ok(exclude.test('apps/web/dist/assets/index.js'));
   assert.ok(exclude.test('packages/contracts/dist/index.js'));
+  assert.ok(exclude.test('apps/storybook/storybook-static/assets/iframe.js'));
   // Regression: a broad '(^|/)dist/' pattern dropped node_modules/rxjs/dist/... and hid phantom imports (G8).
   assert.ok(!exclude.test('node_modules/rxjs/dist/types/index.d.ts'));
 });

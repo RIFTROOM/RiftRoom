@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { HealthResponse } from '@riftroom/contracts';
+import { Activity, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, CircleAlert, CircleCheck, Separator } from '@riftroom/ui';
 
 type ApiState = { kind: 'checking' } | { kind: 'ok'; service: string } | { kind: 'unavailable' };
 
 /**
- * Temporary Stage 1 screen proving that the web app builds, renders and reaches the API.
+ * Temporary screen proving that the web app builds, renders @riftroom/ui with Tailwind tokens and reaches the API.
  * It is replaced by the Auth screens and Dynamic Workspace in later stages.
  */
 export function FoundationScreen({ checkApiHealth }: { checkApiHealth: () => Promise<HealthResponse> }) {
@@ -21,15 +22,29 @@ export function FoundationScreen({ checkApiHealth }: { checkApiHealth: () => Pro
     };
   }, [checkApiHealth]);
 
+  const StatusIcon = api.kind === 'ok' ? CircleCheck : api.kind === 'unavailable' ? CircleAlert : Activity;
+
   return (
-    <main className="foundation">
-      <h1>RIFTROOM</h1>
-      <p className="foundation__stage">Development foundation · Stage 1</p>
-      <output className={`foundation__api foundation__api--${api.kind}`}>
-        {api.kind === 'checking' && 'API: перевірка…'}
-        {api.kind === 'ok' && `API: доступний (${api.service})`}
-        {api.kind === 'unavailable' && 'API: недоступний'}
-      </output>
+    <main className="grid min-h-dvh place-items-center p-4">
+      <Card className="w-full max-w-sm text-center">
+        <CardHeader>
+          <CardTitle>
+            <h1 className="text-4xl font-semibold tracking-[0.2em]">RIFTROOM</h1>
+          </CardTitle>
+          <CardDescription>Development foundation · UI tooling</CardDescription>
+        </CardHeader>
+        <Separator />
+        <CardContent className="flex justify-center">
+          <Badge variant={api.kind === 'unavailable' ? 'destructive' : api.kind === 'ok' ? 'default' : 'secondary'}>
+            <StatusIcon aria-hidden="true" />
+            <output className="contents">
+              {api.kind === 'checking' && 'API: перевірка…'}
+              {api.kind === 'ok' && `API: доступний (${api.service})`}
+              {api.kind === 'unavailable' && 'API: недоступний'}
+            </output>
+          </Badge>
+        </CardContent>
+      </Card>
     </main>
   );
 }
