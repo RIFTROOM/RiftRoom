@@ -18,9 +18,10 @@ export type WebGLProbeReport =
   | { status: 'rendered'; version: 'webgl2' | 'webgl'; renderer: string; centerPixel: [number, number, number, number] }
   | { status: 'unsupported'; reason: string };
 
-// Proof-of-concept colours (Ultraviolet, DESIGN D-1). Three.js needs concrete sRGB values, not CSS variables.
-const RIFT_CORE = '#f3e6ff';
-const RIFT_GLOW = '#b87cff';
+// Proof-of-concept colours (Cyan Ion, DESIGN D-1): sRGB approximations of --rift-core / --rift-glow.
+// Three.js needs concrete colours, not CSS variables.
+const RIFT_CORE = '#e3fbff';
+const RIFT_GLOW = '#39ddf0';
 const SAMPLE_AFTER_FRAMES = 3;
 
 /** A deterministic zig-zag "rift" path through the centre of the scene. */

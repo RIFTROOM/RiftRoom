@@ -222,10 +222,11 @@ React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@stor
 
 ## 10. Overrides
 
-Один запис (UI tooling). Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
+Два записи (UI tooling). Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
 
 | Пакет | Override | Чому | Додано | Зняти, коли |
 |---|---|---|---|---|
+| `@joshwooding/vite-plugin-react-docgen-typescript` (через `@storybook/react-vite` 10.6.8, який пінить `^0.7.0`) | `0.9.1` | **безпека (dev):** 0.7.0 тягне `glob` 13 / `minimatch` 10 — GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 (moderate). 0.9.1 перейшов на `tinyglobby`. Плагін активний лише за `reactDocgen: 'react-docgen-typescript'`; у нас типовий `react-docgen` | 2026-11-25 | `@storybook/react-vite` залежатиме від плагіна ≥ 0.9 (перевіряти при кожному оновленні Storybook / PR Dependabot) |
 | `stats-gl` (через `@react-three/drei`) | `{ "three": "^0.187.0" }` | `stats-gl@2.4.2` має жорстку залежність `three ^0.170.0` → друга копія Three.js у дереві (підтверджений конфлікт) | 2026-11-25 | drei перейде на `stats-gl` з `three` лише як peer, або drei прибрано з `ui` |
 
 ## 11. Сумісність: зведення

@@ -4,7 +4,9 @@ import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // Dev-only proxy: the browser talks to same-origin /api, Vite forwards it to the local API.
-const apiProxyTarget = process.env.RIFTROOM_API_PROXY_TARGET ?? 'http://localhost:3000';
+// Follows RIFTROOM_API_PORT (not the generic PORT) so it always matches apps/api.
+const apiProxyTarget =
+  process.env.RIFTROOM_API_PROXY_TARGET ?? `http://localhost:${process.env.RIFTROOM_API_PORT ?? '3000'}`;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

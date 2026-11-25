@@ -5,7 +5,7 @@
 
 **Що це:** встановлено й перевірено інструменти, на яких будуватиметься дизайн-система: Tailwind CSS 4, shadcn/ui (сім базових примітивів), Radix, lucide, Motion, Storybook 10 з a11y- та Vitest-тестами, стек Three.js для Infinite Rift і self-hosted Inter Variable.
 
-**Чим це не є:** дизайн-система **не завершена**. Неон (D-1), фон (D-2), шрифти display/mono (D-3), `Rift`, `WorkspaceFrame` і решта примітивів Stage 3 — попереду. Значення токенів — **тимчасові** (варіант A «Ultraviolet»), щоб інструменти й тести працювали на реальних даних.
+**Чим це не є:** дизайн-система **не завершена**. Фон (D-2), шрифти display/mono (D-3), `Rift`, `WorkspaceFrame` і решта примітивів Stage 3 — попереду. Неон **вирішено** (D-1, 2026-11-25): варіант B «Cyan Ion» — холодний cyan на преміальному темному фоні; токени вже на ньому, точні відтінки й градієнт розлому доводяться до реалізації справжнього Infinite Rift.
 
 ## 1. Середовище перевірки
 
@@ -53,7 +53,7 @@ packages/ui/
 
 - **Без збірки** (як вимагає [PROJECT_STRUCTURE.md §5](../PROJECT_STRUCTURE.md#5-правила-workspace-пакетів)): `exports` вказують на `src/`, споживачі — Vite-застосунки. «Збірка» `ui` перевіряється production-збірками `web` і `storybook`.
 - **Токени:** два рівні з [DESIGN.md §2.1](../DESIGN.md#21-кольорова-система). Стандартна палітра Tailwind вимкнена (`--color-*: initial`) — `bg-violet-500`, `text-white` тощо не генеруються. Для shadcn додано `--destructive-foreground`, а `text-white` у згенерованих Button/Badge замінено на токен.
-- **Тести токенів** (`tokens.test.ts`): WCAG-контраст усіх ключових пар (OKLCH → sRGB → luminance), порядок поверхонь, відповідність кожного кольору теми токену, синхронність CSS- і JS-токенів руху. Тест довів свою корисність: пропозиція DESIGN `border-strong = oklch(0.45 …)` дає < 3:1 до фону (WCAG 1.4.11) — у токенах `oklch(0.52 0.01 285)`.
+- **Тести токенів** (`tokens.test.ts`): WCAG-контраст усіх ключових пар (OKLCH → sRGB → luminance), порядок поверхонь, відповідність кожного кольору теми токену, синхронність CSS- і JS-токенів руху. Тест довів свою корисність: пропозиція DESIGN `border-strong = oklch(0.45 …)` дає < 3:1 до фону (WCAG 1.4.11) — у токенах `oklch(0.52 0.01 250)`. Cyan Ion: `primary` до фону — 13.5:1, до `surface-1` — 12.7:1, `primary-foreground` на `primary` — 13.5:1 (для порівняння, Ultraviolet мав 7.9:1).
 - **Шрифт:** `@fontsource-variable/inter` 5.3.0 імпортується в `globals.css`; Vite копіює `woff2` у збірку (`/assets/inter-*-wght-normal-*.woff2`). `unicode-range` розбиває гарнітуру на сабсети: браузер завантажує лише latin і cyrillic (U+0400–045F, U+0490–0491 — Ґґ). Зовнішніх доменів немає (перевірено в production preview).
 - **Тема:** лише темна (DESIGN D-10). `dark:`-варіант — класовий (`<html class="dark">`), тож світлу тему можна додати пізніше без змін компонентів.
 - **Motion:** окремий вхід `@riftroom/ui/motion`, щоб `motion/react` потрапляв лише туди, де є анімація. FLIP vs View Transitions вирішується в Stage 4 (ADR-0003 §3).
@@ -144,7 +144,7 @@ npx shadcn@4.23.0 add <component>
 | `npm run build` | ✅ contracts, api, web, storybook |
 | `npm run check:arch` | ✅ 0 порушень; 24 тести правил |
 | `npm audit --omit=dev --audit-level=high` | ✅ 0 вразливостей |
-| `npm audit --audit-level=high` | ✅ exit 0; 4 moderate (лише dev, див. «Відомі проблеми») |
+| `npm audit --audit-level=high` | ✅ exit 0; **0 вразливостей** після override docgen-плагіна (спершу було 4 moderate, див. «Відомі проблеми» №1) |
 
 Перевірки в браузері (вбудований браузер Claude, Chromium):
 
@@ -168,17 +168,17 @@ npx shadcn@4.23.0 add <component>
 
 ## 10. Відомі проблеми
 
-1. **4 moderate вразливості (dev-only):** `glob` 9–14.0.1 / `minimatch` 7–11.0.0 через `@joshwooding/vite-plugin-react-docgen-typescript` ← `@storybook/react-vite`. `npm audit fix --force` пропонує даунгрейд Storybook до 8.5.3 — не застосовано. Поріг CI (`high`) не порушено; переглянути з наступним релізом Storybook.
+1. ~~**4 moderate вразливості (dev-only)**~~ — **усунено в цьому PR** (зауваження review): `glob` 9–14.0.1 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)) і `minimatch` 7–11.0.0 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)) приходили через `@joshwooding/vite-plugin-react-docgen-typescript@0.7.0` ← `@storybook/react-vite@10.6.8` (пінить `^0.7.0`). Плагін 0.9.1 (2026-11-05) замінив `glob` на `tinyglobby`, а Storybook підключає його лише за `typescript.reactDocgen: 'react-docgen-typescript'` (у нас типовий `react-docgen`). Безпековий override `"@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"` → `npm audit`: **0 вразливостей**; Storybook dev / build / story-тести проходять. Відстеження: рядок у [TECH_STACK.md §10](../TECH_STACK.md#10-overrides) з умовою зняття, Dependabot (щотижня) і `npm audit` у CI. `npm audit fix --force` (даунгрейд Storybook до 8.5.3) не застосовувався.
 2. **WebGL у CI** — headless Chrome без GPU; `vitest.config.ts` за `CI=true` додає `--use-angle=swiftshader --enable-unsafe-swiftshader` (програмний WebGL лише для власних тестових сцен). Результат CI для цього кроку — у PR.
 3. **Розмір 3D-чанка** (~248 kB gzip) — переважно three + drei `Line` (three-stdlib). Для фінального `Rift` варто вирішити, чи потрібен drei, чи вистачить власного шейдера.
 4. **Попередження в консолі R3F:** `THREE.Clock: This module has been deprecated` — R3F 9.8.2 ще використовує `Clock` з three 0.187; функціонально не впливає.
 5. **Дубль `zustand`** (4.5.7 через `tunnel-rat`, 5.1.0 через drei) — у 3D-чанку; наш код Zustand ще не використовує.
-6. **`PORT` у середовищі** ламає `npm run dev`: Turborepo прокидає `PORT` (`passThroughEnv`) і в API, і в web — якщо змінна задана (як у деяких IDE / preview-інструментах), NestJS і Vite намагаються зайняти той самий порт. Поведінка Stage 1, не цього PR; обхід — `env -u PORT npm run dev`.
+6. ~~**`PORT` у середовищі** ламав `npm run dev`~~ — **виправлено в цьому PR** (зауваження review): Turborepo прокидав загальний `PORT` (`passThroughEnv`), і за заданого `PORT` (IDE / preview-інструменти) NestJS займав порт Vite. Тепер API читає лише `RIFTROOM_API_PORT` (типово 3000, з валідацією, `apps/api/src/platform/config/api-port.ts` + тести), `turbo.json` прокидає `RIFTROOM_API_PORT` замість `PORT`, проксі Vite іде за тим самим значенням. Перевірено: `PORT=5173 npm run dev` → API на 3000, web на 5173, `API: доступний`.
 7. Перевірка видимого focus-ring (`:focus-visible`) не автоматизована: вона залежить від того, чи має iframe клавіатурний фокус; лишається візуальною в Storybook до Stage 3.
 
 ## 11. Що залишилось для Design System (Stage 3)
 
-- Рішення власника: неон D-1 (прототипи A і D), фон D-2, display / mono шрифти D-3, логотип D-11.
+- Рішення власника: фон D-2, display / mono шрифти D-3, логотип D-11. (D-1 вирішено — Cyan Ion; лишилось довести точні відтінки й градієнт розлому до реалізації Infinite Rift.)
 - Остаточні значення токенів і тести контрасту для обраного варіанта; `forced-colors`.
 - Решта примітивів 3.3: Label / Field, Textarea, Checkbox, Switch, Dialog, Popover, DropdownMenu, Slider, ScrollArea, Toast.
 - `Rift` (`hero`, `compact`, `mark`), reduced-motion, forced-colors — SVG/CSS чи WebGL, за результатами прототипу.

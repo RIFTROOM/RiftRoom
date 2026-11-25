@@ -13,7 +13,7 @@
 **Stage 0 завершено:** ADR-0001…0004 reviewed, документацію злито в `dev` через PR #1. **Поточний фокус — MVP-first:** початковий робочий RIFTROOM розробляється в `mvp`.
 
 - **Stage 1 (Monorepo & Toolchain Foundation)** — технічний фундамент: npm Workspaces + Turborepo, `apps/web` (React + Vite, тимчасовий екран фундаменту), `apps/api` (NestJS, `GET /api/health`), `packages/contracts`, `packages/config`, архітектурні перевірки й CI. Продуктових функцій (Auth, Workspace, Music, Chat) **ще немає** — вони з'являються в наступних етапах MVP.
-- **UI tooling** — інструменти дизайн-системи: `packages/ui` (Tailwind CSS 4, тимчасові токени, базові shadcn/ui-примітиви, Radix, lucide, Motion, self-hosted Inter), `apps/storybook` (a11y- і story-тести в Chrome), 3D-стек Infinite Rift (Three.js / React Three Fiber / drei) із WebGL smoke test. Дизайн-система **ще не завершена** — неон, шрифти, `Rift` і `WorkspaceFrame` попереду. Деталі — [UI_TOOLING.md](docs/implementation/UI_TOOLING.md).
+- **UI tooling** — інструменти дизайн-системи: `packages/ui` (Tailwind CSS 4, токени на холодному cyan — рішення D-1, базові shadcn/ui-примітиви, Radix, lucide, Motion, self-hosted Inter), `apps/storybook` (a11y- і story-тести в Chrome), 3D-стек Infinite Rift (Three.js / React Three Fiber / drei) із WebGL smoke test. Дизайн-система **ще не завершена** — фон, шрифти, `Rift` і `WorkspaceFrame` попереду. Деталі — [UI_TOOLING.md](docs/implementation/UI_TOOLING.md).
 - Результати перевірки npm 12 / Turborepo — [STAGE_1_SPIKE.md](docs/implementation/STAGE_1_SPIKE.md).
 - Відкриті питання — у розділі «Відкриті питання» кожного документа (префікси **P-**, **D-**, **A-**, **PB-**, **S-**, **M-**).
 
@@ -96,7 +96,14 @@ npm run dev
 | Web (Vite) | http://localhost:5173 — проксіює `/api/*` на API |
 | API (NestJS) | http://localhost:3000/api/health → `{"status":"ok","service":"riftroom-api"}` |
 
-Один застосунок: `npm run dev --workspace @riftroom/web` або `--workspace @riftroom/api`. Якщо в оточенні задано `PORT`, Turborepo передасть його обом застосункам — запускайте `env -u PORT npm run dev`.
+Один застосунок: `npm run dev --workspace @riftroom/web` або `--workspace @riftroom/api`.
+
+| Змінна | Типово | Що робить |
+|---|---|---|
+| `RIFTROOM_API_PORT` | `3000` | порт API; проксі Vite іде за ним автоматично |
+| `RIFTROOM_API_PROXY_TARGET` | `http://localhost:$RIFTROOM_API_PORT` | повна адреса API для проксі Vite |
+
+Загальну змінну `PORT` застосунки **ігнорують**: її часто задають IDE та preview-інструменти для іншого процесу, і раніше через неї NestJS і Vite конфліктували за один порт.
 
 Storybook (дизайн-система, лише dev):
 

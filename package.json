@@ -33,6 +33,7 @@
     "fsevents": false
   },
   "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
     "stats-gl": {
       "three": "^0.187.0"
     }

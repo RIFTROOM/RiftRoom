@@ -5,27 +5,27 @@
  * Level 2 — semantic tokens: meaning-based names. Only these reach the Tailwind theme
  *           (theme.css) and the CSS variables shadcn/ui components expect.
  *
- * Status: PROVISIONAL. Neon hue = variant A "Ultraviolet" (DESIGN D-1), background =
- * near-black (D-2). Both are open design decisions for the Design System stage; the values
- * here exist so tooling, contrast tests and Storybook have something real to work with.
- * Contrast requirements are enforced by src/tokens/tokens.test.ts.
+ * Neon hue: variant B "Cyan Ion" — cold cyan on premium dark (owner decision DESIGN D-1, 2026-11-25).
+ * Exact shades, the background (D-2, near-black for now) and the rift gradient are tuned in the
+ * Design System stage before the real Infinite Rift; contrast requirements are enforced by
+ * src/tokens/tokens.test.ts, so any retune that breaks WCAG AA fails CI.
  */
 :root {
-  /* Neutral scale: hue 285 with very low chroma so ultraviolet does not tint surfaces. */
+  /* Neutral scale: cool blue-grey (hue 250) with very low chroma — cold, but surfaces stay neutral. */
   --rr-color-neutral-0: oklch(0 0 0);
   --rr-color-neutral-50: oklch(0.12 0 0);
-  --rr-color-neutral-100: oklch(0.17 0.005 285);
-  --rr-color-neutral-200: oklch(0.21 0.006 285);
-  --rr-color-neutral-300: oklch(0.25 0.008 285);
-  --rr-color-neutral-400: oklch(0.28 0.01 285);
-  --rr-color-neutral-500: oklch(0.52 0.01 285);
-  --rr-color-neutral-700: oklch(0.72 0.01 285);
+  --rr-color-neutral-100: oklch(0.17 0.005 250);
+  --rr-color-neutral-200: oklch(0.21 0.006 250);
+  --rr-color-neutral-300: oklch(0.25 0.008 250);
+  --rr-color-neutral-400: oklch(0.28 0.01 250);
+  --rr-color-neutral-500: oklch(0.52 0.01 250);
+  --rr-color-neutral-700: oklch(0.72 0.01 250);
   --rr-color-neutral-900: oklch(0.96 0 0);
 
-  /* Neon — variant A "Ultraviolet" (provisional). */
-  --rr-color-neon-100: oklch(0.95 0.05 300);
-  --rr-color-neon-500: oklch(0.74 0.2 300);
-  --rr-color-neon-600: oklch(0.68 0.25 300);
+  /* Neon — variant B "Cyan Ion" (DESIGN §2.2): near-white core, cyan glow, deeper cold bloom. */
+  --rr-color-neon-100: oklch(0.97 0.04 200);
+  --rr-color-neon-500: oklch(0.85 0.14 200);
+  --rr-color-neon-700: oklch(0.72 0.13 215);
 
   /* Status colours: muted, never neon. */
   --rr-color-red-500: oklch(0.7 0.15 35);
@@ -61,7 +61,7 @@
   --warning: var(--rr-color-amber-500);
   --rift-core: var(--rr-color-neon-100);
   --rift-glow: var(--rr-color-neon-500);
-  --rift-bloom: var(--rr-color-neon-600);
+  --rift-bloom: var(--rr-color-neon-700);
 
   /* ---- shadcn/ui contract: names the generated components expect ---- */
   --card: var(--surface-1);

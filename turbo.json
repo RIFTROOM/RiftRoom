@@ -23,7 +23,7 @@
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "RIFTROOM_API_PROXY_TARGET"]
+      "passThroughEnv": ["RIFTROOM_API_PORT", "RIFTROOM_API_PROXY_TARGET"]
     }
   }
 }
