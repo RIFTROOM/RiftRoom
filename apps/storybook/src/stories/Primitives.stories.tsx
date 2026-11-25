@@ -20,7 +20,7 @@ import {
 import { expect, userEvent, within } from 'storybook/test';
 
 const meta = {
-  title: 'Primitives/Overview',
+  title: 'Components/Overview',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 

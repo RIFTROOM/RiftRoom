@@ -19,6 +19,11 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-muted: var(--signal-muted);
+  --color-signal-muted-foreground: var(--signal-muted-foreground);
+  --color-stage: var(--stage);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
@@ -48,6 +53,32 @@
   --radius-xl: var(--rr-radius-widget);
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* RIFTROOM type scale (DESIGN §2.3), added next to Tailwind's defaults that shadcn components use. */
+  --text-caption: var(--rr-font-size-caption);
+  --text-caption--line-height: 1rem;
+  --text-meta: var(--rr-font-size-meta);
+  --text-meta--line-height: 1.125rem;
+  --text-body: var(--rr-font-size-body);
+  --text-body--line-height: 1.25rem;
+  --text-chat: var(--rr-font-size-chat);
+  --text-chat--line-height: 1.375rem;
+  --text-lead: var(--rr-font-size-lead);
+  --text-lead--line-height: 1.625rem;
+  --text-title: var(--rr-font-size-title);
+  --text-title--line-height: 1.75rem;
+  --text-headline: var(--rr-font-size-headline);
+  --text-headline--line-height: 2.125rem;
+  --text-headline--letter-spacing: var(--rr-tracking-display);
+  --text-display: var(--rr-font-size-display);
+  --text-display--line-height: 2.625rem;
+  --text-display--letter-spacing: var(--rr-tracking-display);
+  --text-hero: var(--rr-font-size-hero);
+  --text-hero--line-height: 3.25rem;
+  --text-hero--letter-spacing: var(--rr-tracking-display);
+
+  --tracking-eyebrow: var(--rr-tracking-eyebrow);
+  --tracking-wordmark: var(--rr-tracking-wordmark);
 
   --ease-out: var(--rr-ease-out);
   --ease-in-out: var(--rr-ease-in-out);

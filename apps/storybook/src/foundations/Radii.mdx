@@ -1,0 +1,13 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { RadiiScale } from './blocks';
+
+<Meta title="Foundations/Radii" />
+
+# Радіуси та межі
+
+Один радіус віджета на весь Workspace. Глибину дає різниця поверхонь `surface-*`, а **не тіні**: тіні лишаються тільки в оверлеях, що лежать над контентом.
+
+<RadiiScale />
+
+- Межі — 1px `--border`; поля вводу — `--border-strong` (≥ 3 : 1 до фону, WCAG 1.4.11).
+- Світіння дозволене лише розлому й бренду, не кнопкам і карткам.

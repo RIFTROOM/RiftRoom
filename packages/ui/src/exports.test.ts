@@ -11,7 +11,7 @@ const mainEntry = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
 
 describe('package boundaries', () => {
   it('exposes explicit entries only (no wildcards, G6)', () => {
-    expect(Object.keys(pkg.exports).toSorted()).toEqual(['.', './motion', './rift-3d', './styles.css']);
+    expect(Object.keys(pkg.exports).toSorted()).toEqual(['.', './motion', './rift-3d', './styles.css', './tokens']);
     for (const key of Object.keys(pkg.exports)) expect(key).not.toContain('*');
   });
 

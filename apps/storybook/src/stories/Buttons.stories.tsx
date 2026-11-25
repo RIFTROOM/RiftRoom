@@ -3,7 +3,7 @@ import { Button } from '@riftroom/ui';
 import { expect, fn, userEvent } from 'storybook/test';
 
 const meta = {
-  title: 'Primitives/Button',
+  title: 'Components/Buttons',
   component: Button,
   args: { children: 'Увійти', onClick: fn() },
   argTypes: {

@@ -165,12 +165,12 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 
 | Задача | Стан |
 |---|---|
-| 3.1 | частково: **D-1 вирішено — B «Cyan Ion»** (холодний cyan, токени переведено); D-2 (фон), D-3 (display / mono шрифти) відкриті |
-| 3.2 | частково: двошарова структура токенів, `@theme`, вимкнена стандартна палітра, автоматичні тести контрасту — на Cyan Ion; точні відтінки й градієнт розлому доводяться до реалізації Infinite Rift |
-| 3.3 | частково: shadcn ініціалізовано в `packages/ui`; Button, Input, Card, Avatar, Badge, Separator, Tooltip |
+| 3.1 | ✅ рішення власника 2026-11-25: D-1 Cyan Ion, **D-2 C (усе `#000`)**, **D-3 B (Inter + `opsz`)**, **D-13 B (світла основна дія)**; прототипи лишаються в Storybook як історія вибору (PR A) |
+| 3.2 | ✅ реалізовано в PR A за рішеннями D-1 / D-2 / D-13: `--stage`, родина `--signal*`, шкала типографіки, трекінг, фокус; вимкнена стандартна палітра; тести контрасту й тести самих рішень. Градієнт розлому — PR C |
+| 3.3 | **реалізовано (PR A), очікує візуального затвердження:** Button, Input, Card, Avatar, Badge (+`count`), Separator, Tooltip, Label, Field, Textarea, Checkbox, Switch, Dialog, Popover, DropdownMenu, Slider, ScrollArea, Toast (Radix, без `sonner` — CSP) |
 | 3.4 | не почато; є лише WebGL smoke test (`RiftWebGLProbe`) і ізольований вхід `@riftroom/ui/rift-3d` |
 | 3.5 | не почато |
-| 3.6 | частково: `apps/storybook`, axe як помилка тесту, interaction tests у Chrome (addon-vitest); MDX foundations — ні |
+| 3.6 | частково: MDX foundations (Colors, Typography, Spacing, Radii, Motion, Accessibility), stories Buttons / Forms / Overlays з play-тестами й axe, прототипи D-2 / D-3 / D-13 (PR A). Stories Workspace / Rift / Auth — PR B, C |
 | 3.7 | не почато |
 
 **Критерії приймання:** усі stories проходять axe без порушень; контраст-тести зелені; `Rift` і три стани `WorkspaceFrame` затверджені власником; немає `<style>`-інжекцій, що порушують CSP (або є задокументоване рішення).

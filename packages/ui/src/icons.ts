@@ -1,3 +1,26 @@
 // Curated lucide-react icons (DESIGN §2.4). Apps import icons from @riftroom/ui, not from lucide directly,
 // so the icon set stays reviewable. Named re-exports keep tree-shaking intact.
-export { Activity, CircleAlert, CircleCheck, LoaderCircle, type LucideIcon, type LucideProps } from 'lucide-react';
+export {
+  Activity,
+  Bell,
+  CircleAlert,
+  CircleCheck,
+  Ellipsis,
+  Heart,
+  House,
+  LoaderCircle,
+  MessageCircle,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Repeat,
+  Search,
+  Settings,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Users,
+  type LucideIcon,
+  type LucideProps,
+} from 'lucide-react';

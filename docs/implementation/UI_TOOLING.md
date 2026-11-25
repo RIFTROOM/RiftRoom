@@ -77,6 +77,8 @@ npx shadcn@4.23.0 add <component>
 | `text-white` у destructive-варіантах | `text-destructive-foreground` | стандартна палітра вимкнена |
 | `dark:bg-destructive/60` | видаляємо | axe у Storybook знайшов контраст 3.11:1 для напівпрозорого фону |
 
+Додатково (Stage 3, PR A): якщо компонент тягне вже змінений файл (наприклад, `field` → `separator`), CLI питає про перезапис і без TTY **мовчки зупиняється**. Робочий шлях: зберегти наш файл, запустити `add <x> --overwrite`, повернути збережений файл. `toast` у реєстрі 4.23 більше немає (замінено на `sonner`, що вставляє `<style>` і порушує CSP) — Toast написано на `@radix-ui/react-toast`.
+
 Захист від повторення: `ui-npm-allowlist` (dependency-cruiser) зламає `check:arch`, якщо в `packages/ui/src` з'явиться імпорт `cn` чи `radix-ui`.
 
 Іменування: примітиви shadcn зберігають kebab-case імена CLI (`button.tsx`), щоб `shadcn add --diff` порівнював їх із реєстром. Власні компоненти бренду — PascalCase ([PROJECT_STRUCTURE.md §6](../PROJECT_STRUCTURE.md#6-іменування-файлів)).
@@ -94,6 +96,13 @@ npx shadcn@4.23.0 add <component>
 - `parameters.a11y.test = 'error'`: порушення axe **валять** тест, а не лише показуються в панелі.
 - Stories: `Primitives/Button` (Primary з перевірками токенів, шрифту, радіуса, кліку, клавіатури; Variants; Disabled), `Primitives/Overview` (усі сім примітивів, українська кирилиця, завантаження шрифту, tooltip), `Rift/WebGL smoke test`.
 - `addon-docs` не встановлено (не потрібен на цьому етапі).
+
+### Тестовий режим Storybook і анімації (Stage 3, PR A)
+
+Після play-функції Storybook у тестовому режимі ставить CSS-анімації на паузу (`animation-play-state: paused`), і пауза переходить у наступні stories того самого файлу. Radix Presence чекає `animationend` exit-анімації, тому Dialog / Menu / Toast **не демонтувались** у тестах (а axe бачив `aria-hidden` на решті сторінки). Рішення:
+- продукт: за `prefers-reduced-motion: reduce` оверлеї не мають enter / exit keyframes (`animation-name: none`) — це й вимога DESIGN §2.5;
+- тести: story-тести запускаються з `reducedMotion: 'reduce'` (`apps/storybook/vitest.config.ts`) — детерміновано й перевіряє reduced-motion шлях;
+- звичайний рух перевірено окремо в Chrome без reduced motion: Toast демонтується після exit-анімації.
 
 ## 6. Infinite Rift — 3D-стек
 

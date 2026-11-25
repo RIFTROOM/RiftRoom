@@ -5,19 +5,20 @@
  * Level 2 — semantic tokens: meaning-based names. Only these reach the Tailwind theme
  *           (theme.css) and the CSS variables shadcn/ui components expect.
  *
- * Neon hue: variant B "Cyan Ion" — cold cyan on premium dark (owner decision DESIGN D-1, 2026-11-25).
- * Exact shades, the background (D-2, near-black for now) and the rift gradient are tuned in the
- * Design System stage before the real Infinite Rift; contrast requirements are enforced by
- * src/tokens/tokens.test.ts, so any retune that breaks WCAG AA fails CI.
+ * Owner decisions (DESIGN §9, 2026-11-25):
+ *   D-1  Cyan Ion — cold cyan is the only neon.
+ *   D-2  C "OLED" — app background and empty Stage are pure #000; surfaces #0E1013 / #15181C / #1C2025.
+ *   D-13 B — the main action is a light fill; cyan ("signal") only for focus, active states, counters
+ *        and the Rift (< 5 % of the screen).
+ * Contrast requirements are enforced by src/tokens/tokens.test.ts: a retune that breaks WCAG AA fails CI.
  */
 :root {
-  /* Neutral scale: cool blue-grey (hue 250) with very low chroma — cold, but surfaces stay neutral. */
+  /* Neutral scale: pure black + cool blue-grey surfaces (D-2 C: #0E1013 / #15181C / #1C2025 / #1F2328). */
   --rr-color-neutral-0: oklch(0 0 0);
-  --rr-color-neutral-50: oklch(0.12 0 0);
-  --rr-color-neutral-100: oklch(0.17 0.005 250);
-  --rr-color-neutral-200: oklch(0.21 0.006 250);
-  --rr-color-neutral-300: oklch(0.25 0.008 250);
-  --rr-color-neutral-400: oklch(0.28 0.01 250);
+  --rr-color-neutral-100: oklch(0.172 0.007 258);
+  --rr-color-neutral-200: oklch(0.208 0.009 256);
+  --rr-color-neutral-300: oklch(0.242 0.011 254);
+  --rr-color-neutral-400: oklch(0.254 0.011 254);
   --rr-color-neutral-500: oklch(0.52 0.01 250);
   --rr-color-neutral-700: oklch(0.72 0.01 250);
   --rr-color-neutral-900: oklch(0.96 0 0);
@@ -26,6 +27,9 @@
   --rr-color-neon-100: oklch(0.97 0.04 200);
   --rr-color-neon-500: oklch(0.85 0.14 200);
   --rr-color-neon-700: oklch(0.72 0.13 215);
+  /* Quiet cyan for counters / active indicators: a hint of the rift, never a glow. */
+  --rr-color-neon-900: oklch(0.3 0.05 205);
+  --rr-color-neon-200: oklch(0.9 0.06 200);
 
   /* Status colours: muted, never neon. */
   --rr-color-red-500: oklch(0.7 0.15 35);
@@ -44,8 +48,28 @@
   --rr-radius-card: 10px;
   --rr-radius-widget: 16px;
 
+  /* Typography (DESIGN §2.3): 12 / 13 / 14 / 15 / 16 / 18 / 22 / 28 / 36 / 48. Base UI text 14px, chat 15px. */
+  --rr-font-size-caption: 0.75rem;
+  --rr-font-size-meta: 0.8125rem;
+  --rr-font-size-body: 0.875rem;
+  --rr-font-size-chat: 0.9375rem;
+  --rr-font-size-lead: 1.125rem;
+  --rr-font-size-title: 1.375rem;
+  --rr-font-size-headline: 1.75rem;
+  --rr-font-size-display: 2.25rem;
+  --rr-font-size-hero: 3rem;
+  --rr-tracking-eyebrow: 0.12em;
+  --rr-tracking-wordmark: 0.32em;
+  --rr-tracking-display: -0.02em;
+
+  /* Focus (DESIGN §4): 2px ring + 2px offset in the signal (cyan) colour. */
+  --rr-focus-ring-width: 2px;
+  --rr-focus-ring-offset: 2px;
+
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
-  --background: var(--rr-color-neutral-50);
+  --background: var(--rr-color-neutral-0);
+  /* Empty Stage space around the Infinite Rift (D-2 C: same pure black as the app — no seam). */
+  --stage: var(--rr-color-neutral-0);
   --foreground: var(--rr-color-neutral-900);
   --surface-1: var(--rr-color-neutral-100);
   --surface-2: var(--rr-color-neutral-200);
@@ -53,10 +77,16 @@
   --border: var(--rr-color-neutral-400);
   --border-strong: var(--rr-color-neutral-500);
   --muted-foreground: var(--rr-color-neutral-700);
-  --primary: var(--rr-color-neon-500);
-  --primary-foreground: var(--rr-color-neutral-50);
+  /* Main action (D-13 B): light fill, dark text. */
+  --primary: var(--rr-color-neutral-900);
+  --primary-foreground: var(--rr-color-neutral-0);
+  /* Signal (Cyan Ion): focus ring, checked / active states, counters. Never a large fill. */
+  --signal: var(--rr-color-neon-500);
+  --signal-foreground: var(--rr-color-neutral-0);
+  --signal-muted: var(--rr-color-neon-900);
+  --signal-muted-foreground: var(--rr-color-neon-200);
   --danger: var(--rr-color-red-500);
-  --danger-foreground: var(--rr-color-neutral-50);
+  --danger-foreground: var(--rr-color-neutral-0);
   --success: var(--rr-color-green-500);
   --warning: var(--rr-color-amber-500);
   --rift-core: var(--rr-color-neon-100);
@@ -76,6 +106,6 @@
   --destructive: var(--danger);
   --destructive-foreground: var(--danger-foreground);
   --input: var(--border-strong);
-  --ring: var(--primary);
+  --ring: var(--signal);
   --radius: var(--rr-radius-control);
 }
