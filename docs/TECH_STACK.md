@@ -72,7 +72,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -81,7 +81,7 @@ React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@stor
 | `react`, `react-dom` | 19.3.1 | |
 | `vite` | 8.3.8 | engines `^20.19.0 \|\| >=22.12.0` |
 | `@vitejs/plugin-react` | 6.3.0 | peer `vite ^8.0.0` ✓ |
-| `react-router` | 8.5.2 | data mode; peer `react >=19.2.7` ✓, engines `node >=22.22.0` ✓ |
+| `react-router` | 8.5.2 | **встановлено** (Stage 4 PR A, точна версія; 8.5.3 вийшла за день до встановлення — не взята); data mode; peer `react >=19.2.7` ✓, engines `node >=22.22.0` ✓ |
 | `@tanstack/react-query` | 5.108.4 | peer `react ^18 \|\| ^19` ✓ |
 | `zustand` | 5.1.0 | використовуємо `zustand/vanilla` в application і `useStore` в presentation |
 | `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | CSS-first конфігурація; ✅ встановлено |

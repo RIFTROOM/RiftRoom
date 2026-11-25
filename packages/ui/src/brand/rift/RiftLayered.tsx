@@ -66,6 +66,8 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
   }, [hero]);
 
   const back = layers.toReversed();
+  // A few dozen pixels wide, the compact glyph needs stronger light to read; the hero keeps its balance.
+  const boost = hero ? 1 : 1.9;
   return (
     <svg
       viewBox={viewBox}
@@ -105,7 +107,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
                   className="fill-none stroke-rift-bloom"
                   strokeLinejoin="round"
                   strokeWidth={band * layer.size}
-                  strokeOpacity={0.022}
+                  strokeOpacity={hero ? 0.022 : 0.05}
                 />
               ))}
               <g filter={k < BLURRED ? `url(#${id}-glow-${k})` : undefined}>
@@ -116,7 +118,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
                     className="fill-none stroke-rift-glow"
                     strokeLinecap="round"
                     strokeWidth={(k < BLURRED ? 0.09 : 0.05) * layer.size}
-                    strokeOpacity={(k < BLURRED ? 0.03 : 0.015) + (k < BLURRED ? 0.5 : 0.3) * edgeLight(arc.u, layer.depth) ** 2}
+                    strokeOpacity={Math.min(1, boost * ((k < BLURRED ? 0.03 : 0.015) + (k < BLURRED ? 0.5 : 0.3) * edgeLight(arc.u, layer.depth) ** 2))}
                   />
                 ))}
               </g>
@@ -127,7 +129,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
                   className="fill-none stroke-rift-core"
                   strokeLinecap="round"
                   strokeWidth={(hero ? 0.014 : 0.03) * layer.size}
-                  strokeOpacity={0.04 + 0.85 * edgeLight(arc.u, layer.depth) ** 1.6}
+                  strokeOpacity={Math.min(1, boost * (0.04 + 0.85 * edgeLight(arc.u, layer.depth) ** 1.6))}
                 />
               ))}
             </g>

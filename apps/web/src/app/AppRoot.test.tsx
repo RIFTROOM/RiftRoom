@@ -1,0 +1,110 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { AppRoot } from './AppRoot';
+import { createApp } from './composition/create-app';
+import { createAppRoutes } from './router/routes';
+
+function renderApp(initialEntries: string[] = ['/']) {
+  const app = createApp({ apiBaseUrl: '' }, { history: { kind: 'memory', initialEntries } });
+  const view = render(<AppRoot app={app} />);
+  return { app, ...view };
+}
+
+describe('routes', () => {
+  it('each router gets its own route tree (React Router patches lazy routes in place)', () => {
+    expect(createAppRoutes()).not.toBe(createAppRoutes());
+    expect(createAppRoutes()[0]?.children?.[0]).not.toBe(createAppRoutes()[0]?.children?.[0]);
+  });
+
+  it('every screen is a lazy route (no screen code in the initial chunk)', () => {
+    const children = createAppRoutes()[0]?.children ?? [];
+    expect(children.map((route) => route.path ?? (route.index ? '(index)' : ''))).toEqual(['(index)', 'login', 'register', '*']);
+    for (const route of children) {
+      expect(route.lazy).toBeDefined();
+      expect(route.Component).toBeUndefined();
+      expect(route.element).toBeUndefined();
+    }
+  });
+});
+
+describe('Workspace at /', () => {
+  it('opens the real Workspace shell from @riftroom/ui with one header, one rail, the Dock and the Rift', async () => {
+    renderApp(['/']);
+    const stage = await screen.findByRole('main', { name: 'Головна область' });
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: 'Основна навігація' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Робочий простір RIFTROOM' })).toBeTruthy();
+    // Empty Stage with the Infinite Rift (2.5D fallback in jsdom: no WebGL).
+    expect(stage.dataset.mode).toBe('empty');
+    expect(document.querySelector('[data-slot="rift"][data-rift-variant="hero"]')).not.toBeNull();
+    // Dock with Chat and Music (demo data), labelled as demo.
+    const dock = screen.getByRole('complementary', { name: 'Віджети' });
+    expect(within(dock).getByRole('heading', { name: 'Чат' })).toBeTruthy();
+    expect(within(dock).getByRole('heading', { name: 'Музика' })).toBeTruthy();
+    expect(within(dock).getByText('Олексій Коваль')).toBeTruthy();
+    expect(screen.getByText('Демо-дані')).toBeTruthy();
+    expect(document.title).toBe('Робочий простір · RIFTROOM');
+  });
+
+  it('marks the current page in the rail and names every control', async () => {
+    renderApp(['/']);
+    const nav = await screen.findByRole('navigation', { name: 'Основна навігація' });
+    const home = within(nav).getByRole('link', { name: 'Головна' });
+    expect(home.getAttribute('aria-current')).toBe('page');
+    expect(home.getAttribute('href')).toBe('/');
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.getAttribute('aria-label') ?? button.textContent?.trim()).toBeTruthy();
+    }
+  });
+});
+
+describe('navigation', () => {
+  it('deep links straight into /login and /register (refresh lands on the same screen)', async () => {
+    renderApp(['/register']);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Реєстрація' })).toBeTruthy();
+    expect(screen.getByLabelText('Пароль')).toBeTruthy();
+    expect(document.title).toBe('Реєстрація · RIFTROOM');
+  });
+
+  it('client navigation moves focus to the new main landmark and announces it; Back / Forward work', async () => {
+    const user = userEvent.setup();
+    const { app } = renderApp(['/']);
+    await user.click(await screen.findByRole('link', { name: 'Увійти' }));
+    // Wait for the lazy screen itself; the previous <main> stays on screen until it has loaded.
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Вхід' });
+    const main = heading.closest('main');
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    expect(screen.getByTestId('route-announcer').textContent).toBe('Сторінка: Вхід');
+
+    await user.click(screen.getByRole('link', { name: 'Зареєструватися' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Реєстрація' })).toBeTruthy();
+
+    await act(() => app.router.navigate(-1));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
+    await act(() => app.router.navigate(-1));
+    expect(await screen.findByRole('main', { name: 'Головна область' })).toBeTruthy();
+    await act(() => app.router.navigate(1));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
+  });
+
+  it('auth screens are presentation only: submitting says so and signs nobody in', async () => {
+    const user = userEvent.setup();
+    const { app } = renderApp(['/login']);
+    await user.type(await screen.findByLabelText('Email'), 'demo@example.com');
+    await user.type(screen.getByLabelText('Пароль'), 'not-a-real-password');
+    await user.click(screen.getByRole('button', { name: 'Увійти' }));
+    expect(await screen.findByText(/обліковий запис ще не підключено/)).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe('/login');
+  });
+
+  it('unknown addresses show Not Found with a way home', async () => {
+    const user = userEvent.setup();
+    renderApp(['/no/such/page']);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Сторінку не знайдено' })).toBeTruthy();
+    expect(screen.getByText('/no/such/page')).toBeTruthy();
+    expect(document.title).toBe('Сторінку не знайдено · RIFTROOM');
+    await user.click(screen.getByRole('link', { name: 'До робочого простору' }));
+    expect(await screen.findByRole('main', { name: 'Головна область' })).toBeTruthy();
+  });
+});

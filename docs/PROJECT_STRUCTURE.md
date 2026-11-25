@@ -344,6 +344,7 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | Ізоляція 3D: `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` (з PR C статичний імпорт `rift/` з головного входу заборонено, `import()` — дозволено) | ✅ перевіряється + фікстури `entry-to-rift.ts` (порушення) / `dynamic-to-rift.ts` (дозволено); бандл web — `scripts/check-web-bundle.mjs` | `.dependency-cruiser.cjs`, `npm run build` (web) |
 | G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
 | Навмисні порушення G5, G9, ізоляції 3D (ui → apps / contracts / backend / не-allowlist npm / `node:fs` / three поза `rift/` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
+| L8 (`web-react-only-in-app-and-presentation`: React, React Router, TanStack Query, React-хук Zustand лише в `app/**`, `main.tsx`, `modules/*/presentation/**`) | ✅ перевіряється + фікстури `scripts/tests/fixtures/web-arch/` (порушення в platform / shared / application / infrastructure, дозволене в presentation / app / `zustand/vanilla`) | `.dependency-cruiser.cjs`, `scripts/tests/web-architecture-rules.test.mjs` (Stage 4 PR A) |
 | L4, L5 (allowlist npm у application), L7 (контрактні тести портів) | ще ні — портів і application-коду немає | з першим модулем |
 | F2, B3 (allowlist залежностей між модулями), F3b, F7, F9 | ще ні — модулів немає | з першими модулями |
 | F6, F8 (одиничність `RealtimeClient` / `PlaybackEngine`, аудіоелемент) | ще ні — цих об'єктів немає | етапи realtime і відтворення |
@@ -353,7 +354,9 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 
 Stage 3 PR B: `packages/ui/src/components/{navigation,workspace,chat,music}` — лише презентаційні компоненти зі слотами, presentation DTO й callbacks; React Router, Zustand, TanStack Query, мережа й `HTMLAudioElement` у `ui` заборонені правилом `ui-npm-allowlist` (G5) і відсутні. Mock-дані — лише `apps/storybook/src/mocks/`.
 
-Додано UI tooling ([UI_TOOLING.md](implementation/UI_TOOLING.md)): `packages/ui/{components.json,src/{tokens,styles,primitives,motion,rift,lib}}` (каталог `brand/` з'явиться з першим брендовим компонентом), `apps/storybook/{.storybook,src/stories}`, `scripts/tests/fixtures/ui-arch/`. `apps/web/src/styles.css` лише імпортує `@riftroom/ui/styles.css`. `apps/web/src/app/foundation/` — тимчасовий екран фундаменту, його замінять Auth і Workspace. Каталоги `modules/` з'являться разом із першим модулем.
+Додано UI tooling ([UI_TOOLING.md](implementation/UI_TOOLING.md)): `packages/ui/{components.json,src/{tokens,styles,primitives,motion,rift,lib}}` (каталог `brand/` з'явиться з першим брендовим компонентом), `apps/storybook/{.storybook,src/stories}`, `scripts/tests/fixtures/ui-arch/`. `apps/web/src/styles.css` лише імпортує `@riftroom/ui/styles.css`. `apps/web/src/app/foundation/` — тимчасовий екран фундаменту (видалено в Stage 4 PR A). Каталоги `modules/` з'являться разом із першим модулем.
+
+Stage 4 PR A: `apps/web/src/{app/{composition,providers,router,errors,demo,screens},platform/{http,storage},test}` — composition root, маршрути, межі помилок, екрани Workspace / Auth (presentation-only) / Not Found на `@riftroom/ui`; `app/screens` і `app/demo` тимчасові до модулів `workspace`, `auth`, `chat`, `music` ([WEB_FOUNDATION.md](implementation/WEB_FOUNDATION.md)).
 
 ## 5. Правила workspace-пакетів
 
