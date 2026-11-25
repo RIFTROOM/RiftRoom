@@ -6,7 +6,7 @@
  * what is visible behind the sheet in front of it. Rows are dense at the edge (where the light and
  * detail are) and sparse outside (black surface).
  */
-import { RIFT_SEED, fbm2, toWorld, type RiftLayer, type RiftPoint } from '../brand/rift/shape';
+import { RIFT_SEED, edgeLight, fbm2, toWorld, type RiftLayer, type RiftPoint } from '../brand/rift/shape';
 
 export interface SheetMeshData {
   /** xyz per vertex, world units. */
@@ -19,6 +19,11 @@ export interface SheetMeshData {
   u: Float32Array;
   /** World xy of the sheet's hole centre — where the abyss (and its light) is for this sheet. */
   centre: Float32Array;
+  /**
+   * How strongly this stretch of the edge is lit (≥ 0): uneven light along the tear plus the cold key
+   * from the lower right / upper left. Precomputed per column, so the fragment shader stays cheap.
+   */
+  light: Float32Array;
   index: Uint32Array;
   vertexCount: number;
   triangleCount: number;
@@ -31,9 +36,21 @@ export interface SheetOptions {
 }
 
 /** Outer boundary of a sheet, × its nominal hole radius. The front one covers ultra-wide frames. */
-const FRONT_REACH = 6.5;
-const REACH = 2.6;
+const FRONT_REACH = 2.6;
+const REACH = 1.2;
 const TAU = Math.PI * 2;
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Light of an edge stretch: long bright runs, dark breaks, stronger towards the key directions. */
+function stretchLight(u: number, depth: number, out: RiftPoint, seed: number) {
+  const run = smoothstep(0.42, 0.95, edgeLight(u, depth, seed));
+  const key = 0.45 * smoothstep(0.1, 0.95, out.x * 0.74 - out.y * 0.67) + 0.2 * smoothstep(0.3, 1, -out.x * 0.5 + out.y * 0.86);
+  return run * run * 1.9 + 0.05 + key;
+}
 
 function outerPoint(layer: RiftLayer, theta: number, reach: number): RiftPoint {
   const ex = layer.radius.x * (1 + reach) * Math.cos(theta);
@@ -55,6 +72,7 @@ export function buildSheets(layers: readonly RiftLayer[], { radial, seed = RIFT_
   const depth = new Float32Array(vertexCount);
   const u = new Float32Array(vertexCount);
   const centre = new Float32Array(vertexCount * 2);
+  const light = new Float32Array(vertexCount);
   const index = new Uint32Array(layers.length * per * radial * 6);
 
   let v = 0;
@@ -74,6 +92,8 @@ export function buildSheets(layers: readonly RiftLayer[], { radial, seed = RIFT_
       // The front sheet has more edges thrust forward; deeper sheets mostly fall away.
       const lip = fbm2(Math.cos(theta) * 2.2 + k * 3.3, Math.sin(theta) * 2.2 - k * 1.7, seed + 141, 3);
       const lipBias = k === 0 ? 0.1 : -0.12;
+      const outLength = Math.hypot(rim.x - c.x, rim.y - c.y) || 1;
+      const lit = stretchLight(i / per, layer.depth, { x: (rim.x - c.x) / outLength, y: (rim.y - c.y) / outLength }, seed);
       for (let j = 0; j < rows; j++) {
         const w = (j / radial) ** 2.4;
         let x = rim.x + (outer.x - rim.x) * w;
@@ -100,6 +120,7 @@ export function buildSheets(layers: readonly RiftLayer[], { radial, seed = RIFT_
         u[v] = i / per;
         centre[v * 2] = c.x;
         centre[v * 2 + 1] = c.y;
+        light[v] = lit;
         v++;
       }
     }
@@ -114,5 +135,5 @@ export function buildSheets(layers: readonly RiftLayer[], { radial, seed = RIFT_
     }
   });
 
-  return { positions, edge, depth, u, centre, index, vertexCount, triangleCount: index.length / 3 };
+  return { positions, edge, depth, u, centre, light, index, vertexCount, triangleCount: index.length / 3 };
 }

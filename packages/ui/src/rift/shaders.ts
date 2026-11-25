@@ -1,27 +1,16 @@
 // GLSL for the Infinite Rift (Torn Reality). Static strings compiled by WebGL — no eval, nothing
 // fetched at runtime.
 
+/**
+ * Fractal noise is baked once into a small tileable texture (noise.ts): a filtered lookup instead of
+ * evaluating fBm per pixel — the Rift covers the whole Stage, so this is its main per-pixel cost.
+ * `uNoiseScale` = 1 / period converts noise units into texture tiles.
+ */
 const NOISE = /* glsl */ `
-  float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
-  }
+  uniform sampler2D uNoise;
+  uniform float uNoiseScale;
   float fbm(vec2 p) {
-    float s = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-      s += a * vnoise(p);
-      p = p * 2.03 + vec2(1.7, 9.2);
-      a *= 0.5;
-    }
-    return s / 0.9375;
+    return texture2D(uNoise, p * uNoiseScale).r;
   }
 `;
 
@@ -34,6 +23,7 @@ export const sheetVertex = /* glsl */ `
   attribute float aDepth;
   attribute float aU;
   attribute vec2 aCentre;
+  attribute float aLight;
   uniform float uTime;
   uniform float uDrift;
   varying float vEdge;
@@ -42,8 +32,10 @@ export const sheetVertex = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec3 vToAbyss;
+  varying float vLight;
   void main() {
     vec3 p = position;
+    vLight = aLight;
     // Inner sheets shift a hair against each other: the layers stay alive, never busy.
     float phase = aDepth * 5.0;
     p.xy += uDrift * aDepth * 0.035 * vec2(sin(uTime * 0.05 + phase), cos(uTime * 0.041 + phase * 1.3));
@@ -71,6 +63,7 @@ export const sheetFragment = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec3 vToAbyss;
+  varying float vLight;
   ${NOISE}
   void main() {
     float e = vEdge;
@@ -96,13 +89,8 @@ export const sheetFragment = /* glsl */ `
     float lip = exp(-e * 40.0) * 1.7;
     // Front plates catch light across a broader band than the distant ones.
     float spill = exp(-e * mix(5.5, 11.0, vDepth));
-    // Torn edges are lit unevenly: long bright stretches, dark breaks.
-    float uneven = fbm(around * 1.0 + vec2(vDepth * 4.3, vDepth * 6.1 + uTime * 0.01));
-    uneven = smoothstep(0.34, 0.8, uneven);
-    uneven = uneven * uneven * 1.9 + 0.05;
-    // The cold key light is stronger on the lower right and upper left of every tear.
-    vec2 outward = -normalize(vToAbyss.xy + 1e-4);
-    uneven += 0.45 * smoothstep(0.1, 0.95, dot(outward, vec2(0.74, -0.67))) + 0.2 * smoothstep(0.3, 1.0, dot(outward, vec2(-0.5, 0.86)));
+    // Torn edges are lit unevenly (long bright runs, dark breaks, cold key) — precomputed per vertex.
+    float uneven = vLight;
     float light = (lip * (0.35 + 1.0 * facing) + spill * facing * facing * (0.1 + 0.5 * strata)) * uneven;
     // Beyond the lit band the surface is simply black.
     light *= 1.0 - smoothstep(0.3, 0.9, e);
@@ -139,7 +127,7 @@ export const fogFragment = /* glsl */ `
     vec2 p = vUv * 2.0 - 1.0;
     float mask = 1.0 - smoothstep(0.3, 1.0, length(p));
     float n = fbm(vec2(vUv.x * 3.0 + uTime * 0.01, vUv.y * 4.0 - uTime * 0.016));
-    float veil = smoothstep(0.45, 0.9, n) * mask * uStrength;
+    float veil = smoothstep(0.56, 0.92, n) * mask * uStrength;
     gl_FragColor = vec4(uColour * veil, 1.0);
     #include <colorspace_fragment>
   }

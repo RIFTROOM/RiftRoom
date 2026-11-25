@@ -9,6 +9,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RedFormat,
+  RepeatWrapping,
   DoubleSide,
   PlaneGeometry,
   ShaderMaterial,
@@ -21,6 +26,7 @@ import type { RiftQualityLevel, RiftRenderInfo } from '../brand/rift/types';
 import { CAMERA, RIFT_LAYERS, layerFrame, layerZ, perspectiveScale, riftLayers } from '../brand/rift/shape';
 import { oklchToLinearSrgb, parseOklch } from '../tokens/contrast';
 import { fogFragment, fogVertex, sheetFragment, sheetVertex } from './shaders';
+import { bakeNoise } from './noise';
 import { buildSheets } from './sheets';
 
 // Same augmentation as in RiftWebGLProbe.tsx: under npm `install-strategy=linked` the fiber package
@@ -84,6 +90,7 @@ function sheetGeometry(segments: number, radial: number) {
   geometry.setAttribute('aDepth', new BufferAttribute(data.depth, 1));
   geometry.setAttribute('aU', new BufferAttribute(data.u, 1));
   geometry.setAttribute('aCentre', new BufferAttribute(data.centre, 2));
+  geometry.setAttribute('aLight', new BufferAttribute(data.light, 1));
   geometry.setIndex(new BufferAttribute(data.index, 1));
   geometry.computeVertexNormals();
   return geometry;
@@ -108,12 +115,22 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
     const glow = tokenColour('--rift-glow', [0.25, 0.75, 0.85]);
     const bloom = tokenColour('--rift-bloom', [0.1, 0.45, 0.6]);
     const time = { value: STATIC_TIME };
+    const baked = bakeNoise();
+    const noise = new DataTexture(baked.data, baked.size, baked.size, RedFormat);
+    noise.wrapS = RepeatWrapping;
+    noise.wrapT = RepeatWrapping;
+    noise.magFilter = LinearFilter;
+    noise.minFilter = LinearMipmapLinearFilter;
+    noise.generateMipmaps = true;
+    noise.needsUpdate = true;
+    const noiseUniforms = { uNoise: { value: noise }, uNoiseScale: { value: 1 / baked.period } };
 
     const sheetMaterial = new ShaderMaterial({
       vertexShader: sheetVertex,
       fragmentShader: sheetFragment,
       side: DoubleSide,
       uniforms: {
+        ...noiseUniforms,
         uTime: time,
         uDrift: { value: 1 },
         uBreath: { value: 1 },
@@ -129,7 +146,7 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,
-        uniforms: { uTime: time, uColour: { value: glow }, uStrength: { value: strength } },
+        uniforms: { ...noiseUniforms, uTime: time, uColour: { value: glow }, uStrength: { value: strength } },
       });
     // Veils hang between the deeper sheets, around the axis of the abyss.
     const veil = (depth: number, strength: number) => {
@@ -145,8 +162,9 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
 
     return {
       time,
+      noise,
       sheets: { geometry: sheetGeometry(settings.segments, settings.radial), material: sheetMaterial },
-      fog: [veil(0.42, 0.07), veil(0.78, 0.05)],
+      fog: [veil(0.42, 0.018), veil(0.78, 0.012)],
     };
   }, [settings.segments, settings.radial]);
 
@@ -161,6 +179,7 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
         part.geometry.dispose();
         part.material.dispose();
       }
+      assets.noise.dispose();
     },
     [assets],
   );
@@ -262,7 +281,8 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
  */
 export default function RiftHeroScene({ quality, animated, active, onReady, onContextLost, onSample }: RiftHeroSceneProps) {
   const settings = QUALITY[quality];
-  const [dpr, setDpr] = useState<number>(settings.dpr[1]);
+  // [min, max] is clamped to the device pixel ratio by R3F: a 1× screen never renders at 1.75×.
+  const [dpr, setDpr] = useState<number | [number, number]>(settings.dpr);
   return (
     <div className="absolute inset-0">
     <Canvas
@@ -281,7 +301,7 @@ export default function RiftHeroScene({ quality, animated, active, onReady, onCo
       }}
     >
       {/* Adaptive quality: drop the pixel ratio if the device cannot keep up. */}
-      <PerformanceMonitor onDecline={() => setDpr(settings.dpr[0])} />
+      <PerformanceMonitor onDecline={() => setDpr([Math.min(settings.dpr[0], window.devicePixelRatio || 1), settings.dpr[0]])} />
       <RiftWorld quality={quality} animated={animated} active={active} onReady={onReady} onSample={onSample} />
     </Canvas>
     </div>

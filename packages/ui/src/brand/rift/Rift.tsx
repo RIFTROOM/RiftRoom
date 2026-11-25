@@ -4,7 +4,7 @@ import { autoQuality, useIsActive, usePrefersReducedMotion } from './environment
 import { RiftLayered } from './RiftLayered';
 import { RiftMark } from './RiftMark';
 import type { RiftQualityLevel, RiftRenderInfo } from './types';
-import { detectWebGL } from './webgl';
+import { probeWebGL } from './webgl';
 
 // The only bridge to Three.js: a dynamic import, so the 3D stack lands in its own chunk and is
 // fetched only when a hero Rift is actually rendered with WebGL available.
@@ -53,10 +53,11 @@ function RiftHero({
 }: Required<Pick<RiftProps, 'animated'>> & Pick<RiftProps, 'quality' | 'renderer' | 'onRenderInfo'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const active = useIsActive(containerRef);
-  const webgl = useMemo(() => (renderer === 'svg' ? false : detectWebGL().supported), [renderer]);
+  const probe = useMemo(() => (renderer === 'svg' ? { supported: false, software: false } : probeWebGL()), [renderer]);
+  const webgl = probe.supported;
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  const level = quality === 'auto' ? autoQuality() : quality;
+  const level = quality === 'auto' ? autoQuality(probe.software) : quality;
   const useWebGL = webgl && !failed;
 
   const fallback = <RiftLayered size="hero" animated={animated} />;

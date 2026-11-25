@@ -42,8 +42,12 @@ export function useIsActive(ref: RefObject<Element | null>) {
 }
 
 
-/** `quality="auto"`: a cheaper scene on low-core or data-saving devices. */
-export function autoQuality(): RiftQualityLevel {
+/**
+ * `quality="auto"`: a cheaper scene on low-core or data-saving devices, and whenever WebGL is
+ * rendered in software (no GPU: SwiftShader, llvmpipe) — there every pixel costs CPU time.
+ */
+export function autoQuality(softwareRenderer = false): RiftQualityLevel {
+  if (softwareRenderer) return 'low';
   if (typeof navigator === 'undefined') return 'balanced';
   const cores = navigator.hardwareConcurrency ?? 4;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;

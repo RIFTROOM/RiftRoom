@@ -10,7 +10,11 @@ export interface RiftLayeredProps {
 }
 
 /** Stretches of each edge drawn separately, so the light along a torn edge is uneven (as in 3D). */
-const ARCS = 18;
+const ARCS = 14;
+/** Only the front sheets get a blurred glow; deeper ones are small and dim, plain strokes suffice. */
+const BLURRED = 3;
+/** Widths of the stacked spill strokes, × hole size. */
+const SPILL = [0.44, 0.28, 0.16, 0.08];
 /** Aspect below which the 3D camera widens its view; the 2.5D framing matches it. */
 const FRAME_ASPECT = 1.3;
 const SHEET = 'M-30 -30H30V30H-30Z';
@@ -75,12 +79,12 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
             <clipPath id={`${id}-sheet-${k}`}>
               <path d={SHEET + layer.hole} clipRule="evenodd" />
             </clipPath>
-            <filter id={`${id}-spill-${k}`} x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation={0.09 * layer.size} />
-            </filter>
-            <filter id={`${id}-glow-${k}`} x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation={0.018 * layer.size} />
-            </filter>
+            {k < BLURRED && (
+              // Tight region: blur cost grows with the filtered area (CPU raster without a GPU).
+              <filter id={`${id}-glow-${k}`} x="-8%" y="-8%" width="116%" height="116%">
+                <feGaussianBlur stdDeviation={0.02 * layer.size} />
+              </filter>
+            )}
           </g>
         ))}
       </defs>
@@ -92,22 +96,27 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
           <g key={k} clipPath={`url(#${id}-sheet-${k})`}>
             <path d={SHEET + layer.hole} fillRule="evenodd" className="fill-stage" />
             <g className={cn(animated && 'animate-rift-breathe')} opacity={fade}>
-              <path
-                d={layer.hole}
-                className="fill-none stroke-rift-bloom"
-                strokeWidth={0.42 * layer.size}
-                strokeOpacity={0.06}
-                filter={`url(#${id}-spill-${k})`}
-              />
-              <g filter={`url(#${id}-glow-${k})`}>
+              {/* Light spilling onto the sheet: stacked plain strokes (half of each is clipped away by the
+                  sheet), a cheap stepped falloff instead of a large blur. */}
+              {SPILL.map((band) => (
+                <path
+                  key={band}
+                  d={layer.hole}
+                  className="fill-none stroke-rift-bloom"
+                  strokeLinejoin="round"
+                  strokeWidth={band * layer.size}
+                  strokeOpacity={0.022}
+                />
+              ))}
+              <g filter={k < BLURRED ? `url(#${id}-glow-${k})` : undefined}>
                 {layer.arcs.map((arc, a) => (
                   <path
                     key={a}
                     d={arc.d}
                     className="fill-none stroke-rift-glow"
                     strokeLinecap="round"
-                    strokeWidth={0.09 * layer.size}
-                    strokeOpacity={0.03 + 0.5 * edgeLight(arc.u, layer.depth) ** 2}
+                    strokeWidth={(k < BLURRED ? 0.09 : 0.05) * layer.size}
+                    strokeOpacity={(k < BLURRED ? 0.03 : 0.015) + (k < BLURRED ? 0.5 : 0.3) * edgeLight(arc.u, layer.depth) ** 2}
                   />
                 ))}
               </g>

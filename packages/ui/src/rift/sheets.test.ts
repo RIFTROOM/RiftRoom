@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME_HALF, RIFT_LAYERS, riftLayers, toWorld } from '../brand/rift/shape';
+import { bakeNoise } from './noise';
 import { buildSheets } from './sheets';
 
 const SEGMENTS = 64;
@@ -28,10 +29,11 @@ describe('torn sheet mesh', () => {
   });
 
   it('contains only finite values and valid indices', () => {
-    for (const array of [mesh.positions, mesh.edge, mesh.depth, mesh.u, mesh.centre]) {
+    for (const array of [mesh.positions, mesh.edge, mesh.depth, mesh.u, mesh.centre, mesh.light]) {
       expect(array.every(Number.isFinite)).toBe(true);
     }
     expect(mesh.edge.every((e) => e >= 0)).toBe(true);
+    expect(mesh.light.every((l) => l >= 0)).toBe(true);
     expect(mesh.index.every((i) => i < mesh.vertexCount)).toBe(true);
   });
 
@@ -77,5 +79,31 @@ describe('torn sheet mesh', () => {
       if (cross > 0) facing++;
     }
     expect(facing).toBe(mesh.triangleCount);
+  });
+});
+
+describe('baked noise texture', () => {
+  const noise = bakeNoise(64, 8, 4);
+  const at = (x: number, y: number) => noise.data[y * noise.size + x] as number;
+
+  it('is deterministic and fills the 0–255 range around the middle', () => {
+    expect(bakeNoise(64, 8, 4)).toEqual(noise);
+    expect(noise.data).toHaveLength(64 * 64);
+    const values = Array.from(noise.data);
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    expect(mean).toBeGreaterThan(90);
+    expect(mean).toBeLessThan(165);
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(80);
+  });
+
+  it('tiles seamlessly: the last row / column continues into the first', () => {
+    let wrapGap = 0;
+    let innerGap = 0;
+    for (let i = 0; i < noise.size; i++) {
+      wrapGap += Math.abs(at(noise.size - 1, i) - at(0, i)) + Math.abs(at(i, noise.size - 1) - at(i, 0));
+      innerGap += Math.abs(at(noise.size / 2 - 1, i) - at(noise.size / 2, i)) + Math.abs(at(i, noise.size / 2 - 1) - at(i, noise.size / 2));
+    }
+    // Across the wrap the texture changes no more than between any two neighbouring texels.
+    expect(wrapGap).toBeLessThan(innerGap * 1.6 + 1);
   });
 });
