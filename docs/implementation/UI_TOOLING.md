@@ -184,6 +184,14 @@ npx shadcn@4.23.0 add <component>
 - **Music у вузькому Stage** (вікно ~1024px) обрізав керування й чергу: дві колонки тепер від 28rem ширини віджета, а вужчий (мобільний) Stage прокручується. Регресію ловить story `Workspace/Widgets → Music · Stage narrow`.
 - **Storybook:** декоратори meta й story складаються, тому композиції з різними обгортками — окремими файлами; `<header>` у віджетах замінено на `div` (не landmark).
 
+### Знахідки Stage 3 PR C (Infinite Rift)
+
+- **R3F і `react/immutability`** (oxlint, правило React Compiler): імперативний цикл кадрів мутує об'єкти Three.js за задумом — правило вимкнено лише у `RiftHeroScene.tsx` з поясненням.
+- **JSX-аугментація R3F** повторена в `RiftHeroScene.tsx`: сцену завантажує головний вхід через `import()`, і typecheck web бачить лише цей файл (linked-стратегія, як у PR #5).
+- **`frameloop="demand"` і статичний режим:** один кадр — недостатньо для метрик (перший кадр компілює шейдери); статичний режим малює два.
+- **Vitest + нові залежності:** перший прогін story-тестів після появи Three.js у stories перезавантажує Vite (оптимізація залежностей) — повторний прогін стабільний.
+- **dependency-cruiser:** `dependencyTypesNot: ['dynamic-import']` дозволяє lazy-міст, але лишає заборону статичного імпорту.
+
 ## 10. Відомі проблеми
 
 1. ~~**4 moderate вразливості (dev-only)**~~ — **усунено в цьому PR** (зауваження review): `glob` 9–14.0.1 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)) і `minimatch` 7–11.0.0 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)) приходили через `@joshwooding/vite-plugin-react-docgen-typescript@0.7.0` ← `@storybook/react-vite@10.6.8` (пінить `^0.7.0`). Плагін 0.9.1 (2026-11-05) замінив `glob` на `tinyglobby`, а Storybook підключає його лише за `typescript.reactDocgen: 'react-docgen-typescript'` (у нас типовий `react-docgen`). Безпековий override `"@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"` → `npm audit`: **0 вразливостей**; Storybook dev / build / story-тести проходять. Відстеження: рядок у [TECH_STACK.md §10](../TECH_STACK.md#10-overrides) з умовою зняття, Dependabot (щотижня) і `npm audit` у CI. `npm audit fix --force` (даунгрейд Storybook до 8.5.3) не застосовувався.

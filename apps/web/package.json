@@ -6,7 +6,7 @@
   "description": "RIFTROOM web application (React + Vite).",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ../../scripts/check-web-bundle.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src",

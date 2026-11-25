@@ -21,21 +21,49 @@ const noHorizontalOverflow = async (root: HTMLElement) => {
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
 };
 
+const riftSettled = (root: HTMLElement) =>
+  waitFor(
+    () => {
+      const status = root.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftStatus;
+      if (!status || status === 'loading') throw new Error('Rift not ready');
+      return status;
+    },
+    { timeout: 20_000 },
+  );
+
+/** Empty Workspace: Header A, Sidebar, Dock and the Infinite Rift hero in the Stage. */
 export const EmptyStage: Story = {
-  name: 'Empty Stage',
-  play: async ({ canvas }) => {
+  name: 'Empty Stage with Rift',
+  play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('main', { name: 'Головна область' })).toHaveAttribute('data-mode', 'empty');
+    await expect(await riftSettled(canvasElement)).toBe('ready');
+    // The Rift is behind the UI: header, navigation and Dock stay on top and clickable.
+    const rift = canvasElement.querySelector('[data-slot="workspace-stage-rift"]') as HTMLElement;
+    await expect(getComputedStyle(rift).pointerEvents).toBe('none');
   },
 };
 
+export const Desktop2560: Story = { name: 'Desktop · 2560×1440', args: { size: { width: 2560, height: 1440 } }, parameters: { layout: 'centered' } };
+export const Desktop1920: Story = { name: 'Desktop · 1920×1080', args: { size: { width: 1920, height: 1080 } }, parameters: { layout: 'centered' } };
+export const Laptop1280: Story = { name: 'Laptop · 1280×800', args: { size: { width: 1280, height: 800 } }, parameters: { layout: 'centered' } };
+
+/** The Rift is not mounted while a module occupies the Stage: no canvas, no render loop. */
 export const ChatExpanded: Story = {
-  name: 'Chat expanded',
+  name: 'Chat expanded (no Rift)',
   args: { surface: 'chat' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
+    await expect(canvasElement.querySelector('canvas')).toBeNull();
+  },
 };
 
 export const MusicExpanded: Story = {
-  name: 'Music expanded',
+  name: 'Music expanded (no Rift)',
   args: { surface: 'music' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
+    await expect(canvasElement.querySelector('canvas')).toBeNull();
+  },
 };
 
 /** Story-local state only: try expand / collapse. Real moves with preserved state are Stage 4. */

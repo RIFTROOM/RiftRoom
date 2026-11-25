@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { NavigationSidebar } from '@riftroom/ui';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { MarkPlaceholder, navItems, notificationsItem, profile, settingsItem } from '../../mocks/workspace';
+import { BrandMark, navItems, notificationsItem, profile, settingsItem } from '../../mocks/workspace';
 
 const meta = {
   title: 'Workspace/Navigation',
@@ -13,7 +13,7 @@ const meta = {
     footerItems: [settingsItem],
     activeId: 'home',
     onNavigate: fn(),
-    brand: <MarkPlaceholder />,
+    brand: <BrandMark />,
     profile,
   },
   decorators: [

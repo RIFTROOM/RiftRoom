@@ -67,8 +67,9 @@ test('Three.js outside packages/ui/src/rift is rejected; inside rift it is allow
   assert.deepEqual(rulesFrom(`${UI}/rift/index.ts`), []);
 });
 
-test('main ui entry importing the 3D entry is rejected', () => {
+test('main ui entry importing the 3D entry statically is rejected; a dynamic import() is allowed', () => {
   assert.ok(rulesFrom(`${UI}/entry-to-rift.ts`).includes('ui-main-entry-not-to-rift'));
+  assert.ok(!rulesFrom(`${UI}/dynamic-to-rift.ts`).includes('ui-main-entry-not-to-rift'));
 });
 
 test('Storybook in production code is rejected: npm package and apps/storybook (G9)', () => {

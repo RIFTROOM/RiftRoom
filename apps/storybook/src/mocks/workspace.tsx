@@ -16,6 +16,7 @@ import {
   MusicMiniPlayer,
   MusicWidget,
   NavigationSidebar,
+  Rift,
   Search,
   Settings,
   Users,
@@ -110,39 +111,18 @@ export const notificationsItem: NavigationItem = {
 };
 export const profile = { name: 'Тарас Коваленко', initials: 'ТК', label: 'Профіль: Тарас Коваленко', onSelect: fn() };
 
-/** Placeholder brand mark (the real Rift mark arrives with PR C). */
-export function MarkPlaceholder() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 text-rift-glow">
-      <path
-        fill="currentColor"
-        d="M12.6 1.5c.3 3.6 1.2 6 3.1 7.6 1.5 1.3 3.6 1.9 6.8 2.3-3.3.6-5.4 1.4-6.8 2.9-1.6 1.7-2.4 4.4-2.9 8.2-.4-3.5-1.3-5.9-3-7.5-1.4-1.3-3.6-2-6.8-2.6 3.1-.5 5.2-1.2 6.6-2.7 1.6-1.7 2.4-4.4 3-8.2Z"
-      />
-    </svg>
-  );
+/** Brand mark: the real Rift mark (same silhouette as the hero). */
+export function BrandMark() {
+  return <Rift variant="mark" className="size-6" />;
 }
 
 export function Wordmark() {
   return <span className="text-body font-light tracking-wordmark">RIFTROOM</span>;
 }
 
-/** Shapeless light standing in for the Rift slot. Clearly labelled; NOT the Infinite Rift (PR C). */
-export function RiftPlaceholder() {
-  return (
-    <div className="absolute inset-0">
-      <div
-        className="absolute top-[-15%] left-[34%] h-[130%] w-[28%] rotate-[16deg]"
-        style={{ background: 'radial-gradient(50% 50% at 50% 50%, oklch(0.85 0.14 200 / 0.42), transparent 72%)', filter: 'blur(56px)' }}
-      />
-      <div
-        className="absolute top-[22%] left-[50%] h-[66%] w-[10%] rotate-[24deg]"
-        style={{ background: 'radial-gradient(50% 50% at 50% 50%, oklch(0.95 0.06 200 / 0.36), transparent 75%)', filter: 'blur(30px)' }}
-      />
-      <p className="absolute right-6 bottom-6 rounded-md bg-background/70 px-2 py-1 text-caption text-muted-foreground">
-        Плейсхолдер слоту rift · Infinite Rift — PR C
-      </p>
-    </div>
-  );
+/** The real Infinite Rift hero in the Stage `rift` slot (PR C). */
+export function StageRift() {
+  return <Rift variant="hero" />;
 }
 
 export type Surface = 'empty' | 'chat' | 'music';
@@ -243,7 +223,7 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
     <WorkspaceFrame
       className={size ? 'h-full' : undefined}
       header={
-        header === 'A' ? <WorkspaceHeader brand={<><MarkPlaceholder /><Wordmark /></>} actions={<HeaderActions />} /> : undefined
+        header === 'A' ? <WorkspaceHeader brand={<><BrandMark /><Wordmark /></>} actions={<HeaderActions />} /> : undefined
       }
       navigation={
         <NavigationSidebar
@@ -252,14 +232,14 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
           footerItems={header === 'B' ? [notificationsItem, settingsItem] : [settingsItem]}
           activeId={activeNav}
           onNavigate={(id) => interactive && (id === 'home' || id === 'chat' || id === 'music') && setSurface(id === 'home' ? 'empty' : id)}
-          brand={header === 'B' ? <MarkPlaceholder /> : undefined}
+          brand={header === 'B' ? <BrandMark /> : undefined}
           // Header A carries the profile; in B it lives at the bottom of the rail.
           profile={header === 'B' ? profile : undefined}
         />
       }
       dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
       stage={
-        <WorkspaceStage label="Головна область" rift={<RiftPlaceholder />}>
+        <WorkspaceStage label="Головна область" rift={<StageRift />}>
           {surface === 'chat' ? chat('stage') : surface === 'music' ? music('stage') : undefined}
         </WorkspaceStage>
       }

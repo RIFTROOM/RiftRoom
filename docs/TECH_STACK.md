@@ -94,7 +94,7 @@ React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@stor
 | `motion` | 14.14.0 | ✅ встановлено в `ui` (окремий вхід `@riftroom/ui/motion`, `MotionConfig` з токенами й reduced-motion). Вибір FLIP vs View Transitions для Workspace — усе ще спайк Stage 4 |
 | `tw-animate-css` | 1.4.0 | ✅ CSS-анімації shadcn (`animate-in`, `fade-in` …) |
 | `@fontsource-variable/inter` | 5.3.0 | ✅ self-hosted Inter Variable з кирилицею. З PR A Stage 3 — файли з осями `wght` + `opsz` і `font-optical-sizing: auto` (**D-3 = B**, затверджено 2026-11-25): Display-зріз на великих розмірах, +36 kB (latin + cyrillic). Mono — за потреби пізніше |
-| `three` | 0.187.0 | ✅ Infinite Rift; лише в `packages/ui/src/rift` і лише lazy |
+| `three` | 0.187.0 | ✅ Infinite Rift (PR C): 3D-hero у `packages/ui/src/rift`, лише через `import()`; lazy-чанк 242.6 kB gzip; нових залежностей PR C не додав; з drei використано лише `PerformanceMonitor` |
 | `@react-three/fiber` | 9.8.2 | ✅ peer `react >=19 <19.4` (React 19.3.1 ✓) — **оновлення React до 19.4 заблоковане**, доки fiber не розширить діапазон |
 | `@react-three/drei` | 10.7.9 | ✅ peer fiber ^9, three >=0.159. Тягне `stats-gl` (override, §10) і `tunnel-rat` (phantom `react`, обхід — `resolve.dedupe`) |
 | `@types/three` | 0.187.0 | ✅ |
