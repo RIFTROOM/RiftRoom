@@ -70,10 +70,11 @@ RiftRoom/
 │  │        ├─ music/  playlists/  rooms/  notifications/
 │  │
 │  └─ storybook/                @riftroom/storybook — лише dev-інструмент дизайн-системи (✅ створено)
-│     ├─ .storybook/            main.ts, preview.tsx
+│     ├─ .storybook/            main.ts, preview.tsx, manager.ts (темна тема)
 │     ├─ vitest.config.ts       stories як тести в Chrome (addon-vitest) + axe
 │     └─ src/
-│        ├─ foundations/        токени, кольори, типографіка, рух (MDX)
+│        ├─ foundations/        Colors, Typography, Spacing, Radii, Motion, Accessibility (MDX) + blocks.tsx
+│        ├─ prototypes/         прототипи дизайн-рішень D-2 / D-3 / D-13 (лише Storybook)
 │        └─ stories/            stories компонентів @riftroom/ui, стани Workspace, Auth
 │
 ├─ packages/
@@ -89,6 +90,7 @@ RiftRoom/
 │  │     ├─ styles/globals.css  єдиний CSS-вхід ("@riftroom/ui/styles.css"): Tailwind, шрифт, токени
 │  │     ├─ primitives/         компоненти на основі shadcn/ui (Button, Input, Dialog, Slider…)
 │  │     ├─ brand/              Rift, WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
+│  │     ├─ tokens/index.ts     "@riftroom/ui/tokens": метадані семантичних токенів і WCAG-хелпери (для Storybook foundations)
 │  │     ├─ motion/             токени руху для JS, RiftMotionConfig ("@riftroom/ui/motion")
 │  │     ├─ rift/               ЄДИНЕ місце для three / @react-three/* ("@riftroom/ui/rift-3d", лише lazy)
 │  │     ├─ lib/                cn() та інші чисто презентаційні утиліти
@@ -338,7 +340,7 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | Навмисні порушення L1, L3, F1, F3a, F5, B1, G7 | ✅ тест доводить, що правило спрацьовує | `scripts/tests/architecture-rules.test.mjs` + `scripts/tests/fixtures/arch/` |
 | G5 (`ui-not-to-apps-or-contracts`, `ui-npm-allowlist`, `ui-no-node-builtins`), G9 (`no-storybook-in-production`) | ✅ перевіряється | `.dependency-cruiser.cjs` |
 | Ізоляція 3D: `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` | ✅ перевіряється | `.dependency-cruiser.cjs` |
-| G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
+| G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
 | Навмисні порушення G5, G9, ізоляції 3D (ui → apps / contracts / backend / не-allowlist npm / `node:fs` / three поза `rift/` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
 | L4, L5 (allowlist npm у application), L7 (контрактні тести портів) | ще ні — портів і application-коду немає | з першим модулем |
 | F2, B3 (allowlist залежностей між модулями), F3b, F7, F9 | ще ні — модулів немає | з першими модулями |

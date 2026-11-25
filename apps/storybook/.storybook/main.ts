@@ -13,8 +13,12 @@ import { defaultClientConditions, mergeConfig } from 'vite';
 const getAbsolutePath = (name: string) => dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`)));
 
 const config: StorybookConfig = {
-  stories: ['../src/**/*.stories.@(ts|tsx)'],
-  addons: [getAbsolutePath('@storybook/addon-a11y'), getAbsolutePath('@storybook/addon-vitest')],
+  stories: ['../src/foundations/**/*.mdx', '../src/**/*.stories.@(ts|tsx)'],
+  addons: [
+    getAbsolutePath('@storybook/addon-docs'),
+    getAbsolutePath('@storybook/addon-a11y'),
+    getAbsolutePath('@storybook/addon-vitest'),
+  ],
   framework: { name: getAbsolutePath('@storybook/react-vite'), options: {} },
   core: { disableTelemetry: true },
   // Same pipeline as apps/web: React, Tailwind 4 and @riftroom/* sources through package exports.

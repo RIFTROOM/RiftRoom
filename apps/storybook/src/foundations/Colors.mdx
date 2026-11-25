@@ -1,0 +1,37 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { ColorSwatches, ContrastTable } from './blocks';
+
+<Meta title="Foundations/Colors" />
+
+# Кольори
+
+**Dark Minimalism + Neon Rift.** Темрява, у якій світиться лише розлом. Неон — холодний cyan **Cyan Ion** (рішення D-1, затверджено 2026-11-25) — займає менше 5 % площі екрана.
+
+- **Примітиви** (`--rr-color-*`) — сирі значення; компоненти їх не використовують.
+- **Семантичні токени** — єдине, що потрапляє в Tailwind (`bg-surface-1`, `text-muted-foreground`, `ring-ring`).
+- Стандартна палітра Tailwind **вимкнена**: `bg-sky-400` чи `text-white` не існують.
+
+Значення нижче прочитані з живих CSS-змінних.
+
+<ColorSwatches />
+
+## Фон (D-2) — не затверджено
+
+Три варіанти на композиції референсу — **Prototypes → D-2 Фон**. Поки рішення немає, `--stage` дорівнює `--background`.
+
+<table>
+  <thead>
+    <tr><th>Варіант</th><th>Фон застосунку</th><th>Порожній Stage</th><th>Поверхні</th><th>Muted-текст на поверхні</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>A · поточні токени</td><td>≈ <code>#060606</code></td><td>= фон</td><td>≈ <code>#0E1012</code></td><td>7.71 : 1</td></tr>
+    <tr><td>B · пропозиція</td><td><code>#08090B</code></td><td><code>#000000</code></td><td><code>#13161A</code></td><td>7.32 : 1</td></tr>
+    <tr><td>C · OLED</td><td><code>#000000</code></td><td><code>#000000</code></td><td><code>#0E1013</code></td><td>7.69 : 1</td></tr>
+  </tbody>
+</table>
+
+## Контраст (WCAG 2.2 AA)
+
+Ті самі пари перевіряє `packages/ui/src/tokens/tokens.test.ts` — порушення ламає CI.
+
+<ContrastTable />

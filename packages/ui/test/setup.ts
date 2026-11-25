@@ -9,4 +9,13 @@ class ResizeObserverStub {
 }
 globalThis.ResizeObserver ??= ResizeObserverStub;
 
+// Radix Slider / Menu use pointer capture and scrollIntoView, which jsdom does not implement.
+// (Guarded: token and package tests run in the node environment without a DOM.)
+if (typeof Element !== 'undefined') {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+}
+
 afterEach(cleanup);

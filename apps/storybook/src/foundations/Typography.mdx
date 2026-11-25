@@ -1,0 +1,24 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { TypeScale } from './blocks';
+
+<Meta title="Foundations/Typography" />
+
+# Типографіка
+
+**Inter Variable**, self-hosted через Fontsource (без CDN). Повна українська кирилиця — ґ є і ї, сабсети за `unicode-range`: браузер завантажує лише latin і cyrillic.
+
+- Базовий текст віджетів — **14px**, чат — **15px**, заголовки віджетів — **22px regular**.
+- Таймкоди, лічильники, час — `tabular-nums`.
+- Wordmark — `text-meta font-light tracking-wordmark` (0.32em), eyebrow («ЗАРАЗ ГРАЄ») — `text-caption uppercase tracking-eyebrow`.
+- Великі розміри (≥ 28px) — злегка від'ємний трекінг (`-0.02em`).
+
+<TypeScale />
+
+## Display-шрифт (D-3) — не затверджено
+
+**Prototypes → D-3 Типографіка** порівнює:
+
+- **A** — лише Inter, текстовий оптичний зріз (поточна поведінка);
+- **B** — той самий Inter з `font-optical-sizing: auto`: від ~28px вмикається Display-зріз. Окремої гарнітури немає, але шрифтові файли важчі на ~36 kB (latin + cyrillic).
+
+Окремий декоративний шрифт (Unbounded, Manrope) у прототип **не** включено: референс тримається на одній нейтральній гарнітурі, а виразність дають розмір, вага й трекінг.

@@ -93,7 +93,7 @@ React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@stor
 | `socket.io-client` | 4.8.4 | має збігатися мажором із сервером |
 | `motion` | 14.14.0 | ✅ встановлено в `ui` (окремий вхід `@riftroom/ui/motion`, `MotionConfig` з токенами й reduced-motion). Вибір FLIP vs View Transitions для Workspace — усе ще спайк Stage 4 |
 | `tw-animate-css` | 1.4.0 | ✅ CSS-анімації shadcn (`animate-in`, `fade-in` …) |
-| `@fontsource-variable/inter` | 5.3.0 | ✅ self-hosted Inter Variable з кирилицею. Display / mono шрифти — після DESIGN D-3 |
+| `@fontsource-variable/inter` | 5.3.0 | ✅ self-hosted Inter Variable з кирилицею. З PR A Stage 3 підключено файли з осями `wght` + `opsz` (прототип D-3; optical sizing вимкнено, доки D-3 не вирішено; +36 kB latin + cyrillic). Mono — після D-3 |
 | `three` | 0.187.0 | ✅ Infinite Rift; лише в `packages/ui/src/rift` і лише lazy |
 | `@react-three/fiber` | 9.8.2 | ✅ peer `react >=19 <19.4` (React 19.3.1 ✓) — **оновлення React до 19.4 заблоковане**, доки fiber не розширить діапазон |
 | `@react-three/drei` | 10.7.9 | ✅ peer fiber ^9, three >=0.159. Тягне `stats-gl` (override, §10) і `tunnel-rat` (phantom `react`, обхід — `resolve.dedupe`) |
@@ -137,6 +137,9 @@ React Router, TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@stor
 | `@playwright/test` | 1.65.1 | CI — у контейнері `mcr.microsoft.com/playwright` відповідної версії |
 | `testcontainers` | 12.2.2 | engines `node >= 22.22` ✓; потрібен Docker |
 | `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` | 10.6.8 | ✅ встановлено в `apps/storybook`; `@storybook/react-vite` peer `vite ^…\|\| ^8`, `react ^19`; `addon-vitest` peer `vitest ^4 \|\| ^5` ✓. `@storybook/addon-docs` — з першими MDX-foundations |
+| `@radix-ui/react-label` / `-checkbox` / `-switch` / `-dialog` / `-popover` / `-dropdown-menu` / `-slider` / `-scroll-area` / `-toast` | 2.1.17 / 1.4.1 / 1.4.1 / 1.3.1 / 1.3.1 / 2.2.1 / 1.6.1 / 1.4.0 / 1.3.1 | ✅ Stage 3 PR A — ті самі версії, що в наборі `radix-ui@1.8.1`; лише примітиви доданих компонентів |
+| `@storybook/addon-docs` | 10.6.8 | ✅ Stage 3 PR A — MDX foundations; без install-скриптів |
+| `@testing-library/user-event` | 14.6.13 | ✅ Stage 3 PR A — клавіатурні unit-тести примітивів (`ui`) |
 | `@vitest/browser`, `@vitest/browser-playwright` / `playwright` | 5.1.1 / 1.65.1 | ✅ story-тести в Chrome; без install-скриптів і без завантаження браузерів |
 | `@axe-core/playwright` | перевірити в Stage 3 | a11y в e2e |
 

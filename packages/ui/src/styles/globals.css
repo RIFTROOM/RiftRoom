@@ -4,8 +4,14 @@
  */
 @import 'tailwindcss';
 @import 'tw-animate-css';
-/* Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range. */
-@import '@fontsource-variable/inter';
+/*
+ * Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range.
+ * The opsz files carry both axes (wght + optical size 14–32), so "Inter Display" at large sizes is
+ * available without a second font family. DESIGN D-3 is open: until the owner decides, optical sizing
+ * is OFF (identical to the plain text cut); the D-3 prototype story switches it on locally.
+ * If D-3 = "Inter text only", switch back to '@fontsource-variable/inter' (wght files, ~36 kB lighter).
+ */
+@import '@fontsource-variable/inter/opsz.css';
 @import '../tokens/tokens.css';
 @import '../tokens/theme.css';
 
@@ -23,6 +29,8 @@
 
   html {
     color-scheme: dark;
+    /* D-3 pending: "none" pins Inter to its text optical size everywhere (see the @import above). */
+    font-optical-sizing: none;
   }
 
   body {
@@ -37,6 +45,13 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+
+    /* Overlays appear and disappear instantly (DESIGN §2.5): no enter / exit keyframes at all, so Radix
+       Presence unmounts on close instead of waiting for an animationend. */
+    [class*='animate-in'],
+    [class*='animate-out'] {
+      animation-name: none !important;
     }
   }
 }

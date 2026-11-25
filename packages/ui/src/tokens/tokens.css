@@ -26,6 +26,9 @@
   --rr-color-neon-100: oklch(0.97 0.04 200);
   --rr-color-neon-500: oklch(0.85 0.14 200);
   --rr-color-neon-700: oklch(0.72 0.13 215);
+  /* Quiet cyan for counters / active indicators: a hint of the rift, never a glow. */
+  --rr-color-neon-900: oklch(0.3 0.05 205);
+  --rr-color-neon-200: oklch(0.9 0.06 200);
 
   /* Status colours: muted, never neon. */
   --rr-color-red-500: oklch(0.7 0.15 35);
@@ -44,8 +47,28 @@
   --rr-radius-card: 10px;
   --rr-radius-widget: 16px;
 
+  /* Typography (DESIGN §2.3): 12 / 13 / 14 / 15 / 16 / 18 / 22 / 28 / 36 / 48. Base UI text 14px, chat 15px. */
+  --rr-font-size-caption: 0.75rem;
+  --rr-font-size-meta: 0.8125rem;
+  --rr-font-size-body: 0.875rem;
+  --rr-font-size-chat: 0.9375rem;
+  --rr-font-size-lead: 1.125rem;
+  --rr-font-size-title: 1.375rem;
+  --rr-font-size-headline: 1.75rem;
+  --rr-font-size-display: 2.25rem;
+  --rr-font-size-hero: 3rem;
+  --rr-tracking-eyebrow: 0.12em;
+  --rr-tracking-wordmark: 0.32em;
+  --rr-tracking-display: -0.02em;
+
+  /* Focus (DESIGN §4): 2px ring + 2px offset in the primary colour. */
+  --rr-focus-ring-width: 2px;
+  --rr-focus-ring-offset: 2px;
+
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
   --background: var(--rr-color-neutral-50);
+  /* Empty Stage space around the Infinite Rift. Same as background until D-2 is decided. */
+  --stage: var(--background);
   --foreground: var(--rr-color-neutral-900);
   --surface-1: var(--rr-color-neutral-100);
   --surface-2: var(--rr-color-neutral-200);
@@ -55,6 +78,8 @@
   --muted-foreground: var(--rr-color-neutral-700);
   --primary: var(--rr-color-neon-500);
   --primary-foreground: var(--rr-color-neutral-50);
+  --primary-muted: var(--rr-color-neon-900);
+  --primary-muted-foreground: var(--rr-color-neon-200);
   --danger: var(--rr-color-red-500);
   --danger-foreground: var(--rr-color-neutral-50);
   --success: var(--rr-color-green-500);

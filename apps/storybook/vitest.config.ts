@@ -7,6 +7,12 @@ import { defineConfig } from 'vitest/config';
 // The browser is the locally installed Google Chrome (`channel: 'chrome'`, preinstalled on
 // GitHub ubuntu runners), so no Playwright browser download is needed.
 // On CI there is no GPU: SwiftShader provides software WebGL for the 3D smoke test.
+//
+// Stories run with prefers-reduced-motion: reduce. In test mode Storybook pauses CSS animations after
+// each play function (animation-play-state: paused), and the pause leaks into the next story of the same
+// file, so exit animations of Radix overlays never finish and never unmount. With reduced motion the
+// overlays have no keyframes at all (packages/ui globals.css), which makes tests deterministic AND
+// verifies the reduced-motion path. Normal motion is reviewed visually in Storybook.
 const chromeArgs = process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
 
 export default defineConfig({
@@ -20,7 +26,10 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({ launchOptions: { channel: 'chrome', args: chromeArgs } }),
+            provider: playwright({
+              launchOptions: { channel: 'chrome', args: chromeArgs },
+              contextOptions: { reducedMotion: 'reduce' },
+            }),
             instances: [{ browser: 'chromium' }],
           },
         },
