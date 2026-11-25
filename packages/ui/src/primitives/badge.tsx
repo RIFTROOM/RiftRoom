@@ -19,7 +19,7 @@ const badgeVariants = cva(
         link: "text-primary underline-offset-4 [a&]:hover:underline",
         // Unread / queue counters: quiet cyan, tabular digits, never a glow.
         count:
-          "min-w-5 justify-center bg-primary-muted px-1.5 text-primary-muted-foreground tabular-nums",
+          "min-w-5 justify-center bg-signal-muted px-1.5 text-signal-muted-foreground tabular-nums",
       },
     },
     defaultVariants: {

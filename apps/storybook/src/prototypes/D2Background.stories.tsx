@@ -3,8 +3,8 @@ import { expect } from 'storybook/test';
 import { WorkspaceMock, type ThemeOverrides } from './WorkspaceMock';
 
 /**
- * D-2 — background (DESIGN §9). NOT approved: three options on the reference composition.
- * Only colours differ; layout, type and the (placeholder) Stage light are identical.
+ * D-2 — background (DESIGN §9). DECIDED 2026-11-25: C "OLED" (now the default tokens).
+ * A and B are kept as a record of the comparison; they override the tokens locally.
  */
 const meta = {
   title: 'Prototypes/D-2 Фон',
@@ -15,6 +15,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const previous: ThemeOverrides = {
+  '--background': 'oklch(0.12 0 0)',
+  '--stage': 'oklch(0.12 0 0)',
+  '--surface-1': 'oklch(0.17 0.005 250)',
+  '--surface-2': 'oklch(0.21 0.006 250)',
+  '--surface-3': 'oklch(0.25 0.008 250)',
+  '--border': 'oklch(0.28 0.01 250)',
+};
+
 const proposal: ThemeOverrides = {
   '--background': '#08090B',
   '--stage': '#000000',
@@ -24,19 +33,10 @@ const proposal: ThemeOverrides = {
   '--border': '#262B31',
 };
 
-const oled: ThemeOverrides = {
-  '--background': '#000000',
-  '--stage': '#000000',
-  '--surface-1': '#0E1013',
-  '--surface-2': '#15181C',
-  '--surface-3': '#1C2025',
-  '--border': '#1F2328',
-};
-
-/** A — current tokens: background oklch(0.12 0 0) ≈ #060606, surface-1 ≈ #0E1012, Stage = background. */
+/** A — the tokens before the decision: background oklch(0.12 0 0) ≈ #060606. */
 export const A_CurrentTokens: Story = {
-  name: 'A · Поточні токени',
-  args: { caption: 'D-2 · A · фон ≈ #060606 · Stage = фон · поверхні ≈ #0E1012' },
+  name: 'A · Попередні токени (≈ #060606)',
+  args: { theme: previous, caption: 'D-2 · A · фон ≈ #060606 · Stage = фон · поверхні ≈ #0E1012' },
 };
 
 /** B — proposal from the Stage 3 brief: app #08090B, empty Stage pure #000, surfaces #13161A. */
@@ -50,8 +50,12 @@ export const B_Proposal: Story = {
   },
 };
 
-/** C — OLED: everything pure black, surfaces slightly lifted. */
+/** C — OLED, approved: everything pure black, surfaces slightly lifted. Uses the real tokens, no overrides. */
 export const C_Oled: Story = {
-  name: 'C · OLED (усе #000)',
-  args: { theme: oled, caption: 'D-2 · C · фон #000000 · Stage #000000 · поверхні #0E1013' },
+  name: 'C · OLED (усе #000) ✓ затверджено',
+  args: { caption: 'D-2 · C ✓ · фон #000000 · Stage #000000 · поверхні #0E1013' },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.querySelector<HTMLElement>('.bg-background');
+    await expect(getComputedStyle(root as HTMLElement).backgroundColor).toBe('oklch(0 0 0)');
+  },
 };

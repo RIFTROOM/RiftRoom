@@ -43,7 +43,10 @@ describe('semantic colour tokens (DESIGN §2.1–2.2, WCAG 2.2 AA)', () => {
     ['--primary', '--surface-1'],
     ['--primary-foreground', '--primary'],
     ['--destructive-foreground', '--destructive'],
-    ['--primary-muted-foreground', '--primary-muted'],
+    ['--signal', '--background'],
+    ['--signal', '--surface-1'],
+    ['--signal-foreground', '--signal'],
+    ['--signal-muted-foreground', '--signal-muted'],
     ['--secondary-foreground', '--secondary'],
     ['--accent-foreground', '--accent'],
     ['--popover-foreground', '--popover'],
@@ -58,6 +61,7 @@ describe('semantic colour tokens (DESIGN §2.1–2.2, WCAG 2.2 AA)', () => {
     ['--border-strong', '--surface-2'],
     ['--ring', '--background'],
     ['--ring', '--surface-1'],
+    ['--ring', '--surface-2'],
   ])('non-text UI %s on %s is at least 3:1 (WCAG 1.4.11)', (fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
   });
@@ -75,6 +79,21 @@ describe('token metadata ("@riftroom/ui/tokens")', () => {
 
   it('documents contrast requirements that actually hold', () => {
     for (const { fg, bg, min } of contrastRequirements) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(min);
+  });
+});
+
+describe('owner decisions (DESIGN §9)', () => {
+  it('D-2 C: app background and empty Stage are pure black', () => {
+    expect(resolveToken('--background')).toBe('oklch(0 0 0)');
+    expect(resolveToken('--stage')).toBe('oklch(0 0 0)');
+  });
+
+  it('D-13 B: the main action is light, cyan is reserved for signal states and the Rift', () => {
+    expect(colour('--primary').c).toBeLessThan(0.02);
+    expect(colour('--primary').l).toBeGreaterThan(0.9);
+    expect(colour('--signal').h).toBe(200);
+    expect(resolveToken('--ring')).toBe(resolveToken('--signal'));
+    expect(resolveToken('--rift-glow')).toBe(resolveToken('--signal'));
   });
 });
 
@@ -105,8 +124,9 @@ describe('motion tokens', () => {
     expect(reduced).toMatch(/\[class\*='animate-in'\],\s*\[class\*='animate-out'\]\s*\{\s*animation-name: none !important;/);
   });
 
-  it('keeps Inter at its text optical size until D-3 is decided', () => {
-    expect(globalsCss).toMatch(/font-optical-sizing: none;/);
+  it('D-3 B: loads Inter with the opsz axis and lets large sizes use the Display cut', () => {
+    expect(globalsCss).toMatch(/@import '@fontsource-variable\/inter\/opsz\.css';/);
+    expect(globalsCss).toMatch(/font-optical-sizing: auto;/);
   });
 
   it('keeps layout moves within the 280–360 ms range from DESIGN §2.5', () => {

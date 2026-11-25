@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
 /**
- * D-3 — typography (DESIGN §2.3, §9). NOT approved.
- * A: Inter Variable only, text optical size everywhere (current default).
+ * D-3 — typography (DESIGN §2.3, §9). DECIDED 2026-11-25: B (now the global default).
+ * A: Inter Variable only, text optical size everywhere (optical sizing forced off here).
  * B: the same Inter Variable with optical sizing on — large sizes switch to the "Display" cut.
  * Both use the already installed, self-hosted font: no extra family, no CDN.
  */
@@ -58,11 +58,11 @@ export const Comparison: Story = {
     <div className="grid min-h-dvh gap-6 bg-background p-8 lg:grid-cols-2">
       <Specimen
         label="A · Inter (текстовий зріз)"
-        note="Поточна поведінка: optical sizing вимкнено. Найменший ризик, без змін ваги файлів."
+        note="Optical sizing вимкнено: усі розміри — текстовий зріз. Відхилено на користь B."
         opticalSizing="none"
       />
       <Specimen
-        label="B · Inter + Display-зріз (opsz)"
+        label="B · Inter + Display-зріз (opsz) ✓ затверджено"
         note="Великі розміри автоматично беруть Display-зріз: щільніші літери, тонші проміжки. +36 kB шрифтів."
         opticalSizing="auto"
       />

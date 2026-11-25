@@ -2,10 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Badge, Button, Input, Label } from '@riftroom/ui';
 
 /**
- * Open question (not approved): how loud is the main action?
- * A — DESIGN §2.1 as written: primary = filled Cyan Ion.
- * B — restraint: primary = near-white fill; cyan only for focus, active indicators, counters and the Rift.
- * Only the button styling differs; tokens are unchanged.
+ * D-13 — how loud is the main action? DECIDED 2026-11-25: B (now the default `primary`).
+ * A — filled Cyan Ion (overridden locally with the signal colour, for the record).
+ * B — near-white fill; cyan only for focus, active indicators, counters and the Rift.
  */
 const meta = {
   title: 'Prototypes/Primary action',
@@ -39,11 +38,11 @@ export const Comparison: Story = {
   name: 'A vs B',
   render: () => (
     <div className="grid min-h-dvh items-center gap-6 bg-background p-10 md:grid-cols-2">
-      <Panel label="A · Cyan-заливка (DESIGN §2.1)" />
       <Panel
-        label="B · Світла заливка, cyan лише для станів"
-        primaryClassName="bg-foreground text-background hover:bg-foreground/90"
+        label="A · Cyan-заливка (відхилено)"
+        primaryClassName="bg-signal text-signal-foreground hover:bg-signal/90"
       />
+      <Panel label="B · Світла заливка, cyan лише для станів ✓" />
     </div>
   ),
 };

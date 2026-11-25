@@ -19,8 +19,10 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-muted: var(--primary-muted);
-  --color-primary-muted-foreground: var(--primary-muted-foreground);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-muted: var(--signal-muted);
+  --color-signal-muted-foreground: var(--signal-muted-foreground);
   --color-stage: var(--stage);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);

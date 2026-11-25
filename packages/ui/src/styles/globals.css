@@ -6,10 +6,9 @@
 @import 'tw-animate-css';
 /*
  * Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range.
- * The opsz files carry both axes (wght + optical size 14–32), so "Inter Display" at large sizes is
- * available without a second font family. DESIGN D-3 is open: until the owner decides, optical sizing
- * is OFF (identical to the plain text cut); the D-3 prototype story switches it on locally.
- * If D-3 = "Inter text only", switch back to '@fontsource-variable/inter' (wght files, ~36 kB lighter).
+ * The opsz files carry both axes (wght + optical size 14–32). DESIGN D-3 = B (owner, 2026-11-25):
+ * optical sizing is automatic, so text keeps the text cut and headlines from ~28px get the
+ * "Display" cut — one family, no extra font.
  */
 @import '@fontsource-variable/inter/opsz.css';
 @import '../tokens/tokens.css';
@@ -29,8 +28,8 @@
 
   html {
     color-scheme: dark;
-    /* D-3 pending: "none" pins Inter to its text optical size everywhere (see the @import above). */
-    font-optical-sizing: none;
+    /* D-3 B: Inter Display at large sizes via the opsz axis. */
+    font-optical-sizing: auto;
   }
 
   body {

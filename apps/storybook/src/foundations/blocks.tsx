@@ -111,7 +111,7 @@ export function SpacingScale() {
         <div key={step} className="flex items-center gap-4">
           <code className="w-16 text-meta">{step}</code>
           <span className="w-14 text-caption text-muted-foreground tabular-nums">{step * 4}px</span>
-          <span className="h-3 rounded-sm bg-primary-muted" style={{ width: `${step * 4}px` }} />
+          <span className="h-3 rounded-sm bg-signal-muted" style={{ width: `${step * 4}px` }} />
         </div>
       ))}
     </div>
