@@ -9,7 +9,7 @@ vi.mock('../../rift/RiftHeroScene', () => {
 });
 
 const { Rift } = await import('./Rift');
-const { riftOutline, riftRings, outlineNormals, HALF_HEIGHT } = await import('./shape');
+const { FRAME_HALF, RIFT_LAYERS, edgeLight, riftLayer, riftLayers, signedArea } = await import('./shape');
 
 const setReducedMotion = (reduce: boolean) =>
   vi.stubGlobal(
@@ -27,49 +27,74 @@ afterEach(() => {
   sceneLoaded.mockClear();
 });
 
-describe('Rift geometry', () => {
-  it('is deterministic — the same silhouette on every render', () => {
-    expect(riftOutline()).toEqual(riftOutline());
+describe('Rift geometry (Torn Reality)', () => {
+  it('is deterministic — the same torn sheets on every render', () => {
+    expect(riftLayers()).toEqual(riftLayers());
+    expect(riftLayer(3, RIFT_LAYERS, { segments: 40 })).toEqual(riftLayer(3, RIFT_LAYERS, { segments: 40 }));
   });
 
-  it('is asymmetric: a curved (S-shaped) midline and the widest point off the middle', () => {
-    const points = riftOutline({ segments: 80 });
-    const half = points.length / 2;
-    const rows = points.slice(0, half).map((p, i) => {
-      const r = points[points.length - 1 - i] as { x: number };
-      return { mid: (p.x + r.x) / 2, width: r.x - p.x };
-    });
-    const mids = rows.map((r) => r.mid);
-    const mean = mids.reduce((a, b) => a + b, 0) / mids.length;
-    const spread = Math.sqrt(mids.reduce((a, m) => a + (m - mean) ** 2, 0) / mids.length);
-    expect(spread).toBeGreaterThan(0.03);
-    const widest = rows.reduce((best, r, i) => (r.width > (rows[best]?.width ?? 0) ? i : best), 0);
-    expect(Math.abs(widest / rows.length - 0.5)).toBeGreaterThan(0.05);
-  });
-
-  it('closes into sharp tips that extend past the visible frame', () => {
-    const points = riftOutline({ segments: 64 });
-    const top = points[0];
-    expect(top?.y).toBeCloseTo(HALF_HEIGHT, 5);
-    expect(Math.abs((points[0]?.x ?? 0) - (points[points.length - 1]?.x ?? 0))).toBeLessThan(1e-6);
-  });
-
-  it('converges with depth: deeper rings are narrower and farther away', () => {
-    const rings = riftRings(6);
-    // Area of the opening (shoelace) — the spine drifts sideways with depth, so a bounding box would lie.
-    const area = (ring: (typeof rings)[number]) =>
-      Math.abs(ring.points.reduce((sum, p, i) => {
-        const q = ring.points[(i + 1) % ring.points.length] as { x: number; y: number };
-        return sum + p.x * q.y - q.x * p.y;
-      }, 0)) / 2;
-    for (let k = 1; k < rings.length; k++) {
-      expect(area(rings[k] as (typeof rings)[number])).toBeLessThan(area(rings[k - 1] as (typeof rings)[number]));
-      expect((rings[k] as (typeof rings)[number]).z).toBeLessThan((rings[k - 1] as (typeof rings)[number]).z);
+  it('produces only finite coordinates (no NaN / Infinity) for any seed and detail', () => {
+    for (const seed of [1, 7, 42, 1234]) {
+      for (const detail of [0, 0.5, 1]) {
+        for (const layer of riftLayers(RIFT_LAYERS, { segments: 48, seed, detail })) {
+          const values = [layer.z, layer.scale, layer.depth, layer.tilt, layer.centre.x, layer.centre.y, layer.radius.x, layer.radius.y];
+          for (const p of layer.points) values.push(p.x, p.y);
+          expect(values.every(Number.isFinite)).toBe(true);
+        }
+      }
     }
   });
 
-  it('produces unit normals', () => {
-    for (const n of outlineNormals(riftOutline({ segments: 24 }), 2)) expect(Math.hypot(n.x, n.y)).toBeCloseTo(1, 5);
+  it('every hole is a valid closed contour: counter-clockwise and star-shaped around its centre', () => {
+    for (const layer of riftLayers(RIFT_LAYERS, { segments: 120 })) {
+      expect(signedArea(layer.points)).toBeGreaterThan(0);
+      const angles = layer.points.map((p) => Math.atan2(p.y - layer.centre.y, p.x - layer.centre.x));
+      let turns = 0;
+      for (let i = 0; i < angles.length; i++) {
+        let step = (angles[(i + 1) % angles.length] as number) - (angles[i] as number);
+        if (step < -Math.PI) step += 2 * Math.PI;
+        if (step > Math.PI) step -= 2 * Math.PI;
+        expect(step).toBeGreaterThan(0);
+        turns += step;
+      }
+      expect(turns).toBeCloseTo(2 * Math.PI, 6);
+    }
+  });
+
+  it('sheets recede into the abyss: farther, smaller on screen, ordered front to back', () => {
+    const layers = riftLayers();
+    for (let k = 1; k < layers.length; k++) {
+      const [prev, cur] = [layers[k - 1], layers[k]] as [(typeof layers)[number], (typeof layers)[number]];
+      expect(cur.z).toBeLessThan(prev.z);
+      expect(cur.scale).toBeLessThan(prev.scale);
+      expect(signedArea(cur.points)).toBeLessThan(signedArea(prev.points));
+    }
+  });
+
+  it('dominates the Stage: the front tear spans most of the frame height and runs off-frame', () => {
+    const front = riftLayers()[0]?.points ?? [];
+    const ys = front.map((p) => p.y);
+    const visible = Math.min(Math.max(...ys), FRAME_HALF) - Math.max(Math.min(...ys), -FRAME_HALF);
+    expect(visible / (2 * FRAME_HALF)).toBeGreaterThan(0.65);
+    expect(front.some((p) => Math.abs(p.y) > FRAME_HALF || Math.abs(p.x) > FRAME_HALF * 1.3)).toBe(true);
+  });
+
+  it('is asymmetric: the abyss is off-centre and no tear mirrors itself', () => {
+    const layers = riftLayers(RIFT_LAYERS, { segments: 90 });
+    const abyss = layers[layers.length - 1] as (typeof layers)[number];
+    expect(Math.hypot(abyss.centre.x, abyss.centre.y)).toBeGreaterThan(0.15);
+    for (const layer of layers) {
+      // Mean distance from the mirrored contour (x → 2·cx − x) to the contour itself.
+      const mirrored = layer.points.map((p) => ({ x: 2 * layer.centre.x - p.x, y: p.y }));
+      const gap = mirrored.reduce((sum, m) => sum + Math.min(...layer.points.map((p) => Math.hypot(p.x - m.x, p.y - m.y))), 0) / mirrored.length;
+      expect(gap / layer.radius.y).toBeGreaterThan(0.04);
+    }
+  });
+
+  it('lights the edges unevenly, within [0, 1]', () => {
+    const samples = Array.from({ length: 64 }, (_, i) => edgeLight(i / 64, 0.3));
+    expect(samples.every((v) => v >= 0 && v <= 1)).toBe(true);
+    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.4);
   });
 });
 

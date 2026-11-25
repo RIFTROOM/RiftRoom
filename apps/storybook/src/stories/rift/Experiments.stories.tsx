@@ -3,8 +3,8 @@ import { Rift } from '@riftroom/ui';
 import { expect, waitFor } from 'storybook/test';
 
 /**
- * Visual experiment of PR C (kept for the record): the same deterministic rings rendered as
- * A — 2.5D (SVG layers projected with the 3D camera) and B — true 3D (Three.js / R3F).
+ * Visual experiment of PR C (kept for the record): the same deterministic torn sheets (Torn Reality)
+ * rendered as A — 2.5D (SVG sheets in the 3D camera's frame units) and B — true 3D (Three.js / R3F).
  * B was chosen for the hero; A is the WebGL / context-loss fallback and the compact variant.
  */
 const meta = {

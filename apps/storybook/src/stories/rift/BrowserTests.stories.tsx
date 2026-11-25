@@ -17,49 +17,81 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 interface DepthProfile {
+  /** Brightest pixel (luminance 0–1). */
   peak: number;
-  leftRim: number;
-  rightRim: number;
-  nearWall: number;
-  midWall: number;
-  centre: number;
-  widthUpper: number;
-  widthLower: number;
+  /** Share of clearly lit pixels: the composition must stay mostly black. */
+  litShare: number;
+  /** Share of the frame height between the highest and lowest lit pixel. */
+  verticalSpan: number;
+  /** Mean luminance of the darkest region in the middle of the frame — the abyss. */
+  abyss: number;
+  /** Lit edges crossed along the middle row: several sheets one behind another. */
+  edgesAcross: number;
+  /** Mean |L(x) − L(mirrored x)| / mean L: 0 would be a mirror-symmetric picture. */
+  asymmetry: number;
 }
 
 const lum = (px: Uint8Array, i: number) => (0.2126 * (px[i] ?? 0) + 0.7152 * (px[i + 1] ?? 0) + 0.0722 * (px[i + 2] ?? 0)) / 255;
 
-function row(frame: RiftFrameSample, fraction: number) {
-  // readPixels rows are bottom-up.
-  const y = Math.round(frame.height * (1 - fraction));
-  return Array.from({ length: frame.width }, (_, x) => lum(frame.pixels, (y * frame.width + x) * 4));
-}
-
-/** Bright columns of a row: the lit edges of the opening. */
-function rims(values: number[], threshold: number) {
-  const bright = values.flatMap((v, x) => (v >= threshold ? [x] : []));
-  return { left: bright[0] ?? -1, right: bright[bright.length - 1] ?? -1 };
-}
-
 function analyse(frame: RiftFrameSample): DepthProfile {
-  const middle = row(frame, 0.5);
-  const peak = Math.max(...middle);
-  const { left, right } = rims(middle, peak * 0.5);
-  const at = (f: number) => middle[Math.round(left + (right - left) * f)] ?? 0;
-  const width = (fraction: number) => {
-    const values = row(frame, fraction);
-    const r = rims(values, Math.max(...values) * 0.5);
-    return r.right - r.left;
-  };
+  const { width, height, pixels } = frame;
+  // readPixels rows are bottom-up; orientation does not matter for these measures except the row index.
+  const at = (x: number, y: number) => lum(pixels, (y * width + x) * 4);
+  let peak = 0;
+  let lit = 0;
+  let total = 0;
+  let top = height;
+  let bottom = -1;
+  let diff = 0;
+  let sum = 0;
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const v = at(x, y);
+      peak = Math.max(peak, v);
+      total++;
+      if (v > 0.2) lit++;
+      if (v > 0.15) {
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      diff += Math.abs(v - at(width - 1 - x, y));
+      sum += v;
+    }
+  }
+  // Darkest 8 % box within the central 60 % of the frame.
+  const box = Math.round(Math.min(width, height) * 0.08);
+  let abyss = 1;
+  for (let y = Math.round(height * 0.2); y + box < height * 0.8; y += box / 2) {
+    for (let x = Math.round(width * 0.2); x + box < width * 0.8; x += box / 2) {
+      let s = 0;
+      let n = 0;
+      for (let yy = y; yy < y + box; yy += 2) {
+        for (let xx = x; xx < x + box; xx += 2) {
+          s += at(xx, Math.round(yy));
+          n++;
+        }
+      }
+      abyss = Math.min(abyss, s / n);
+    }
+  }
+  // Rising crossings of the lit threshold (with hysteresis) along the middle row.
+  const row = Math.round(height / 2);
+  let edgesAcross = 0;
+  let on = false;
+  for (let x = 0; x < width; x++) {
+    const v = at(x, row);
+    if (!on && v > 0.12) {
+      on = true;
+      edgesAcross++;
+    } else if (on && v < 0.05) on = false;
+  }
   return {
     peak,
-    leftRim: left,
-    rightRim: right,
-    nearWall: Math.max(at(0.04), at(0.06), at(0.08)),
-    midWall: at(0.25),
-    centre: at(0.5),
-    widthUpper: width(0.32),
-    widthLower: width(0.7),
+    litShare: lit / total,
+    verticalSpan: bottom >= top ? (bottom - top) / height : 0,
+    abyss,
+    edgesAcross,
+    asymmetry: sum > 0 ? diff / sum : 0,
   };
 }
 
@@ -78,8 +110,9 @@ function DepthHarness() {
 }
 
 /**
- * Spatial depth, measured on the rendered frame: both edges are lit, light decays from the edge
- * into the abyss, the centre is near-black, and the opening has a different width up and down.
+ * Torn Reality, measured on the rendered frame: lit torn edges of several sheets one behind another,
+ * a near-black abyss, a mostly black composition, the Rift dominating the frame height, no mirror
+ * symmetry.
  */
 export const DepthProfileStory: Story = {
   name: 'Depth profile',
@@ -94,13 +127,13 @@ export const DepthProfileStory: Story = {
       { timeout: 20_000 },
     );
     const p = JSON.parse(output.textContent ?? '{}') as DepthProfile;
-    await expect(p.peak).toBeGreaterThan(0.25);
-    await expect(p.rightRim - p.leftRim).toBeGreaterThan(80);
-    // Light falls off with depth: lip > walls > throat.
-    await expect(p.nearWall).toBeGreaterThan(p.midWall);
-    await expect(p.centre).toBeLessThan(p.peak * 0.2);
-    // Asymmetric silhouette.
-    await expect(Math.abs(p.widthUpper - p.widthLower) / Math.max(p.widthUpper, p.widthLower)).toBeGreaterThan(0.1);
+    await expect(p.peak).toBeGreaterThan(0.3);
+    await expect(p.litShare).toBeGreaterThan(0.002);
+    await expect(p.litShare).toBeLessThan(0.2);
+    await expect(p.verticalSpan).toBeGreaterThan(0.65);
+    await expect(p.abyss).toBeLessThan(0.03);
+    await expect(p.edgesAcross).toBeGreaterThanOrEqual(4);
+    await expect(p.asymmetry).toBeGreaterThan(0.3);
   },
 };
 
@@ -158,8 +191,8 @@ export const RenderMetrics: Story = {
       { timeout: 20_000 },
     );
     const info = JSON.parse(output.textContent ?? '{}') as { drawCalls: number; triangles: number };
-    // Budget: one opaque tunnel + 2 lip ribbons + 2 fog veils.
-    await expect(info.drawCalls).toBeLessThanOrEqual(6);
-    await expect(info.triangles).toBeLessThan(20_000);
+    // Budget: every torn sheet in one opaque mesh + 2 fog veils.
+    await expect(info.drawCalls).toBeLessThanOrEqual(3);
+    await expect(info.triangles).toBeLessThan(50_000);
   },
 };

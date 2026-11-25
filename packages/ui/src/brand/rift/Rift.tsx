@@ -118,7 +118,7 @@ export function Rift({
   const hidden = decorative || !label;
   return (
     <div
-      className={cn(variant === 'hero' ? 'size-full' : 'h-32 w-20', className)}
+      className={cn(variant === 'hero' ? 'size-full' : 'h-24 w-40', className)}
       aria-hidden={hidden ? true : undefined}
       role={hidden ? undefined : 'img'}
       aria-label={hidden ? undefined : label}

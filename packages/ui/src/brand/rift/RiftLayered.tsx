@@ -1,81 +1,130 @@
 import { useId, useMemo } from 'react';
 import { cn } from '../../lib/utils';
-import { FRAME_HEIGHT, projectRing, riftRings, toPath } from './shape';
+import { FRAME_HALF, RIFT_LAYERS, edgeLight, riftLayers, toPath, toPolyline, type RiftPoint } from './shape';
 
 export interface RiftLayeredProps {
-  /** `hero` fills the height of its container like the 3D camera; `compact` is a self-contained glyph. */
+  /** `hero` frames the scene like the 3D camera; `compact` is a self-contained glyph of the whole tear. */
   size: 'hero' | 'compact';
   animated: boolean;
   className?: string;
 }
 
-const LAYERS = 9;
+/** Stretches of each edge drawn separately, so the light along a torn edge is uneven (as in 3D). */
+const ARCS = 18;
+/** Aspect below which the 3D camera widens its view; the 2.5D framing matches it. */
+const FRAME_ASPECT = 1.3;
+const SHEET = 'M-30 -30H30V30H-30Z';
+
+function arcs(points: readonly RiftPoint[]) {
+  const n = points.length;
+  const per = Math.ceil(n / ARCS);
+  return Array.from({ length: ARCS }, (_arc, a) => {
+    const from = a * per;
+    // One point of overlap with the next stretch, so the edge stays continuous.
+    const stretch = Array.from({ length: per + 1 }, (_point, i) => points[(from + i) % n] as RiftPoint);
+    return { d: toPolyline(stretch, 3), u: (from + per / 2) / n };
+  });
+}
 
 /**
- * 2.5D Infinite Rift (prototype A, WebGL fallback, compact variant): the same rings as the 3D
- * scene, projected with the same camera and stacked as SVG layers that darken towards the throat.
- * No Three.js, no canvas. Colours come from the --rift-* tokens via Tailwind classes.
+ * 2.5D Infinite Rift (prototype A, WebGL fallback, compact variant): the same torn sheets as the 3D
+ * scene, in the same frame units, stacked as SVG from the abyss outwards. Each sheet is black with a
+ * hole; the cold light lies on the sheet along its torn edge, so deeper edges are seen through the
+ * holes in front of them. No Three.js, no canvas. Colours come from the --rift-* tokens.
  */
 export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
   const id = useId().replace(/:/g, '');
-  const { paths, viewBox } = useMemo(() => {
-    const rings = riftRings(LAYERS, { segments: size === 'hero' ? 96 : 56, detail: size === 'hero' ? 1 : 0.6 });
-    const projected = rings.map((ring) => projectRing(ring));
-    const halfH = size === 'hero' ? FRAME_HEIGHT / 2 : 1.32;
-    // Hero: the vertical framing matches the 3D camera; the halo may run past the sides.
-    const halfW = size === 'hero' ? 1.1 : 0.95;
+  const hero = size === 'hero';
+  const { layers, viewBox } = useMemo(() => {
+    const sheets = riftLayers(RIFT_LAYERS, { segments: hero ? 150 : 72, detail: hero ? 1 : 0.6 });
+    const prepared = sheets.map((layer) => ({
+      depth: layer.depth,
+      size: layer.radius.y,
+      hole: toPath(layer.points, 3),
+      arcs: arcs(layer.points),
+    }));
+    if (hero) {
+      // Same vertical framing as the 3D camera; on wider Stages the sheets simply continue sideways.
+      const halfW = FRAME_HALF * FRAME_ASPECT;
+      return { layers: prepared, viewBox: `${-halfW} ${-FRAME_HALF} ${halfW * 2} ${FRAME_HALF * 2}` };
+    }
+    // Compact: the whole front tear, tightly framed.
+    const front = sheets[0]?.points ?? [];
+    const xs = front.map((p) => p.x);
+    const ys = front.map((p) => -p.y);
+    const pad = 0.12;
+    const minX = Math.min(...xs) - pad;
+    const minY = Math.min(...ys) - pad;
     return {
-      paths: projected.map((points) => toPath(points, 3)),
-      viewBox: `${-halfW} ${-halfH} ${halfW * 2} ${halfH * 2}`,
+      layers: prepared,
+      viewBox: `${minX.toFixed(3)} ${minY.toFixed(3)} ${(Math.max(...xs) + pad - minX).toFixed(3)} ${(Math.max(...ys) + pad - minY).toFixed(3)}`,
     };
-  }, [size]);
+  }, [hero]);
 
-  const opening = paths[0] as string;
-  const blur = size === 'hero' ? 1 : 0.6;
-
+  const back = layers.toReversed();
   return (
     <svg
       viewBox={viewBox}
       data-slot="rift-layered"
-      className={cn('overflow-visible', size === 'hero' ? 'h-full w-auto max-w-none' : 'size-full', className)}
+      preserveAspectRatio="xMidYMid meet"
+      className={cn('size-full', hero && 'overflow-visible', className)}
     >
       <defs>
-        <filter id={`${id}-halo`} x="-100%" y="-30%" width="300%" height="160%">
-          <feGaussianBlur stdDeviation={0.16 * blur} />
-        </filter>
-        <filter id={`${id}-bloom`} x="-150%" y="-40%" width="400%" height="180%">
-          <feGaussianBlur stdDeviation={0.42 * blur} />
-        </filter>
-        <filter id={`${id}-depth`} x="-20%" y="-10%" width="140%" height="120%">
-          <feGaussianBlur stdDeviation={0.035 * blur} />
-        </filter>
+        {layers.map((layer, k) => (
+          <g key={k}>
+            <clipPath id={`${id}-sheet-${k}`}>
+              <path d={SHEET + layer.hole} clipRule="evenodd" />
+            </clipPath>
+            <filter id={`${id}-spill-${k}`} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation={0.09 * layer.size} />
+            </filter>
+            <filter id={`${id}-glow-${k}`} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation={0.018 * layer.size} />
+            </filter>
+          </g>
+        ))}
       </defs>
-
-      {/* Light spilling from the tear onto the black surface. */}
-      <g className={cn(animated && 'animate-rift-breathe')}>
-        <path d={opening} className="fill-none stroke-rift-bloom" strokeWidth={0.55} strokeOpacity={0.16} filter={`url(#${id}-bloom)`} />
-        <path d={opening} className="fill-none stroke-rift-glow" strokeWidth={0.18} strokeOpacity={0.35} filter={`url(#${id}-halo)`} />
-      </g>
-
-      {/* Walls receding into the abyss: each deeper ring is darker; the throat is black. */}
-      <g filter={`url(#${id}-depth)`}>
-        {paths.map((d, k) => {
-          const t = k / (paths.length - 1);
-          if (k === 0) return <path key={k} d={d} className="fill-rift-glow" fillOpacity={0.55} />;
-          // Opaque black underlay first, so each deeper band is "colour over darkness", never over the brighter band.
-          return (
-            <g key={k}>
-              <path d={d} className="fill-stage" />
-              {t <= 0.5 && (
-                <path d={d} className={k < 2 ? 'fill-rift-glow' : 'fill-rift-bloom'} fillOpacity={0.4 * (1 - t / 0.5) ** 2.2} />
-              )}
+      {/* From the abyss outwards: each sheet covers everything behind it except what shows through its tear. */}
+      {back.map((layer) => {
+        const k = layers.indexOf(layer);
+        const fade = 1 - 0.72 * layer.depth ** 0.85;
+        return (
+          <g key={k} clipPath={`url(#${id}-sheet-${k})`}>
+            <path d={SHEET + layer.hole} fillRule="evenodd" className="fill-stage" />
+            <g className={cn(animated && 'animate-rift-breathe')} opacity={fade}>
+              <path
+                d={layer.hole}
+                className="fill-none stroke-rift-bloom"
+                strokeWidth={0.42 * layer.size}
+                strokeOpacity={0.06}
+                filter={`url(#${id}-spill-${k})`}
+              />
+              <g filter={`url(#${id}-glow-${k})`}>
+                {layer.arcs.map((arc, a) => (
+                  <path
+                    key={a}
+                    d={arc.d}
+                    className="fill-none stroke-rift-glow"
+                    strokeLinecap="round"
+                    strokeWidth={0.09 * layer.size}
+                    strokeOpacity={0.03 + 0.5 * edgeLight(arc.u, layer.depth) ** 2}
+                  />
+                ))}
+              </g>
+              {layer.arcs.map((arc, a) => (
+                <path
+                  key={a}
+                  d={arc.d}
+                  className="fill-none stroke-rift-core"
+                  strokeLinecap="round"
+                  strokeWidth={(hero ? 0.014 : 0.03) * layer.size}
+                  strokeOpacity={0.04 + 0.85 * edgeLight(arc.u, layer.depth) ** 1.6}
+                />
+              ))}
             </g>
-          );
-        })}
-      </g>
-
-      {/* The torn edge itself. */}
-      <path d={opening} className="fill-none stroke-rift-core" strokeWidth={size === 'hero' ? 0.006 : 0.014} strokeOpacity={0.55} />
+          </g>
+        );
+      })}
     </svg>
   );
 }
