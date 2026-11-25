@@ -1,0 +1,42 @@
+/*
+ * Single stylesheet entry of @riftroom/ui (exported as "@riftroom/ui/styles.css").
+ * Consumers (apps/web, apps/storybook) import it once and add @tailwindcss/vite to Vite.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+/* Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range. */
+@import '@fontsource-variable/inter';
+@import '../tokens/tokens.css';
+@import '../tokens/theme.css';
+
+/* Class names used by the package's own components. Tests are not scanned. */
+@source '../';
+@source not '../**/*.test.{ts,tsx}';
+
+/* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

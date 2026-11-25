@@ -1,0 +1,81 @@
+/*
+ * RIFTROOM design tokens (docs/DESIGN.md §2).
+ *
+ * Level 1 — primitives (--rr-*): raw values. Components never use them directly.
+ * Level 2 — semantic tokens: meaning-based names. Only these reach the Tailwind theme
+ *           (theme.css) and the CSS variables shadcn/ui components expect.
+ *
+ * Neon hue: variant B "Cyan Ion" — cold cyan on premium dark (owner decision DESIGN D-1, 2026-11-25).
+ * Exact shades, the background (D-2, near-black for now) and the rift gradient are tuned in the
+ * Design System stage before the real Infinite Rift; contrast requirements are enforced by
+ * src/tokens/tokens.test.ts, so any retune that breaks WCAG AA fails CI.
+ */
+:root {
+  /* Neutral scale: cool blue-grey (hue 250) with very low chroma — cold, but surfaces stay neutral. */
+  --rr-color-neutral-0: oklch(0 0 0);
+  --rr-color-neutral-50: oklch(0.12 0 0);
+  --rr-color-neutral-100: oklch(0.17 0.005 250);
+  --rr-color-neutral-200: oklch(0.21 0.006 250);
+  --rr-color-neutral-300: oklch(0.25 0.008 250);
+  --rr-color-neutral-400: oklch(0.28 0.01 250);
+  --rr-color-neutral-500: oklch(0.52 0.01 250);
+  --rr-color-neutral-700: oklch(0.72 0.01 250);
+  --rr-color-neutral-900: oklch(0.96 0 0);
+
+  /* Neon — variant B "Cyan Ion" (DESIGN §2.2): near-white core, cyan glow, deeper cold bloom. */
+  --rr-color-neon-100: oklch(0.97 0.04 200);
+  --rr-color-neon-500: oklch(0.85 0.14 200);
+  --rr-color-neon-700: oklch(0.72 0.13 215);
+
+  /* Status colours: muted, never neon. */
+  --rr-color-red-500: oklch(0.7 0.15 35);
+  --rr-color-green-500: oklch(0.75 0.12 160);
+  --rr-color-amber-500: oklch(0.82 0.13 85);
+
+  /* Motion (DESIGN §2.5). Mirrored for JS in src/motion/tokens.ts — a test keeps them equal. */
+  --rr-duration-fast: 120ms;
+  --rr-duration-base: 200ms;
+  --rr-duration-layout: 320ms;
+  --rr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --rr-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Radii (DESIGN §2.4): controls 6px, cards / messages 10px, widgets 16px. */
+  --rr-radius-control: 6px;
+  --rr-radius-card: 10px;
+  --rr-radius-widget: 16px;
+
+  /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
+  --background: var(--rr-color-neutral-50);
+  --foreground: var(--rr-color-neutral-900);
+  --surface-1: var(--rr-color-neutral-100);
+  --surface-2: var(--rr-color-neutral-200);
+  --surface-3: var(--rr-color-neutral-300);
+  --border: var(--rr-color-neutral-400);
+  --border-strong: var(--rr-color-neutral-500);
+  --muted-foreground: var(--rr-color-neutral-700);
+  --primary: var(--rr-color-neon-500);
+  --primary-foreground: var(--rr-color-neutral-50);
+  --danger: var(--rr-color-red-500);
+  --danger-foreground: var(--rr-color-neutral-50);
+  --success: var(--rr-color-green-500);
+  --warning: var(--rr-color-amber-500);
+  --rift-core: var(--rr-color-neon-100);
+  --rift-glow: var(--rr-color-neon-500);
+  --rift-bloom: var(--rr-color-neon-700);
+
+  /* ---- shadcn/ui contract: names the generated components expect ---- */
+  --card: var(--surface-1);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-2);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-2);
+  --accent: var(--surface-3);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-foreground);
+  --input: var(--border-strong);
+  --ring: var(--primary);
+  --radius: var(--rr-radius-control);
+}

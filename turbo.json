@@ -6,7 +6,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx", "!test/**"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "storybook-static/**"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
@@ -23,7 +23,7 @@
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "RIFTROOM_API_PROXY_TARGET"]
+      "passThroughEnv": ["RIFTROOM_API_PORT", "RIFTROOM_API_PROXY_TARGET"]
     }
   }
 }

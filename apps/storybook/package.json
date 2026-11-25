@@ -1,0 +1,42 @@
+{
+  "name": "@riftroom/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RIFTROOM design-system workbench (dev tool only, never deployed with the product).",
+  "scripts": {
+    "storybook": "storybook dev --port 6006 --no-open",
+    "build": "storybook build --output-dir storybook-static --quiet",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings .storybook src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@riftroom/ui": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@riftroom/config": "*",
+    "@storybook/addon-a11y": "10.6.8",
+    "@storybook/addon-vitest": "10.6.8",
+    "@storybook/react-vite": "10.6.8",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "@vitest/browser": "5.1.1",
+    "@vitest/browser-playwright": "5.1.1",
+    "oxlint": "1.95.0",
+    "playwright": "1.65.1",
+    "storybook": "10.6.8",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}

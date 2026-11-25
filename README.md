@@ -13,6 +13,7 @@
 **Stage 0 завершено:** ADR-0001…0004 reviewed, документацію злито в `dev` через PR #1. **Поточний фокус — MVP-first:** початковий робочий RIFTROOM розробляється в `mvp`.
 
 - **Stage 1 (Monorepo & Toolchain Foundation)** — технічний фундамент: npm Workspaces + Turborepo, `apps/web` (React + Vite, тимчасовий екран фундаменту), `apps/api` (NestJS, `GET /api/health`), `packages/contracts`, `packages/config`, архітектурні перевірки й CI. Продуктових функцій (Auth, Workspace, Music, Chat) **ще немає** — вони з'являються в наступних етапах MVP.
+- **UI tooling** — інструменти дизайн-системи: `packages/ui` (Tailwind CSS 4, токени на холодному cyan — рішення D-1, базові shadcn/ui-примітиви, Radix, lucide, Motion, self-hosted Inter), `apps/storybook` (a11y- і story-тести в Chrome), 3D-стек Infinite Rift (Three.js / React Three Fiber / drei) із WebGL smoke test. Дизайн-система **ще не завершена** — фон, шрифти, `Rift` і `WorkspaceFrame` попереду. Деталі — [UI_TOOLING.md](docs/implementation/UI_TOOLING.md).
 - Результати перевірки npm 12 / Turborepo — [STAGE_1_SPIKE.md](docs/implementation/STAGE_1_SPIKE.md).
 - Відкриті питання — у розділі «Відкриті питання» кожного документа (префікси **P-**, **D-**, **A-**, **PB-**, **S-**, **M-**).
 
@@ -41,7 +42,7 @@
 - **npm Workspaces** з одним кореневим `package-lock.json` і **Turborepo** для збірки й перевірок.
 - **Безпека за замовчуванням:** серверні HttpOnly cookie-сесії, жодних токенів у браузерних сховищах, суворий CSP.
 
-## Структура monorepo (ціль; зараз створено `apps/web`, `apps/api`, `packages/contracts`, `packages/config`)
+## Структура monorepo (ціль; зараз створено `apps/web`, `apps/api`, `apps/storybook`, `packages/contracts`, `packages/ui`, `packages/config`)
 
 ```
 RiftRoom/
@@ -97,16 +98,37 @@ npm run dev
 
 Один застосунок: `npm run dev --workspace @riftroom/web` або `--workspace @riftroom/api`.
 
+| Змінна | Типово | Що робить |
+|---|---|---|
+| `RIFTROOM_API_PORT` | `3000` | порт API; проксі Vite іде за ним автоматично |
+| `RIFTROOM_API_PROXY_TARGET` | `http://localhost:$RIFTROOM_API_PORT` | повна адреса API для проксі Vite |
+
+Загальну змінну `PORT` застосунки **ігнорують**: її часто задають IDE та preview-інструменти для іншого процесу, і раніше через неї NestJS і Vite конфліктували за один порт.
+
+Storybook (дизайн-система, лише dev):
+
+```sh
+npm run storybook
+```
+
+| Що | Адреса / результат |
+|---|---|
+| Storybook | http://localhost:6006 |
+| `npm run build:storybook` | статична збірка в `apps/storybook/storybook-static/` |
+
+Story-тести (`npm run test`) запускаються в **системному Google Chrome** (Vitest browser mode, Playwright `channel: 'chrome'`) — Chrome має бути встановлений; Playwright-браузери окремо не завантажуються.
+
 ## Перевірки
 
 Ті самі команди виконує CI (`.github/workflows/ci.yml`):
 
 | Команда | Що робить |
 |---|---|
-| `npm run build` | збірка всіх workspace-ів через Turborepo (з кешем) |
+| `npm run build` | збірка всіх workspace-ів через Turborepo (з кешем), включно зі статичним Storybook |
+| `npm run build:storybook` | лише Storybook |
 | `npm run lint` | oxlint у кожному workspace |
 | `npm run typecheck` | TypeScript у кожному workspace |
-| `npm run test` | Vitest (web, api, contracts) і тести пресетів `config` |
+| `npm run test` | Vitest (web, api, contracts, ui), тести пресетів `config` і stories Storybook у Chrome з axe |
 | `npm run check:arch` | dependency-cruiser (правила [PROJECT_STRUCTURE.md §3](docs/PROJECT_STRUCTURE.md#3-правила-імпортів)), узгодженість workspace-залежностей, тести правил на навмисних порушеннях |
 | `npm run verify` | політика npm, lockfile, заборонені pnpm/yarn/bun-файли, `workspace:` і Module Federation |
 | `npm audit --omit=dev --audit-level=high` | вразливості production-залежностей |

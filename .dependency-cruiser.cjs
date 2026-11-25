@@ -1,7 +1,7 @@
 /**
  * Architecture rules for RIFTROOM (docs/PROJECT_STRUCTURE.md §3).
- * Only rules whose code exists are enforced here; the rest are listed in
- * docs/implementation/STAGE_1_SPIKE.md as "not yet implemented".
+ * Only rules whose code exists are enforced here; the status table is
+ * docs/PROJECT_STRUCTURE.md §3.5.
  * Negative fixtures for these rules live in scripts/tests/fixtures and are run by
  * scripts/tests/architecture-rules.test.mjs.
  */
@@ -63,6 +63,65 @@ module.exports = {
       severity: 'error',
       from: { path: '^packages/contracts/src/' },
       to: { dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional'], pathNot: '(^|/)node_modules/zod/' },
+    },
+    {
+      name: 'ui-not-to-apps-or-contracts',
+      comment:
+        'G5: @riftroom/ui is presentational only. It never imports applications, transport contracts or other @riftroom packages (ADR-0003 §4).',
+      severity: 'error',
+      from: { path: '^packages/ui/' },
+      to: { path: ['^apps/', '^packages/(?!ui/)', '(^|/)node_modules/@riftroom/'] },
+    },
+    {
+      name: 'ui-npm-allowlist',
+      comment:
+        'G5: @riftroom/ui source depends only on React, Radix primitives, Tailwind utilities, lucide, motion, the self-hosted font and (in rift/ only) the Three.js stack. Anything else needs an explicit decision here.',
+      severity: 'error',
+      from: { path: '^packages/ui/src/', pathNot: '\\.test\\.tsx?$' },
+      to: {
+        dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-no-pkg', 'npm-unknown'],
+        pathNot: `(^|/)node_modules/(${[
+          'react',
+          'react-dom',
+          '@radix-ui/react-[a-z-]+',
+          'class-variance-authority',
+          'clsx',
+          'tailwind-merge',
+          'lucide-react',
+          'motion',
+          'three',
+          '@react-three/(fiber|drei)',
+        ].join('|')})/`,
+      },
+    },
+    {
+      name: 'ui-no-node-builtins',
+      comment: 'G5: @riftroom/ui runs in the browser; Node built-ins are allowed in its tests only.',
+      severity: 'error',
+      from: { path: '^packages/ui/src/', pathNot: '\\.test\\.tsx?$' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
+      name: 'ui-three-only-in-rift',
+      comment:
+        'Three.js stack is confined to packages/ui/src/rift (entry "@riftroom/ui/rift-3d") so it can be lazy-loaded and never lands in the main bundle.',
+      severity: 'error',
+      from: { path: '^packages/ui/src/', pathNot: '^packages/ui/src/rift/' },
+      to: { path: '(^|/)node_modules/(three|@react-three/[^/]+)/' },
+    },
+    {
+      name: 'ui-main-entry-not-to-rift',
+      comment: 'The main entry of @riftroom/ui must not pull in the 3D entry (it would defeat lazy loading).',
+      severity: 'error',
+      from: { path: '^packages/ui/src/', pathNot: '^packages/ui/src/rift/' },
+      to: { path: '^packages/ui/src/rift/' },
+    },
+    {
+      name: 'no-storybook-in-production',
+      comment: 'G9: storybook, @storybook/* and apps/storybook are dev tooling; no production code imports them.',
+      severity: 'error',
+      from: { path: '^(apps/(web|api)|packages)/' },
+      to: { path: ['^apps/storybook/', '(^|/)node_modules/(storybook|@storybook/[^/]+)/'] },
     },
     {
       name: 'domain-not-to-outer-layers',
@@ -139,7 +198,7 @@ module.exports = {
     doNotFollow: { path: 'node_modules' },
     // Only our own build output. A broad '(^|/)dist/' would also drop npm packages that
     // resolve into node_modules/<pkg>/dist and silently blind the npm rules (G8, G2, G3).
-    exclude: { path: '^(apps|packages)/[^/]+/(dist|coverage|\\.turbo)/' },
+    exclude: { path: '^(apps|packages)/[^/]+/(dist|coverage|storybook-static|\\.turbo)/' },
     tsPreCompilationDeps: true,
     detectJSDocImports: false,
     combinedDependencies: true,

@@ -15,7 +15,9 @@
   "scripts": {
     "verify": "node scripts/verify-repository.mjs",
     "dev": "turbo run dev",
+    "storybook": "npm run storybook --workspace @riftroom/storybook",
     "build": "turbo run build",
+    "build:storybook": "turbo run build --filter=@riftroom/storybook",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -27,6 +29,13 @@
     "typescript": "6.0.3"
   },
   "allowScripts": {
+    "esbuild": false,
     "fsevents": false
+  },
+  "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
+    "stats-gl": {
+      "three": "^0.187.0"
+    }
   }
 }
