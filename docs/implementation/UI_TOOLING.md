@@ -180,6 +180,8 @@ npx shadcn@4.23.0 add <component>
 - **Radix ScrollArea** обгортає вміст у `display: table`, через що довгий текст розширював віджет (1251px замість 380px) замість обрізання. Виправлено в примітиві: `[&>div]:!block` у viewport; перевіряє story `Workspace/Widgets → Chat · Long text`.
 - **Container queries** (`@container/workspace`, `@container/widget`) замість media queries: каркас і віджети адаптуються до свого місця; stories Tablet / Mobile рендерять каркас у контейнері потрібного розміру. Рамка контейнера зменшує його ширину, тому для превʼю — `ring`, а не `border`.
 - **axe** знайшов і ми виправили: `role="log"` на `<ol>` (перенесено на обгортку), `display: contents` на `<ul>` нижньої панелі (Chrome втрачає семантику списку), ініціали аватара всередині кнопки з `aria-label` (WCAG 2.5.3 — ім'я тепер через `sr-only` текст).
+- **Container queries рахують внутрішню ширину** контейнера (без padding / border): поріг розміру обкладинки в Music `dock-shared` — 20rem від внутрішньої ширини віджета (144px від 1440px, 112px на 1280px і планшеті).
+- **Music у вузькому Stage** (вікно ~1024px) обрізав керування й чергу: дві колонки тепер від 28rem ширини віджета, а вужчий (мобільний) Stage прокручується. Регресію ловить story `Workspace/Widgets → Music · Stage narrow`.
 - **Storybook:** декоратори meta й story складаються, тому композиції з різними обгортками — окремими файлами; `<header>` у віджетах замінено на `div` (не landmark).
 
 ## 10. Відомі проблеми

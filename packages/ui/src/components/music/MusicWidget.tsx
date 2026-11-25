@@ -258,7 +258,7 @@ export function MusicWidget(props: MusicWidgetProps) {
       {placement === 'dock-shared' && (
         <>
           <div className="flex min-w-0 gap-5">
-            <TrackCover track={track} className="size-28 @[22rem]/widget:size-36" />
+            <TrackCover track={track} className="size-28 @[20rem]/widget:size-36" />
             <div className="flex min-w-0 flex-1 flex-col justify-between">
               <TrackInfo props={props} size="dock" />
               <div className="flex justify-end">
@@ -285,8 +285,12 @@ export function MusicWidget(props: MusicWidgetProps) {
       )}
 
       {placement === 'stage' && (
-        <div className="flex min-h-0 flex-1 flex-col gap-8 @3xl/widget:flex-row @3xl/widget:gap-12">
-          <TrackCover track={track} className="aspect-square w-full max-w-[420px] self-center @3xl/widget:w-[42%] @3xl/widget:self-start" />
+        // Two columns from a 28rem-wide widget; narrower (mobile) stacks and scrolls instead of clipping.
+        <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto @md/widget:flex-row @md/widget:gap-10 @md/widget:overflow-visible @3xl/widget:gap-12">
+          <TrackCover
+            track={track}
+            className="aspect-square w-full max-w-80 shrink-0 self-center @md/widget:w-[42%] @md/widget:max-w-[420px] @md/widget:self-start"
+          />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-8">
             <div className="flex items-end justify-between gap-4">
               <TrackInfo props={props} size="stage" />

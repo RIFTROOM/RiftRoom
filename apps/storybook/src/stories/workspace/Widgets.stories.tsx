@@ -144,6 +144,25 @@ export const MusicStage: Story = {
   },
 };
 
+/** Narrow Stage (e.g. 1024px window): two columns, nothing clipped — controls stay inside the widget. */
+export const MusicStageNarrow: Story = {
+  name: 'Music · Stage narrow',
+  decorators: [
+    (Story) => (
+      <div className="flex h-[680px] w-[552px] flex-col">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => <MusicWidget placement="stage" {...music} />,
+  play: async ({ canvas, canvasElement }) => {
+    const widget = (canvasElement.querySelector('[data-slot="widget"]') as HTMLElement).getBoundingClientRect();
+    const play = canvas.getByRole('button', { name: 'Пауза' }).getBoundingClientRect();
+    await expect(play.bottom).toBeLessThanOrEqual(widget.bottom);
+    await expect(canvas.getByRole('slider', { name: 'Позиція відтворення' })).toBeVisible();
+  },
+};
+
 export const MusicEmptyTrack: Story = {
   name: 'Music · Empty track',
   decorators: [dockBox(400)],
