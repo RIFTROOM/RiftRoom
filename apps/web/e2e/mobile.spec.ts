@@ -14,8 +14,12 @@ for (const viewport of [
     test('mobile smoke: one surface at a time, bottom navigation, mini player, no overflow', async ({ page }) => {
       await openWorkspace(page, '/');
       await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
-      await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
+      const mini = page.getByRole('region', { name: 'Міні-плеєр' });
+      await expect(mini).toBeVisible();
       await expect(page.getByRole('complementary', { name: 'Віджети' })).toBeHidden();
+      // The mini player drives the same playback session as the full surface.
+      await mini.getByRole('button', { name: 'Відтворити' }).tap();
+      await expect(mini.getByRole('button', { name: 'Пауза' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
       await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).tap();
@@ -28,6 +32,7 @@ for (const viewport of [
       await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).tap();
       await waitForWorkspace(page, '/music');
       await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toHaveCount(0);
+      await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });
   });

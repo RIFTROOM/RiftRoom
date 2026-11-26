@@ -66,6 +66,7 @@ test('F2: only the allowed module dependencies (through index.ts)', () => {
   assert.deepEqual(rulesFrom('modules/chat/to-allowed-modules.ts'), []);
   // Chat → Workspace is forbidden too: the dependency runs only through the composition root.
   assert.ok(hitsRule('web-module-allowlist-chat', 'modules/chat/presentation/to-workspace.ts'));
+  assert.ok(hitsRule('web-module-allowlist-music', 'modules/music/presentation/to-workspace.ts'));
   assert.deepEqual(rulesFrom('modules/workspace/index.ts'), []);
 });
 

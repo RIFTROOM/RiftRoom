@@ -11,8 +11,8 @@ import type { SurfaceNavigatorPort } from '../../modules/workspace/application/p
 import { createWorkspaceModule } from '../../modules/workspace/workspace.module';
 import type { ChatApiPort } from '../../modules/chat';
 import { createChatModule } from '../../modules/chat/chat.module';
-import { createFakePlaybackEngine } from '../demo/fake-playback-engine';
-import { createWorkspacePreview } from '../demo/workspace-preview';
+import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
+import { createMusicModule } from '../../modules/music/music.module';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
@@ -36,7 +36,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Workspace and Chat modules, the (fake) playback engine and the router, aborts requests. Idempotent. */
+  /** Stops the Workspace, Chat and Music modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -71,15 +71,20 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   const chatApi: ChatApiPort = adapters.chatApi;
   const chat = overrides.chat ? { ...overrides.chat, dispose: () => {} } : createChatModule({ api: chatApi });
 
+  // Music module: catalogue and playback session ports bound to the caller's adapters (typed — L7).
+  // The playback session is long-lived and outside React: created with the adapter set, disposed
+  // only with the app.
+  const musicApi: MusicApiPort = adapters.musicApi;
+  const playbackSession: PlaybackSessionPort = adapters.playbackSession;
+  const music = overrides.music ? { ...overrides.music, dispose: () => {} } : createMusicModule({ api: musicApi, playback: playbackSession });
+
   const dependencies: AppDependencies = {
     http,
     storage,
     api: overrides.api ?? { health: () => http.getJson('/api/health', HealthResponseSchema) },
     workspace,
-    workspacePreview: overrides.workspacePreview ?? createWorkspacePreview(),
     chat,
-    // Long-lived services live outside React: created once here, disposed only with the app.
-    fakePlayback: overrides.fakePlayback ?? createFakePlaybackEngine(),
+    music,
   };
 
   let disposed = false;
@@ -92,7 +97,8 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
       disposed = true;
       workspace.dispose();
       chat.dispose();
-      dependencies.fakePlayback.dispose();
+      music.dispose();
+      adapters.dispose();
       router.dispose();
       lifetime.abort();
     },

@@ -131,7 +131,7 @@ Composition root (`app/composition/create-app.ts`) присвоює адапте
 
 - `WorkspaceView` рендерить те, що обчислив модуль: Dock — з `layout.dock`, Stage — з `layout.stage`. Дії переміщення викликають use cases.
 - Поверхні модулів — `DockableSurface` (`label`, `icon`, `dockSize`, `Surface`, `Mini?`). Їх реєструє застосунок (`app/workspace/dockables.tsx`); Workspace передає лише `placement`, `param`, `onOpenInStage`, `onReturnToDock`.
-- Поки модулів Chat і Music немає, їхні поверхні — `app/workspace/ChatSurface.tsx` і `MusicSurface.tsx` над демо-даними (lazy). *(Оновлено в Stage 4 PR D1: Chat — модуль `modules/chat`, його поверхня реєструється з `index.ts` модуля — [CHAT_MODULE.md](CHAT_MODULE.md).)* Вибір розмови відкриває її в Stage. «Відтворення» — лише стан інтерфейсу, без звуку; він живе поза React (`zustand/vanilla`), тож переживає переміщення.
+- Поки модулів Chat і Music немає, їхні поверхні — `app/workspace/ChatSurface.tsx` і `MusicSurface.tsx` над демо-даними (lazy). *(Оновлено в Stage 4 PR D1 / D2: Chat і Music — модулі `modules/chat`, `modules/music`; їхні поверхні реєструються з `index.ts` модулів — [CHAT_MODULE.md](CHAT_MODULE.md), [MUSIC_MODULE.md](MUSIC_MODULE.md).)* Вибір розмови відкриває її в Stage. «Відтворення» — лише стан інтерфейсу, без звуку; він живе поза React (`zustand/vanilla`), тож переживає переміщення.
 - **Переміщення — звичайний повторний рендер в інший контейнер: модуль перемонтовується.** Збереження екземплярів, прокрутки й незбереженого тексту в полі введення **не заявляється** — це спайк PR C.
 
 ## 10. Правила залежностей (`.dependency-cruiser.cjs`)

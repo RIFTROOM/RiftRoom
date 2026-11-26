@@ -1,10 +1,19 @@
 import type { ChatApiPort } from '../../modules/chat';
+import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 
 /**
  * Outbound adapters of the frontend modules, chosen explicitly by whoever creates the app. There is
  * no default: a production composition never gets demo infrastructure by accident (rule F9). Today
  * only the demo set exists (adapters.demo.ts); an HTTP set joins it with the backend (Stage 5+).
+ *
+ * Ownership: `createApp` takes the set over and calls `dispose()` once, when the app is disposed —
+ * never on a move or a re-render (ADR-0006).
  */
 export interface AppAdapters {
   readonly chatApi: ChatApiPort;
+  readonly musicApi: MusicApiPort;
+  /** One per app, outside React (later: an adapter over the PlaybackEngine, ADR-0004). */
+  readonly playbackSession: PlaybackSessionPort;
+  /** Releases what the set holds (the playback session). Idempotent. */
+  dispose(): void;
 }
