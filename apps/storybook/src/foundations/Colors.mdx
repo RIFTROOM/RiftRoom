@@ -1,0 +1,40 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { ColorSwatches, ContrastTable } from './blocks';
+
+<Meta title="Foundations/Colors" />
+
+# Кольори
+
+**Dark Minimalism + Neon Rift.** Темрява, у якій світиться лише розлом. Неон — холодний cyan **Cyan Ion** (D-1) — займає менше 5 % площі екрана: розлом, фокус і стани, але не заливки кнопок.
+
+- **Примітиви** (`--rr-color-*`) — сирі значення; компоненти їх не використовують.
+- **Семантичні токени** — єдине, що потрапляє в Tailwind (`bg-surface-1`, `text-muted-foreground`, `ring-ring`).
+- Стандартна палітра Tailwind **вимкнена**: `bg-sky-400` чи `text-white` не існують.
+
+Значення нижче прочитані з живих CSS-змінних.
+
+<ColorSwatches />
+
+## Рішення власника (2026-11-25)
+
+- **D-2 = C:** фон застосунку й порожній Stage — чистий `#000`; поверхні `#0E1013` / `#15181C` / `#1C2025`, межі `#1F2328`. Розлом стоїть на суцільному чорному просторі, без шва між Dock і Stage.
+- **D-13 = B:** основна дія — світла заливка (`primary`). Cyan живе в родині **`signal`**: фокус-кільце, вибрані й активні стани, лічильники (`signal-muted`) — і в розломі (`rift-*`).
+
+Порівняння варіантів збережено в **Prototypes → D-2 Фон** і **Prototypes → Primary action**.
+
+<table>
+  <thead>
+    <tr><th>Варіант D-2</th><th>Фон застосунку</th><th>Порожній Stage</th><th>Поверхні</th><th>Muted-текст на поверхні</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>A · попередні токени</td><td>≈ <code>#060606</code></td><td>= фон</td><td>≈ <code>#0E1012</code></td><td>7.71 : 1</td></tr>
+    <tr><td>B · пропозиція брифу</td><td><code>#08090B</code></td><td><code>#000000</code></td><td><code>#13161A</code></td><td>7.32 : 1</td></tr>
+    <tr><td><strong>C · OLED ✓</strong></td><td><code>#000000</code></td><td><code>#000000</code></td><td><code>#0E1013</code></td><td>7.69 : 1</td></tr>
+  </tbody>
+</table>
+
+## Контраст (WCAG 2.2 AA)
+
+Ті самі пари перевіряє `packages/ui/src/tokens/tokens.test.ts` — порушення ламає CI.
+
+<ContrastTable />

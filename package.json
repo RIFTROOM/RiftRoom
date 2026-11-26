@@ -2,12 +2,40 @@
   "name": "riftroom",
   "version": "0.0.0",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "type": "module",
+  "packageManager": "npm@12.2.3",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "engines": {
-    "node": ">=22.12.0",
-    "npm": ">=10"
+    "node": "^26.13.0",
+    "npm": "^12.2.0"
   },
   "scripts": {
-    "verify": "node scripts/verify-repository.mjs"
+    "verify": "node scripts/verify-repository.mjs",
+    "dev": "turbo run dev",
+    "storybook": "npm run storybook --workspace @riftroom/storybook",
+    "build": "turbo run build",
+    "build:storybook": "turbo run build --filter=@riftroom/storybook",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check:arch": "depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "dependency-cruiser": "18.9.0",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3"
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
+  },
+  "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
+    "stats-gl": {
+      "three": "^0.187.0"
+    }
   }
 }

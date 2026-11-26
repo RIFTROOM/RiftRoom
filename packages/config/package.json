@@ -1,0 +1,17 @@
+{
+  "name": "@riftroom/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared tool configuration for RIFTROOM workspaces (TypeScript, oxlint).",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/react.json": "./tsconfig/react.json",
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./oxlint/base.json": "./oxlint/base.json",
+    "./oxlint/react.json": "./oxlint/react.json"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

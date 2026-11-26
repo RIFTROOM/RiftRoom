@@ -1,0 +1,56 @@
+/*
+ * Single stylesheet entry of @riftroom/ui (exported as "@riftroom/ui/styles.css").
+ * Consumers (apps/web, apps/storybook) import it once and add @tailwindcss/vite to Vite.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+/*
+ * Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range.
+ * The opsz files carry both axes (wght + optical size 14–32). DESIGN D-3 = B (owner, 2026-11-25):
+ * optical sizing is automatic, so text keeps the text cut and headlines from ~28px get the
+ * "Display" cut — one family, no extra font.
+ */
+@import '@fontsource-variable/inter/opsz.css';
+@import '../tokens/tokens.css';
+@import '../tokens/theme.css';
+
+/* Class names used by the package's own components. Tests are not scanned. */
+@source '../';
+@source not '../**/*.test.{ts,tsx}';
+
+/* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: dark;
+    /* D-3 B: Inter Display at large sizes via the opsz axis. */
+    font-optical-sizing: auto;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* Overlays appear and disappear instantly (DESIGN §2.5): no enter / exit keyframes at all, so Radix
+       Presence unmounts on close instead of waiting for an animationend. */
+    [class*='animate-in'],
+    [class*='animate-out'] {
+      animation-name: none !important;
+    }
+  }
+}

@@ -1,14 +1,17 @@
 version: 2
+# MVP-first: dependency updates target the active integration branch `mvp`.
+# Switch both target-branch values back to `dev` in the same PR that merges `mvp` into `dev`
+# (docs/MVP.md §8, docs/ROADMAP.md backlog step 8).
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    target-branch: dev
+    target-branch: mvp
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    target-branch: dev
+    target-branch: mvp
