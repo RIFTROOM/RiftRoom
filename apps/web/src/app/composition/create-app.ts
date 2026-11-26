@@ -14,7 +14,7 @@ import { createWorkspacePreview } from '../demo/workspace-preview';
 import { createChatSession } from '../workspace/chat-session';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
-import { dockableDefinitions, dockableRouteCopy } from '../workspace/dockables';
+import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
@@ -51,6 +51,7 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
     patterns: workspaceRoutePatterns(dockableDefinitions),
     isSurfacePath: createSurfacePathValidator(dockableDefinitions),
     copy: dockableRouteCopy,
+    preloadSurfaces: preloadDockableSurfaces,
   });
   const router = createAppRouter(history, routes);
 

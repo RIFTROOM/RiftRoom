@@ -52,3 +52,44 @@ export function probeWebGL(createCanvas: () => ProbeCanvas = () => document.crea
     return { supported: false, software: false };
   }
 }
+
+let cachedProbe: Promise<WebGLProbe> | null = null;
+
+/**
+ * The page's WebGL probe, asynchronous and cached: one throw-away context per page, however often the
+ * hero remounts. Runs in a Web Worker with OffscreenCanvas, so even a software renderer (where a
+ * context costs seconds) never blocks the main thread; where workers or OffscreenCanvas WebGL are
+ * missing it falls back to the main thread after the current task.
+ */
+export function probeWebGLAsync(): Promise<WebGLProbe> {
+  cachedProbe ??= probeInWorker().catch(
+    () =>
+      new Promise<WebGLProbe>((resolve) => {
+        setTimeout(() => resolve(probeWebGL()), 0);
+      }),
+  );
+  return cachedProbe;
+}
+
+function probeInWorker(): Promise<WebGLProbe> {
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return Promise.reject(new Error('no worker'));
+  return new Promise<WebGLProbe>((resolve, reject) => {
+    const worker = new Worker(new URL('./webgl-probe.worker.ts', import.meta.url), { type: 'module' });
+    const done = (settle: () => void) => {
+      worker.terminate();
+      settle();
+    };
+    worker.addEventListener('message', (event: MessageEvent<WebGLProbe & { unavailable?: boolean }>) => {
+      const { unavailable, ...probe } = event.data;
+      // OffscreenCanvas without WebGL (older engines) says nothing about the page's canvas: ask there.
+      done(() => (unavailable || !probe.supported ? reject(new Error('inconclusive')) : resolve(probe)));
+    });
+    worker.addEventListener('error', () => done(() => reject(new Error('worker failed'))));
+    worker.postMessage(null, []);
+  });
+}
+
+/** Tests only: forget the cached probe. */
+export function resetWebGLProbeCache() {
+  cachedProbe = null;
+}

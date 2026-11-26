@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Spy on the lazy 3D chunk: it must not even be requested when the hero cannot use WebGL.
@@ -22,9 +22,12 @@ const setReducedMotion = (reduce: boolean) =>
     })),
   );
 
+const { resetWebGLProbeCache } = await import('./webgl');
+
 afterEach(() => {
   vi.unstubAllGlobals();
   sceneLoaded.mockClear();
+  resetWebGLProbeCache();
 });
 
 describe('Rift geometry (Torn Reality)', () => {
@@ -118,16 +121,18 @@ describe('<Rift>', () => {
     expect(sceneLoaded).not.toHaveBeenCalled();
   });
 
-  it('hero without WebGL: 2.5D fallback, the Three.js chunk is never requested', () => {
+  it('hero without WebGL: 2.5D while probing (after paint), then the 2.5D fallback; the Three.js chunk is never requested', async () => {
     const { container } = render(<Rift variant="hero" />);
     const rift = container.querySelector<HTMLElement>('[data-slot="rift"]');
+    expect(rift?.dataset.riftStatus).toBe('probing');
     expect(rift?.dataset.riftRenderer).toBe('svg');
-    expect(rift?.dataset.riftStatus).toBe('fallback');
+    await waitFor(() => expect(rift?.dataset.riftStatus).toBe('fallback'));
+    expect(rift?.dataset.riftRenderer).toBe('svg');
     expect(container.querySelectorAll('[data-slot="rift-layered"] path').length).toBeGreaterThan(10);
     expect(sceneLoaded).not.toHaveBeenCalled();
   });
 
-  it('reduced motion makes the Rift static; otherwise it breathes', () => {
+  it('reduced motion makes the Rift static; otherwise it breathes', async () => {
     setReducedMotion(true);
     const { container, unmount } = render(<Rift variant="hero" />);
     expect(container.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftAnimated).toBe('false');
@@ -136,8 +141,34 @@ describe('<Rift>', () => {
 
     setReducedMotion(false);
     const moving = render(<Rift variant="hero" />);
-    expect(moving.container.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftAnimated).toBe('true');
+    const hero = moving.container.querySelector<HTMLElement>('[data-slot="rift"]');
+    // Static while the renderer is being probed; breathes once it is known not to be software.
+    expect(hero?.dataset.riftAnimated).toBe('false');
+    await waitFor(() => expect(hero?.dataset.riftAnimated).toBe('true'));
     expect(moving.container.querySelector('.animate-rift-breathe')).toBeTruthy();
+  });
+
+  it('software WebGL (no GPU): quality "auto" keeps the static 2.5D Rift and never loads the 3D chunk; an explicit quality still requests 3D', async () => {
+    const fakeGl = {
+      RENDERER: 0x1f01,
+      getParameter: (p: number) => (p === 0x1f01 ? 'WebKit WebGL' : p === 0x9246 ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))' : null),
+      getExtension: (name: string) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : name === 'WEBGL_lose_context' ? { loseContext: () => {} } : null),
+    };
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((id: string) => (id === 'webgl2' ? fakeGl : null)) as never);
+    setReducedMotion(false);
+    const auto = render(<Rift variant="hero" />);
+    const rift = auto.container.querySelector<HTMLElement>('[data-slot="rift"]');
+    await waitFor(() => expect(rift?.dataset.riftStatus).toBe('fallback'));
+    expect(rift?.dataset.riftRenderer).toBe('svg');
+    expect(rift?.dataset.riftAnimated).toBe('false');
+    expect(sceneLoaded).not.toHaveBeenCalled();
+    auto.unmount();
+
+    const explicit = render(<Rift variant="hero" quality="balanced" />);
+    const forced = explicit.container.querySelector<HTMLElement>('[data-slot="rift"]');
+    await waitFor(() => expect(forced?.dataset.riftRenderer).toBe('webgl'));
+    expect(forced?.dataset.riftAnimated).toBe('false');
+    getContext.mockRestore();
   });
 
   it('forced colors: the decorative hero / compact hide, the mark switches to system colours', () => {

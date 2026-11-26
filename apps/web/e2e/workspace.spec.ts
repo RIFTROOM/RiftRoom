@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, stage } from './helpers';
+import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
 
 test.describe('Workspace', () => {
   test('starts with the empty Stage, the Rift and both modules in the Dock', async ({ page }) => {
@@ -7,8 +7,6 @@ test.describe('Workspace', () => {
     await expect(page).toHaveTitle('Робочий простір · RIFTROOM');
     await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
     await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveCount(1);
-    await expect(dock(page).getByRole('heading', { name: 'Чат', exact: true })).toBeVisible();
-    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
     await expectEachModuleOnce(page);
     await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Головна' })).toHaveAttribute('aria-current', 'page');
   });
@@ -17,9 +15,9 @@ test.describe('Workspace', () => {
     await openWorkspace(page, '/');
     await dock(page).getByRole('button', { name: 'Відкрити чат у головній області' }).click();
     await expect(page).toHaveURL(/\/chat$/);
+    await waitForWorkspace(page, '/chat');
     await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeFocused();
     await expect(announcer(page)).toHaveText('Чат відкрито в головній області');
-    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
     await expect(dock(page).getByRole('heading', { name: 'Чат', exact: true })).toHaveCount(0);
     await expectEachModuleOnce(page);
 
@@ -79,14 +77,14 @@ test.describe('Workspace', () => {
     await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
     await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeVisible();
     await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).click();
-    await expect(stage(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
+    await waitForWorkspace(page, '/music');
     await page.goBack();
     await expect(page).toHaveURL(/\/chat$/);
-    await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeVisible();
+    await waitForWorkspace(page, '/chat');
     await page.goBack();
-    await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
+    await waitForWorkspace(page, '/');
     await page.goForward();
-    await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeVisible();
+    await waitForWorkspace(page, '/chat');
     await expectEachModuleOnce(page);
   });
 
@@ -95,6 +93,7 @@ test.describe('Workspace', () => {
     await expect(stage(page).getByRole('log', { name: 'Повідомлення' })).toContainText('Можемо ввечері зібратися в кімнаті');
     await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' })).toHaveAttribute('aria-current', 'page');
     await page.reload();
+    await waitForWorkspace(page, '/chat/c2');
     await expect(stage(page).getByRole('log', { name: 'Повідомлення' })).toContainText('Можемо ввечері зібратися в кімнаті');
     await page.goto('/chat/bad%20id');
     await expect(page.getByRole('heading', { level: 1, name: 'Сторінку не знайдено' })).toBeVisible();

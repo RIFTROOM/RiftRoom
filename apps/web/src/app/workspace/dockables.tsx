@@ -19,10 +19,18 @@ export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
   music: { title: 'Музика' },
 };
 
-// Lazy: the widgets load with the Workspace view, not with the initial chunk.
-const ChatSurface = lazy(() => import('./ChatSurface').then((m) => ({ default: m.ChatSurface })));
-const MusicSurface = lazy(() => import('./MusicSurface').then((m) => ({ default: m.MusicSurface })));
-const MusicMini = lazy(() => import('./MusicSurface').then((m) => ({ default: m.MusicMini })));
+// Lazy: the widgets are not in the initial chunk. They are fetched together with the Workspace view
+// (see preloadDockableSurfaces) — not after it has rendered — so the Dock never waits on a second
+// round of requests.
+const loadChat = () => import('./ChatSurface');
+const loadMusic = () => import('./MusicSurface');
+
+/** Starts loading every dockable surface; the Workspace route awaits it alongside its own view. */
+export const preloadDockableSurfaces = () => Promise.all([loadChat(), loadMusic()]);
+
+const ChatSurface = lazy(() => loadChat().then((m) => ({ default: m.ChatSurface })));
+const MusicSurface = lazy(() => loadMusic().then((m) => ({ default: m.MusicSurface })));
+const MusicMini = lazy(() => loadMusic().then((m) => ({ default: m.MusicMini })));
 
 export const dockableSurfaces: readonly DockableSurface[] = [
   {

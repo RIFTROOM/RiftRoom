@@ -17,7 +17,8 @@ type Story = StoryObj<typeof meta>;
 
 const Panel = ({ label, renderer }: { label: string; renderer: 'auto' | 'svg' }) => (
   <figure className="relative m-0 h-full min-w-0 flex-1 overflow-hidden bg-stage">
-    <Rift variant="hero" renderer={renderer} />
+    {/* Explicit quality: the 3D scene even on software WebGL (CI), see Rift/Rift. */}
+    <Rift variant="hero" renderer={renderer} quality="balanced" />
     <figcaption className="absolute top-4 left-4 rounded-md bg-background/70 px-2 py-1 text-caption text-muted-foreground">{label}</figcaption>
   </figure>
 );

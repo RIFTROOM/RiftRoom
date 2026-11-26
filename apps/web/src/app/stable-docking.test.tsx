@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '../platform/storage/key-value-storage';
+import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp, type RiftroomApp } from './composition/create-app';
 import { fakePlaybackEngineLifecycle } from './demo/fake-playback-engine';
@@ -104,8 +105,10 @@ describe('lifecycle', () => {
     const app = createTestApp('/');
     const engine = app.dependencies.fakePlayback;
     const first = await renderApp(app);
-    await within(dock()).findByRole('heading', { name: 'Музика' });
+    // Both Music consumers (Dock widget + mobile mini player) must be mounted before counting.
+    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
     const mounted = engine.subscriberCount; // widget + mobile mini player (CSS decides which shows)
+    expect(mounted).toBe(2);
     expect(mounted).toBeGreaterThan(0);
 
     await user.click(within(dock()).getByRole('button', { name: 'Відтворити' }));
@@ -121,7 +124,8 @@ describe('lifecycle', () => {
 
     // The same app (services outside React) mounted again: state is still there.
     await renderApp(app);
-    expect(await within(dock()).findByRole('button', { name: 'Пауза' })).toBeTruthy();
+    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
+    expect(within(dock()).getByRole('button', { name: 'Пауза' })).toBeTruthy();
     expect(engine.subscriberCount).toBe(mounted);
     app.dispose();
   });
@@ -148,11 +152,11 @@ describe('lifecycle', () => {
         <AppRoot app={app} />
       </Profiler>,
     );
-    await screen.findByRole('complementary', { name: 'Віджети' });
-    await within(dock()).findByRole('heading', { name: 'Музика' });
+    // Everything lazy must have settled, or its late commits would be counted as part of the move.
+    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
     commits = 0;
     await act(() => app.router.navigate('/music'));
-    await within(stage()).findByRole('heading', { name: 'Музика' });
+    await waitForWorkspace({ stage: ['Музика'], dock: ['Чат'] });
     // Measured 5 commits for one move (router navigation states, the Workspace store update, the
     // widgets settling). The bound guards against render loops, it is not a performance budget.
     expect(commits).toBeLessThanOrEqual(6);

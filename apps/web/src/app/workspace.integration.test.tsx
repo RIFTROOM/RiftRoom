@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/key-value-storage';
+import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp } from './composition/create-app';
 
@@ -28,7 +29,7 @@ function placements(stageElement: HTMLElement, dockElement: HTMLElement) {
 describe('Workspace routes', () => {
   it('/ — WS-1: empty Stage with the Rift, Chat and Music in the Dock, "Головна" current', async () => {
     await renderApp('/');
-    await within(dock()).findByRole('heading', { name: 'Музика' });
+    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
     expect(stage().dataset.mode).toBe('empty');
     expect(document.querySelector('[data-slot="workspace-stage-rift"]')).not.toBeNull();
     expect(placements(stage(), dock())).toEqual({ stage: [], dock: ['Чат', 'Музика'] });
@@ -37,8 +38,8 @@ describe('Workspace routes', () => {
 
   it('/chat/c1 deep link — WS-2: Chat with the conversation in the Stage, Music alone in the Dock', async () => {
     await renderApp('/chat/c1');
-    expect(await within(stage()).findByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
-    await within(dock()).findByRole('heading', { name: 'Музика' });
+    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    expect(within(stage()).getByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
     expect(placements(stage(), dock())).toEqual({ stage: ['Чат'], dock: ['Музика'] });
     expect(document.querySelector('[data-slot="workspace-stage-rift"]')).toBeNull();
     const chatLink = within(nav()).getByRole('link', { name: 'Чат' });
@@ -49,8 +50,7 @@ describe('Workspace routes', () => {
 
   it('/music — WS-3: Music in the Stage, Chat alone in the Dock, no mini player', async () => {
     await renderApp('/music');
-    await within(stage()).findByRole('heading', { name: 'Музика' });
-    await within(dock()).findByRole('heading', { name: 'Чат' });
+    await waitForWorkspace({ stage: ['Музика'], dock: ['Чат'] });
     expect(placements(stage(), dock())).toEqual({ stage: ['Музика'], dock: ['Чат'] });
     expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Музика' }).getAttribute('aria-current')).toBe('page');
@@ -81,14 +81,13 @@ describe('moving modules', () => {
     expect(screen.getByTestId('route-announcer').textContent).toBe('');
 
     await user.click(await within(dock()).findByRole('button', { name: 'Відкрити музику в головній області' }));
-    await within(stage()).findByRole('heading', { name: 'Музика' });
-    await within(dock()).findByRole('heading', { name: 'Чат' });
+    await waitForWorkspace({ stage: ['Музика'], dock: ['Чат'] });
     expect(path()).toBe('/music');
     expect(placements(stage(), dock())).toEqual({ stage: ['Музика'], dock: ['Чат'] });
 
     await user.click(within(stage()).getByRole('button', { name: 'Повернути музику на бічну панель' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await within(dock()).findByRole('heading', { name: 'Музика' });
+    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
     expect(placements(stage(), dock())).toEqual({ stage: [], dock: ['Чат', 'Музика'] });
     expect(app.dependencies.workspace.store.getState().layout.showRift).toBe(true);
   });

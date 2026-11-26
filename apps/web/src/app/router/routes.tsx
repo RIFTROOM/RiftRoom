@@ -12,6 +12,8 @@ export interface WorkspaceRoutesConfig {
   readonly isSurfacePath: (path: string) => boolean;
   /** Document title per dockable id. */
   readonly copy: Readonly<Record<string, { title: string }>>;
+  /** Loads the dockable surfaces in parallel with the Workspace view (no request waterfall). */
+  readonly preloadSurfaces?: () => Promise<unknown>;
 }
 
 // Workspace surfaces: the Workspace announces moves and moves focus itself (one focus scope).
@@ -38,7 +40,12 @@ export const createAppRoutes = (workspace: WorkspaceRoutesConfig): RouteObject[]
     children: [
       {
         id: 'workspace',
-        lazy: { Component: async () => (await loadWorkspaceView()).WorkspaceView },
+        lazy: {
+          Component: async () => {
+            const [view] = await Promise.all([loadWorkspaceView(), workspace.preloadSurfaces?.()]);
+            return view.WorkspaceView;
+          },
+        },
         children: workspace.patterns.map((pattern): RouteObject => {
           const copy = pattern.dockableId === null ? undefined : workspace.copy[pattern.dockableId];
           const handle: RouteHandle = copy

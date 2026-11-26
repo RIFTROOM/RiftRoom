@@ -9,10 +9,38 @@ export const stage = (page: Page) => page.getByRole('main', { name: 'Голов�
 export const dock = (page: Page) => page.getByRole('complementary', { name: 'Віджети' });
 export const announcer = (page: Page) => page.getByTestId('workspace-announcer');
 
-/** Opens a Workspace URL and waits for the Workspace (lazy) to be on screen. */
+type Module = 'Чат' | 'Музика';
+
+/** What the Stage shows for a Workspace path (the URL is the source of truth). */
+function stageModuleFor(path: string): Module | null {
+  if (/^\/chat(\/|$)/.test(path)) return 'Чат';
+  if (/^\/music(\/|$)/.test(path)) return 'Музика';
+  return null;
+}
+
+/**
+ * Opens a Workspace URL and waits until the Workspace is READY — not merely rendered: every module
+ * surface is lazy (its own chunk), so we wait for each expected heading in its region. On a narrow
+ * (mobile) frame the Dock is not shown; there the mini player stands in for Music outside the Stage.
+ */
 export async function openWorkspace(page: Page, path = '/') {
   await page.goto(path);
+  await waitForWorkspace(page, path);
+}
+
+export async function waitForWorkspace(page: Page, path: string) {
   await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
+  const inStage = stageModuleFor(path);
+  const mobile = (page.viewportSize()?.width ?? 1440) < 768;
+  if (inStage) await expect(stage(page).getByRole('heading', { name: inStage, exact: true })).toBeVisible();
+  else await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
+  if (mobile) {
+    if (inStage !== 'Музика') await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
+    return;
+  }
+  for (const name of ['Чат', 'Музика'] as const) {
+    if (name !== inStage) await expect(dock(page).getByRole('heading', { name, exact: true })).toBeVisible();
+  }
 }
 
 /** Each module is shown exactly once on screen (WS-6) — counted among visible headings. */
