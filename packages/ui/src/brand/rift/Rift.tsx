@@ -105,6 +105,7 @@ function RiftHero({
       data-rift-variant="hero"
       data-rift-renderer={useWebGL ? 'webgl' : 'svg'}
       data-rift-status={status}
+      data-rift-probe={renderer === 'svg' ? 'none' : quality !== 'auto' ? 'explicit' : (probe?.source ?? 'pending')}
       data-rift-animated={animated ? 'true' : 'false'}
       data-rift-active={active ? 'true' : 'false'}
       className="relative flex size-full items-center justify-center overflow-hidden bg-stage forced-colors:hidden"

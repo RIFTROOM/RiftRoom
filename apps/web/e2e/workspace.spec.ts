@@ -8,6 +8,11 @@ test.describe('Workspace', () => {
     await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
     await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveCount(1);
     await expectEachModuleOnce(page);
+    // The renderer probe always settles — the worker answers or times out (10 s) — and never blocks
+    // the page meanwhile. Logged for the CI record: how it was probed and what the hero chose.
+    const hero = page.locator('[data-slot="rift"][data-rift-variant="hero"]');
+    await expect(hero).not.toHaveAttribute('data-rift-status', 'probing', { timeout: 15_000 });
+    process.stdout.write(`rift probe=${await hero.getAttribute('data-rift-probe')} status=${await hero.getAttribute('data-rift-status')} renderer=${await hero.getAttribute('data-rift-renderer')}\n`);
     await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Головна' })).toHaveAttribute('aria-current', 'page');
   });
 
