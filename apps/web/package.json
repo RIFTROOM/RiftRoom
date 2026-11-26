@@ -9,8 +9,9 @@
     "build": "vite build && node ../../scripts/check-web-bundle.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint -c .oxlintrc.json --deny-warnings src",
-    "test": "vitest run"
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings src tooling e2e",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@riftroom/contracts": "*",
@@ -21,6 +22,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@riftroom/config": "*",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "^10.4.2",
@@ -30,6 +32,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "axe-core": "4.14.1",
     "jsdom": "^31.0.1",
     "oxlint": "1.95.0",
     "tailwindcss": "4.3.5",

@@ -10,15 +10,12 @@ export interface WorkspaceRoutesConfig {
   readonly patterns: readonly WorkspaceRoutePattern[];
   /** Is this path a valid Workspace surface? Malformed ids become Not Found, not a stale layout. */
   readonly isSurfacePath: (path: string) => boolean;
-  /** Title and announcement per dockable id. */
-  readonly copy: Readonly<Record<string, { title: string; announcement: string }>>;
+  /** Document title per dockable id. */
+  readonly copy: Readonly<Record<string, { title: string }>>;
 }
 
-const HOME_HANDLE: RouteHandle = {
-  title: 'Робочий простір',
-  announcement: 'Головна область порожня: чат і музика на бічній панелі',
-  surface: 'workspace',
-};
+// Workspace surfaces: the Workspace announces moves and moves focus itself (one focus scope).
+const HOME_HANDLE: RouteHandle = { title: 'Робочий простір', announcement: '', surface: 'workspace', focusScope: 'workspace' };
 
 function notFound(): never {
   throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
@@ -45,7 +42,7 @@ export const createAppRoutes = (workspace: WorkspaceRoutesConfig): RouteObject[]
         children: workspace.patterns.map((pattern): RouteObject => {
           const copy = pattern.dockableId === null ? undefined : workspace.copy[pattern.dockableId];
           const handle: RouteHandle = copy
-            ? { title: copy.title, announcement: copy.announcement, surface: `workspace:${pattern.dockableId}` }
+            ? { title: copy.title, announcement: '', surface: `workspace:${pattern.dockableId}`, focusScope: 'workspace' }
             : HOME_HANDLE;
           const loader = ({ request }: { request: Request }) => (workspace.isSurfacePath(new URL(request.url).pathname) ? null : notFound());
           return pattern.path === null ? { index: true, handle } : { path: pattern.path, handle, loader };

@@ -14,12 +14,12 @@
 | [0003](0003-ui-architecture.md) | Архітектура UI: Workspace, відокремлення UI від domain, shadcn/ui, Storybook, стан | Запропоновано |
 | [0004](0004-playback-architecture.md) | Відтворення: PlaybackEngine, PlaybackDriver, MusicProvider, RoomSync | Запропоновано |
 | [0005](0005-npm-install-strategy.md) | npm 12: linked install strategy і строга політика install-скриптів | Прийнято (зі злиттям PR #4) |
+| [0006](0006-stable-docking.md) | Stable docking: стан поза React замість portal host; без анімації переходу до D-8 | Запропоновано (Stage 4 PR C) |
 
 Заплановані ADR (з'являться на відповідних етапах [ROADMAP.md](../ROADMAP.md)):
 
 | # | Тема | Етап |
 |---|---|---|
-| 0006 | Збереження стану й анімація при переміщенні віджетів | Stage 4 |
 | — | Production-провайдер музики | трек R |
 | — | Вибір неону, шрифтів і фону (може бути оформлено в DESIGN.md без ADR) | Stage 3 |
 

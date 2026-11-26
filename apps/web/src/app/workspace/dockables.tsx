@@ -13,10 +13,10 @@ export const dockableDefinitions: readonly DockableDefinition[] = [
   { id: 'music', dockOrder: 1, basePath: '/music' },
 ];
 
-/** Route titles and announcements of the Stage surfaces (RootRoute reads them). */
-export const dockableRouteCopy: Readonly<Record<string, { title: string; announcement: string }>> = {
-  chat: { title: 'Чат', announcement: 'Чат відкрито в головній області' },
-  music: { title: 'Музика', announcement: 'Музику відкрито в головній області' },
+/** Document titles of the Stage surfaces (RootRoute reads them). */
+export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
+  chat: { title: 'Чат' },
+  music: { title: 'Музика' },
 };
 
 // Lazy: the widgets load with the Workspace view, not with the initial chunk.
@@ -25,6 +25,21 @@ const MusicSurface = lazy(() => import('./MusicSurface').then((m) => ({ default:
 const MusicMini = lazy(() => import('./MusicSurface').then((m) => ({ default: m.MusicMini })));
 
 export const dockableSurfaces: readonly DockableSurface[] = [
-  { id: 'chat', label: 'Чат', icon: MessageCircle, dockSize: 'flexible', Surface: ChatSurface },
-  { id: 'music', label: 'Музика', icon: Music, dockSize: 'natural', Surface: MusicSurface, Mini: MusicMini },
+  {
+    id: 'chat',
+    label: 'Чат',
+    icon: MessageCircle,
+    dockSize: 'flexible',
+    Surface: ChatSurface,
+    announcements: { opened: 'Чат відкрито в головній області', returned: 'Чат повернуто на бічну панель' },
+  },
+  {
+    id: 'music',
+    label: 'Музика',
+    icon: Music,
+    dockSize: 'natural',
+    Surface: MusicSurface,
+    Mini: MusicMini,
+    announcements: { opened: 'Музику відкрито в головній області', returned: 'Музику повернуто на бічну панель' },
+  },
 ];

@@ -76,6 +76,10 @@ jobs:
             script: build
           - name: Architecture Checks
             script: check:arch
+          # Playwright against the production build of apps/web (vite preview), system Chrome,
+          # no screenshots / videos / traces.
+          - name: E2E (Playwright)
+            script: test:e2e
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

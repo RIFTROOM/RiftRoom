@@ -44,7 +44,7 @@ describe('Workspace routes', () => {
     const chatLink = within(nav()).getByRole('link', { name: 'Чат' });
     expect(chatLink.getAttribute('aria-current')).toBe('page');
     expect(within(nav()).getByRole('link', { name: 'Головна' }).getAttribute('aria-current')).toBeNull();
-    expect(document.title).toBe('Чат · RIFTROOM');
+    await waitFor(() => expect(document.title).toBe('Чат · RIFTROOM'));
   });
 
   it('/music — WS-3: Music in the Stage, Chat alone in the Dock, no mini player', async () => {
@@ -75,8 +75,10 @@ describe('moving modules', () => {
     await user.click(await within(dock()).findByRole('button', { name: 'Відкрити чат у головній області' }));
     await within(stage()).findByRole('heading', { name: 'Чат' });
     expect(path()).toBe('/chat');
-    await waitFor(() => expect(document.activeElement).toBe(stage()));
-    expect(screen.getByTestId('route-announcer').textContent).toBe('Чат відкрито в головній області');
+    // Focus follows the module: its heading in the Stage (DESIGN §6); the Workspace announces the move.
+    await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Чат' })));
+    expect(screen.getByTestId('workspace-announcer').textContent).toBe('Чат відкрито в головній області');
+    expect(screen.getByTestId('route-announcer').textContent).toBe('');
 
     await user.click(await within(dock()).findByRole('button', { name: 'Відкрити музику в головній області' }));
     await within(stage()).findByRole('heading', { name: 'Музика' });
