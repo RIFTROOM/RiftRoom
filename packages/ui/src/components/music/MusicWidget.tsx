@@ -323,7 +323,7 @@ export interface MusicMiniPlayerProps {
 /** Persistent mini player above the mobile bottom bar (DESIGN §7 — proposal, D-9 open). */
 export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onNext, onOpen, className }: MusicMiniPlayerProps) {
   return (
-    <section aria-label={label} data-slot="music-mini-player" className={cn('relative border-t bg-surface-1 px-3 py-2', className)}>
+    <section aria-label={label} data-slot="music-mini-player" className={cn('glass-surface relative border-t px-3 py-2', className)}>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border">
         <div className="h-px bg-foreground" style={{ width: `${track ? progress : 0}%` }} />
       </div>

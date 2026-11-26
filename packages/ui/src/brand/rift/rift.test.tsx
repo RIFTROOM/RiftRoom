@@ -132,7 +132,7 @@ describe('<Rift>', () => {
     expect(sceneLoaded).not.toHaveBeenCalled();
   });
 
-  it('reduced motion makes the Rift static; otherwise it breathes', async () => {
+  it('reduced motion makes the Rift static; the full-screen 2.5D fallback never animates; compact breathes', async () => {
     setReducedMotion(true);
     const { container, unmount } = render(<Rift variant="hero" />);
     expect(container.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftAnimated).toBe('false');
@@ -140,12 +140,27 @@ describe('<Rift>', () => {
     unmount();
 
     setReducedMotion(false);
-    const moving = render(<Rift variant="hero" />);
-    const hero = moving.container.querySelector<HTMLElement>('[data-slot="rift"]');
-    // Static while the renderer is being probed; breathes once it is known not to be software.
-    expect(hero?.dataset.riftAnimated).toBe('false');
-    await waitFor(() => expect(hero?.dataset.riftAnimated).toBe('true'));
-    expect(moving.container.querySelector('.animate-rift-breathe')).toBeTruthy();
+    const hero = render(<Rift variant="hero" />);
+    const rift = hero.container.querySelector<HTMLElement>('[data-slot="rift"]');
+    await waitFor(() => expect(rift?.dataset.riftStatus).toBe('fallback'));
+    // No WebGL here: nothing proves the device can repaint a viewport of SVG every frame.
+    expect(rift?.dataset.riftAnimated).toBe('false');
+    expect(rift?.dataset.riftTier).toBe('static');
+    expect(hero.container.querySelector('.animate-rift-breathe')).toBeNull();
+    hero.unmount();
+
+    const compact = render(<Rift variant="compact" />);
+    expect(compact.container.querySelector('.animate-rift-breathe')).toBeTruthy();
+  });
+
+  it('hero: decorative and inert — aria-hidden, no pointer events, a vignette over the picture', () => {
+    const { container } = render(<Rift variant="hero" />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute('aria-hidden')).toBe('true');
+    const rift = container.querySelector<HTMLElement>('[data-slot="rift"]');
+    expect(rift?.className).toContain('pointer-events-none');
+    expect(container.querySelector('[data-slot="rift-vignette"]')).not.toBeNull();
+    expect(container.querySelector('a, button, input, [tabindex]')).toBeNull();
   });
 
   it('software WebGL (no GPU): quality "auto" keeps the static 2.5D Rift and never loads the 3D chunk; an explicit quality still requests 3D', async () => {

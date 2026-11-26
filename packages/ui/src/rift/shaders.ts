@@ -57,6 +57,7 @@ export const sheetFragment = /* glsl */ `
   uniform vec3 uCore;
   uniform vec3 uGlow;
   uniform vec3 uBloom;
+  uniform vec3 uHaze;
   varying float vEdge;
   varying float vDepth;
   varying float vU;
@@ -67,17 +68,22 @@ export const sheetFragment = /* glsl */ `
   ${NOISE}
   void main() {
     float e = vEdge;
-    // Rock relief: strata parallel to the torn edge (lines of equal distance), broken by chips.
-    // Coordinates around the hole are periodic (cos / sin of the angle): no seam where u wraps.
+    float far = vDepth;
+    // Depth blur: the farther the sheet, the coarser (softer) its texture and the wider its glow.
+    float grain = mix(1.0, 0.42, far);
+    // Smoke: domain-warped noise that drifts very slowly — soft, flowing surfaces, not rock.
+    vec2 p = vWorld.xy * (1.7 * grain) + vec2(far * 7.3, -far * 3.1);
+    float warp = fbm(p * 0.55 + vec2(uTime * 0.006, -uTime * 0.004));
+    float smoke = fbm(p + 1.6 * vec2(warp, -warp) + vec2(-uTime * 0.005, uTime * 0.007));
+    // Folds parallel to the torn edge (lines of equal distance), periodic around the hole: no seam.
     vec2 around = vec2(cos(vU * 6.2831853), sin(vU * 6.2831853));
-    float strata = fbm(around * 10.0 + vec2(e * 15.0 + vDepth * 13.0, -e * 11.0 - uTime * 0.008));
-    float chips = fbm(vWorld.xy * 4.5 + vDepth * 7.0);
-    float h = strata * 0.35 + chips * 0.7;
-    // Bump the surface normal by the relief (derivatives in uniform control flow).
+    float folds = fbm(around * (5.0 * grain) + vec2(e * 8.0 * grain + far * 11.0, -e * 6.0 - uTime * 0.005));
+    float h = smoke * 0.55 + folds * 0.45;
+    // A gentle bump of the surface normal (derivatives in uniform control flow), weaker with depth.
     vec3 n = normalize(vNormalW);
     vec3 dpx = dFdx(vWorld);
     vec3 dpy = dFdy(vWorld);
-    vec2 dh = vec2(dFdx(h), dFdy(h)) * 0.9;
+    vec2 dh = vec2(dFdx(h), dFdy(h)) * mix(0.55, 0.18, far);
     vec3 r1 = cross(dpy, n);
     vec3 r2 = cross(n, dpx);
     float det = dot(dpx, r1);
@@ -85,31 +91,36 @@ export const sheetFragment = /* glsl */ `
     n = normalize(abs(det) * n - grad);
 
     float facing = max(dot(n, normalize(vToAbyss)), 0.0);
-    // The lit lip of the tear and the cold light spilling from it over the surface.
-    float lip = exp(-e * 40.0) * 1.7;
-    // Front plates catch light across a broader band than the distant ones.
-    float spill = exp(-e * mix(5.5, 11.0, vDepth));
-    // Torn edges are lit unevenly (long bright runs, dark breaks, cold key) — precomputed per vertex.
-    float uneven = vLight;
-    float light = (lip * (0.35 + 1.0 * facing) + spill * facing * facing * (0.1 + 0.5 * strata)) * uneven;
-    // Beyond the lit band the surface is simply black.
-    light *= 1.0 - smoothstep(0.3, 0.9, e);
-    // Farther sheets are dimmer (atmospheric falloff into the abyss).
-    light *= mix(1.0, 0.28, pow(vDepth, 0.85)) * uBreath;
+    // Uneven light along the edges: long bright runs and dark breaks (contrast raised per vertex value).
+    float uneven = pow(vLight, 1.5);
+    // Edge light: a thin bright core on near sheets, a soft halo (wider on far ones) and the cold light
+    // spilling over the surface that faces the abyss.
+    float core = exp(-e * 55.0) * (1.0 - 0.5 * far);
+    float halo = exp(-e * mix(18.0, 9.0, far));
+    float spill = exp(-e * mix(6.0, 8.0, far));
+    float light = (core * 2.3 * (0.35 + 0.9 * facing) + halo * 0.5 * (0.25 + 0.75 * facing) + spill * facing * facing * (0.03 + 0.34 * smoke)) * uneven;
+    light *= 1.0 - smoothstep(0.4, 1.1, e);
+    // Farther sheets: less contrast, dimmer (atmospheric falloff into the abyss).
+    light *= mix(1.0, 0.42, pow(far, 0.9)) * uBreath;
 
-    vec3 colour = mix(uBloom * 0.35, uGlow, smoothstep(0.03, 0.42, light));
-    colour = mix(colour, uCore, smoothstep(0.65, 1.4, light));
-    // Soft shoulder instead of clipping: the brightest stretches stay white-cyan, never burnt out.
-    colour *= 1.25 * light / (1.0 + 0.85 * light);
-    // A breath of haze on the farthest sheets, so the depth reads even where nothing is lit.
-    colour += uBloom * 0.01 * vDepth * vDepth;
+    vec3 colour = mix(uBloom * 0.3, uGlow, smoothstep(0.03, 0.5, light));
+    colour = mix(colour, uCore, smoothstep(0.85, 1.8, light) * (1.0 - 0.7 * far));
+    // Soft shoulder instead of clipping (an in-shader bloom): bright runs stay white-cyan, never burnt out.
+    colour *= 1.15 * light / (1.0 + 0.8 * light);
+    // Coloured bloom around the lit edges: saturated cyan, not grey.
+    colour += uBloom * halo * uneven * 0.14 * (1.0 - 0.5 * far) * uBreath;
+    // Atmosphere: cyan ambient haze in the smoke, thicker in the depth and near the light.
+    colour += uHaze * (0.1 + 0.6 * smoke * smoke) * far * far * exp(-e * 2.5) * 0.5;
     gl_FragColor = vec4(colour, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
-/** Thin veils of fog hanging inside the abyss (elliptical mask, no visible rectangle). */
-export const fogVertex = /* glsl */ `
+/**
+ * The bottom of the abyss behind the farthest sheet: a deep teal glow fading into black — the tunnel
+ * goes on, it is not a flat black hole.
+ */
+export const abyssVertex = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -117,17 +128,53 @@ export const fogVertex = /* glsl */ `
   }
 `;
 
-export const fogFragment = /* glsl */ `
+export const abyssFragment = /* glsl */ `
   uniform float uTime;
-  uniform vec3 uColour;
-  uniform float uStrength;
+  uniform vec3 uHaze;
+  uniform vec3 uBloom;
   varying vec2 vUv;
   ${NOISE}
   void main() {
     vec2 p = vUv * 2.0 - 1.0;
-    float mask = 1.0 - smoothstep(0.3, 1.0, length(p));
-    float n = fbm(vec2(vUv.x * 3.0 + uTime * 0.01, vUv.y * 4.0 - uTime * 0.016));
-    float veil = smoothstep(0.56, 0.92, n) * mask * uStrength;
+    float d = length(p * vec2(0.8, 1.0));
+    float mist = fbm(p * 1.6 + vec2(uTime * 0.004, -uTime * 0.003));
+    float glow = exp(-d * 2.4);
+    vec3 colour = uHaze * (0.25 + 0.75 * mist) * glow * 0.9 + uBloom * 0.025 * exp(-d * 5.0);
+    gl_FragColor = vec4(colour, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
+ * Veils of mist hanging between the sheets (one merged mesh; each quad carries its own strength):
+ * the delicate glow between the layers. Elliptical mask — no visible rectangle.
+ */
+export const fogVertex = /* glsl */ `
+  attribute float aStrength;
+  attribute float aSeed;
+  varying vec2 vUv;
+  varying float vStrength;
+  varying float vSeed;
+  void main() {
+    vUv = uv;
+    vStrength = aStrength;
+    vSeed = aSeed;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export const fogFragment = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColour;
+  varying vec2 vUv;
+  varying float vStrength;
+  varying float vSeed;
+  ${NOISE}
+  void main() {
+    vec2 p = vUv * 2.0 - 1.0;
+    float mask = 1.0 - smoothstep(0.25, 1.0, length(p));
+    float n = fbm(vec2(vUv.x * 2.6 + vSeed + uTime * 0.008, vUv.y * 3.2 - vSeed * 0.7 - uTime * 0.012));
+    float veil = smoothstep(0.42, 0.9, n) * mask * vStrength;
     gl_FragColor = vec4(uColour * veil, 1.0);
     #include <colorspace_fragment>
   }

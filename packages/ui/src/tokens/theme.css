@@ -31,6 +31,9 @@
   --color-rift-core: var(--rift-core);
   --color-rift-glow: var(--rift-glow);
   --color-rift-bloom: var(--rift-bloom);
+  --color-rift-haze: var(--rift-haze);
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);

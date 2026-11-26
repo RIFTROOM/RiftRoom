@@ -21,6 +21,26 @@
 /* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Dark glass over the global Infinite Rift (Stage 4 PR D2.5): Dock widgets, the rail, the mini
+ * player, the Stage surface. --glass-backdrop is `none` unless the Workspace frame enables it (only
+ * while the Rift renders on the GPU — a software compositor would re-blur on every repaint).
+ */
+@utility glass-surface {
+  background-color: var(--glass);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: var(--glass-backdrop, none);
+  backdrop-filter: var(--glass-backdrop, none);
+  box-shadow: 0 16px 48px -24px oklch(0 0 0 / 0.7);
+}
+
+/* Readability scrim and vignette over the Rift: dark edges and a darker band under the header. */
+@utility rift-vignette {
+  background:
+    linear-gradient(to bottom, oklch(0 0 0 / 0.55), transparent 16%),
+    radial-gradient(130% 115% at calc(var(--rift-focus-x, 0.5) * 100%) calc(var(--rift-focus-y, 0.5) * 100%), transparent 52%, oklch(0 0 0 / 0.62) 100%);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

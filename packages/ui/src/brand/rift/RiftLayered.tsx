@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import { cn } from '../../lib/utils';
-import { FRAME_HALF, RIFT_LAYERS, edgeLight, riftLayers, toPath, toPolyline, type RiftPoint } from './shape';
+import { FRAME_HALF, RIFT_HERO_DETAIL, RIFT_HERO_LAYERS, RIFT_HERO_VARIATION, RIFT_LAYERS, edgeLight, riftLayers, toPath, toPolyline, type RiftPoint } from './shape';
 
 export interface RiftLayeredProps {
   /** `hero` frames the scene like the 3D camera; `compact` is a self-contained glyph of the whole tear. */
@@ -39,10 +39,15 @@ function arcs(points: readonly RiftPoint[]) {
 export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
   const id = useId().replace(/:/g, '');
   const hero = size === 'hero';
-  const { layers, viewBox } = useMemo(() => {
-    const sheets = riftLayers(RIFT_LAYERS, { segments: hero ? 150 : 72, detail: hero ? 1 : 0.6 });
+  const { layers, viewBox, abyss } = useMemo(() => {
+    // The hero matches the 3D scene's sheets (same count, same soft tears); the compact glyph keeps
+    // the brand silhouette.
+    const sheets = hero
+      ? riftLayers(RIFT_HERO_LAYERS, { segments: 120, detail: RIFT_HERO_DETAIL, variation: RIFT_HERO_VARIATION })
+      : riftLayers(RIFT_LAYERS, { segments: 72, detail: 0.6 });
     const prepared = sheets.map((layer) => ({
       depth: layer.depth,
+      centre: layer.centre,
       size: layer.radius.y,
       hole: toPath(layer.points, 3),
       arcs: arcs(layer.points),
@@ -50,7 +55,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
     if (hero) {
       // Same vertical framing as the 3D camera; on wider Stages the sheets simply continue sideways.
       const halfW = FRAME_HALF * FRAME_ASPECT;
-      return { layers: prepared, viewBox: `${-halfW} ${-FRAME_HALF} ${halfW * 2} ${FRAME_HALF * 2}` };
+      return { layers: prepared, viewBox: `${-halfW} ${-FRAME_HALF} ${halfW * 2} ${FRAME_HALF * 2}`, abyss: prepared.at(-1) };
     }
     // Compact: the whole front tear, tightly framed.
     const front = sheets[0]?.points ?? [];
@@ -62,20 +67,32 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
     return {
       layers: prepared,
       viewBox: `${minX.toFixed(3)} ${minY.toFixed(3)} ${(Math.max(...xs) + pad - minX).toFixed(3)} ${(Math.max(...ys) + pad - minY).toFixed(3)}`,
+      abyss: undefined,
     };
   }, [hero]);
 
   const back = layers.toReversed();
   // A few dozen pixels wide, the compact glyph needs stronger light to read; the hero keeps its balance.
-  const boost = hero ? 1 : 1.9;
+  const boost = hero ? 1.6 : 1.9;
   return (
     <svg
       viewBox={viewBox}
       data-slot="rift-layered"
       preserveAspectRatio="xMidYMid meet"
       className={cn('size-full', hero && 'overflow-visible', className)}
+      // The hero centres its abyss where the frame asks (--rift-focus-x / -y), like the 3D camera; the
+      // sheets run far beyond the box, so the shifted picture still fills the frame.
+      style={hero ? { translate: 'calc((var(--rift-focus-x, 0.5) - 0.5) * 100%) calc((var(--rift-focus-y, 0.5) - 0.5) * 100%)' } : undefined}
     >
       <defs>
+        {abyss && (
+          // The bottom of the abyss: a deep teal glow behind every sheet (only seen through the holes).
+          <radialGradient id={`${id}-abyss`} gradientUnits="userSpaceOnUse" cx={abyss.centre.x} cy={-abyss.centre.y} r={abyss.size * 3}>
+            <stop offset="0" className="[stop-color:var(--rift-haze)]" stopOpacity={0.75} />
+            <stop offset="0.45" className="[stop-color:var(--rift-haze)]" stopOpacity={0.25} />
+            <stop offset="1" className="[stop-color:var(--rift-haze)]" stopOpacity={0} />
+          </radialGradient>
+        )}
         {layers.map((layer, k) => (
           <g key={k}>
             <clipPath id={`${id}-sheet-${k}`}>
@@ -90,6 +107,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
           </g>
         ))}
       </defs>
+      {abyss && <rect x={-30} y={-30} width={60} height={60} fill={`url(#${id}-abyss)`} />}
       {/* From the abyss outwards: each sheet covers everything behind it except what shows through its tear. */}
       {back.map((layer) => {
         const k = layers.indexOf(layer);
@@ -97,6 +115,10 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
         return (
           <g key={k} clipPath={`url(#${id}-sheet-${k})`}>
             <path d={SHEET + layer.hole} fillRule="evenodd" className="fill-stage" />
+            {hero && (
+              // Atmosphere: the farther the sheet, the more teal haze lies on it (depth, not black cut-outs).
+              <path d={SHEET + layer.hole} fillRule="evenodd" className="fill-rift-haze" fillOpacity={0.02 + 0.16 * layer.depth ** 1.4} />
+            )}
             <g className={cn(animated && 'animate-rift-breathe')} opacity={fade}>
               {/* Light spilling onto the sheet: stacked plain strokes (half of each is clipped away by the
                   sheet), a cheap stepped falloff instead of a large blur. */}
@@ -107,7 +129,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
                   className="fill-none stroke-rift-bloom"
                   strokeLinejoin="round"
                   strokeWidth={band * layer.size}
-                  strokeOpacity={hero ? 0.022 : 0.05}
+                  strokeOpacity={hero ? 0.03 : 0.05}
                 />
               ))}
               <g filter={k < BLURRED ? `url(#${id}-glow-${k})` : undefined}>

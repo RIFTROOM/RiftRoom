@@ -191,7 +191,7 @@ export const RenderMetrics: Story = {
       { timeout: 20_000 },
     );
     const info = JSON.parse(output.textContent ?? '{}') as { drawCalls: number; triangles: number };
-    // Budget: every torn sheet in one opaque mesh + 2 fog veils.
+    // Budget: every torn sheet in one opaque mesh + the abyss + every veil of mist in one mesh.
     await expect(info.drawCalls).toBeLessThanOrEqual(3);
     await expect(info.triangles).toBeLessThan(50_000);
   },

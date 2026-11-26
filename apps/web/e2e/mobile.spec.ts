@@ -17,6 +17,10 @@ for (const viewport of [
       const mini = page.getByRole('region', { name: 'Міні-плеєр' });
       await expect(mini).toBeVisible();
       await expect(page.getByRole('complementary', { name: 'Віджети' })).toBeHidden();
+      // The global Rift background fills the phone screen too (one instance, decorative).
+      const box = await page.locator('[data-slot="workspace-background"]').boundingBox();
+      expect([box?.width, box?.height]).toEqual([viewport.width, viewport.height]);
+      await expect(page.locator('[data-slot="rift"]')).toHaveCount(1);
       // The mini player drives the same playback session as the full surface.
       await mini.getByRole('button', { name: 'Відтворити' }).tap();
       await expect(mini.getByRole('button', { name: 'Пауза' })).toBeVisible();

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseOklch, type Oklch } from './contrast';
+import { contrastRatio, oklchToLinearSrgb, parseOklch, type Oklch } from './contrast';
 import { durations, easings } from '../motion/tokens';
 import { contrastRequirements, semanticColorTokens } from './index';
 
@@ -69,6 +69,37 @@ describe('semantic colour tokens (DESIGN §2.1–2.2, WCAG 2.2 AA)', () => {
   it('keeps surfaces ordered from darkest to lightest', () => {
     const lightness = ['--background', '--surface-1', '--surface-2', '--surface-3'].map((t) => colour(t).l);
     expect(lightness.toSorted((a, b) => a - b)).toEqual(lightness);
+  });
+});
+
+// CSS composites in gamma-encoded sRGB; WCAG luminance is computed from the result.
+const encode = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const luminanceOf = (rgb: number[]) => 0.2126 * (rgb[0] as number) + 0.7152 * (rgb[1] as number) + 0.0722 * (rgb[2] as number);
+const linear = (name: string) => oklchToLinearSrgb(colour(name)).map((c) => Math.min(1, Math.max(0, c)));
+
+const glassOver = (behind: string) => {
+  const alpha = Number.parseFloat(resolveToken('--rr-glass-opacity')) / 100;
+  const glass = linear('--surface-1').map(encode);
+  return linear(behind)
+    .map(encode)
+    .map((b, i) => decode(alpha * (glass[i] as number) + (1 - alpha) * b));
+};
+const contrastOn = (fg: string, behind: string) => {
+  const a = luminanceOf(linear(fg));
+  const b = luminanceOf(glassOver(behind));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
+
+describe('dark glass over the Infinite Rift (Stage 4 PR D2.5)', () => {
+  it.each(['--rift-glow', '--rift-core'])('text keeps WCAG AA on glass even over the brightest Rift light (%s), unblurred', (behind) => {
+    expect(contrastOn('--foreground', behind)).toBeGreaterThanOrEqual(4.5);
+    if (behind === '--rift-glow') expect(contrastOn('--muted-foreground', behind)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('glass is defined from surface-1 and the foreground, not from raw colours', () => {
+    expect(declarations.get('--glass')).toContain('var(--surface-1)');
+    expect(declarations.get('--glass-border')).toContain('var(--foreground)');
   });
 });
 
