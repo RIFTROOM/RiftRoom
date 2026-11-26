@@ -46,6 +46,7 @@ class SceneBoundary extends Component<{ fallback: ReactNode; onError: () => void
 }
 
 const NO_WEBGL: WebGLProbe = { supported: false, software: false };
+const EXPLICIT_WEBGL: WebGLProbe = { supported: true, software: false };
 
 /**
  * Probes WebGL without blocking rendering: asynchronously, off the main thread where possible, once
@@ -75,8 +76,11 @@ function RiftHero({
 }: Required<Pick<RiftProps, 'animated'>> & Pick<RiftProps, 'quality' | 'renderer' | 'onRenderInfo'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const active = useIsActive(containerRef);
-  const probed = useDeferredWebGLProbe(renderer === 'svg');
-  const probe: WebGLProbe | null = renderer === 'svg' ? NO_WEBGL : probed;
+  // Only quality="auto" needs to know the renderer (to choose 2.5D on software WebGL). An explicit
+  // quality asks for the 3D scene directly — no probe to wait for; if WebGL is missing or a context
+  // cannot be created, the scene's error boundary falls back to 2.5D.
+  const probed = useDeferredWebGLProbe(renderer === 'svg' || quality !== 'auto');
+  const probe: WebGLProbe | null = renderer === 'svg' ? NO_WEBGL : quality !== 'auto' ? EXPLICIT_WEBGL : probed;
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const level = quality === 'auto' ? autoQuality(probe?.software ?? false) : quality;

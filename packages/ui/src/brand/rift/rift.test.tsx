@@ -164,10 +164,11 @@ describe('<Rift>', () => {
     expect(sceneLoaded).not.toHaveBeenCalled();
     auto.unmount();
 
+    // Explicit quality: no probe to wait for — the 3D scene is requested right away.
     const explicit = render(<Rift variant="hero" quality="balanced" />);
     const forced = explicit.container.querySelector<HTMLElement>('[data-slot="rift"]');
-    await waitFor(() => expect(forced?.dataset.riftRenderer).toBe('webgl'));
-    expect(forced?.dataset.riftAnimated).toBe('false');
+    expect(forced?.dataset.riftRenderer).toBe('webgl');
+    expect(forced?.dataset.riftStatus).toBe('loading');
     getContext.mockRestore();
   });
 
