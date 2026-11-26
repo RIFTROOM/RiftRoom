@@ -19,9 +19,11 @@ const conversationList = (root: HTMLElement) => within(within(root).getByRole('l
 
 /** The demo adapter, observed: counts the port calls without changing the answers. */
 function spiedAdapters(): AppAdapters & { calls: { conversations: number; messages: string[] } } {
-  const { chatApi } = createDemoAdapters();
+  const demo = createDemoAdapters();
+  const { chatApi } = demo;
   const calls = { conversations: 0, messages: [] as string[] };
   return {
+    ...demo,
     calls,
     chatApi: {
       listConversations: () => {
@@ -147,8 +149,9 @@ describe('Chat module in the Workspace', () => {
 
   it('is isolated from Music: Chat actions leave the playback engine alone, Music moves leave the Chat state alone', async () => {
     const user = userEvent.setup();
-    const { app } = await renderApp('/');
-    const engine = app.dependencies.fakePlayback;
+    const adapters = createDemoAdapters();
+    const { app } = await renderApp('/', { adapters });
+    const engine = adapters.playbackSession;
     await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
     const playback = engine.getState();
     const subscribers = engine.subscriberCount;

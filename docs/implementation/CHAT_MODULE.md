@@ -148,7 +148,7 @@ main.tsx ──▶ createApp(config, { adapters: createDemoAdapters() })
 - **Чернетки й кеш повідомлень живуть у пам'яті** й не переживають перезавантаження сторінки (ADR-0006). Після перезавантаження deep link завантажує дані знову.
 - **Демо-адаптери підключаються статично** в `main.tsx`; єдина збірка — демо (`--mode demo`). MVP.md §4 п. 8 передбачає вибір набору адаптерів за конфігурацією збірки (динамічний імпорт). Це з'явиться разом із першим HTTP-адаптером: до того іншого набору немає, і production-збірка без демо падає на F9c, а не мовчки підключає демо.
 - `ChatRealtimePort`, сесія користувача (`SessionPort`), TanStack Query (`ConversationTimelinePort`) з цільової структури PROJECT_STRUCTURE §2.1 — пізніше, з backend.
-- **Music поки не модуль:** `app/workspace/MusicSurface.tsx` над `app/demo/workspace-preview.ts` і `FakePlaybackEngine`.
+- **Music поки не модуль:** `app/workspace/MusicSurface.tsx` над `app/demo/workspace-preview.ts` і `FakePlaybackEngine`. *(Виконано в PR D2 — [MUSIC_MODULE.md](MUSIC_MODULE.md).)*
 
 ## 10. Готовність до наступного PR
 

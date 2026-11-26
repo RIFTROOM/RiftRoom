@@ -1,12 +1,12 @@
 import { lazy } from 'react';
 import { MessageCircle, Music } from '@riftroom/ui';
 import { loadChatSurface } from '../../modules/chat';
+import { loadMusicSurfaces } from '../../modules/music';
 import type { DockableDefinition, DockableSurface } from '../../modules/workspace';
 
 /*
- * The dockable modules the composition root registers with the Workspace (ADR-0003). The Chat
- * surface comes from the Chat module (its public API); Music is still an app-level view over demo
- * data until its module exists. The Workspace only sees ids, routes and components — it never
+ * The dockable modules the composition root registers with the Workspace (ADR-0003). The
+ * surfaces come from the Chat and Music modules (their public APIs). The Workspace only sees ids, routes and components — it never
  * imports Chat or Music (rule F7).
  */
 
@@ -25,7 +25,7 @@ export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
 // (see preloadDockableSurfaces) — not after it has rendered — so the Dock never waits on a second
 // round of requests.
 const loadChat = loadChatSurface;
-const loadMusic = () => import('./MusicSurface');
+const loadMusic = loadMusicSurfaces;
 
 /** Starts loading every dockable surface; the Workspace route awaits it alongside its own view. */
 export const preloadDockableSurfaces = () => Promise.all([loadChat(), loadMusic()]);
