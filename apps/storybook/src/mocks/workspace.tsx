@@ -120,7 +120,7 @@ export function Wordmark() {
   return <span className="text-body font-light tracking-wordmark">RIFTROOM</span>;
 }
 
-/** The real Infinite Rift hero in the Stage `rift` slot (PR C). */
+/** The real Infinite Rift hero as the full-screen Workspace background (Stage 4 PR D2.5). */
 export function StageRift() {
   return <Rift variant="hero" />;
 }
@@ -222,6 +222,7 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
   const frame = (
     <WorkspaceFrame
       className={size ? 'h-full' : undefined}
+      background={<StageRift />}
       header={
         header === 'A' ? <WorkspaceHeader brand={<><BrandMark /><Wordmark /></>} actions={<HeaderActions />} /> : undefined
       }
@@ -239,7 +240,7 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
       }
       dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
       stage={
-        <WorkspaceStage label="Головна область" rift={<StageRift />}>
+        <WorkspaceStage label="Головна область">
           {surface === 'chat' ? chat('stage') : surface === 'music' ? music('stage') : undefined}
         </WorkspaceStage>
       }

@@ -14,7 +14,7 @@ export type RiftVariant = 'hero' | 'compact' | 'mark';
 export type RiftQuality = 'auto' | RiftQualityLevel;
 
 export interface RiftProps {
-  /** hero — the empty Workspace Stage; compact — Auth screens; mark — brand symbol. */
+  /** hero — the full-screen Workspace background; compact — Auth screens; mark — brand symbol. */
   variant?: RiftVariant;
   /** Hero only. `auto` picks a cheaper scene on low-power devices. */
   quality?: RiftQuality;
@@ -96,7 +96,9 @@ function RiftHero({
   const animated = requestedAnimation && probe !== null && !probe.software;
   const status = probe === null ? 'probing' : useWebGL ? (ready ? 'ready' : 'loading') : 'fallback';
 
-  const fallback = <RiftLayered size="hero" animated={animated} />;
+  // The full-screen 2.5D fallback never animates: re-rasterising a viewport of layered SVG every frame
+  // is exactly what a device without (fast) WebGL cannot afford, and nothing tells us it could.
+  const fallback = <RiftLayered size="hero" animated={false} />;
 
   return (
     <div
@@ -106,9 +108,10 @@ function RiftHero({
       data-rift-renderer={useWebGL ? 'webgl' : 'svg'}
       data-rift-status={status}
       data-rift-probe={renderer === 'svg' ? 'none' : quality !== 'auto' ? 'explicit' : (probe?.source ?? 'pending')}
-      data-rift-animated={animated ? 'true' : 'false'}
+      data-rift-animated={animated && useWebGL ? 'true' : 'false'}
+      data-rift-tier={useWebGL ? level : 'static'}
       data-rift-active={active ? 'true' : 'false'}
-      className="relative flex size-full items-center justify-center overflow-hidden bg-stage forced-colors:hidden"
+      className="pointer-events-none relative flex size-full items-center justify-center overflow-hidden bg-stage forced-colors:hidden"
     >
       {useWebGL ? (
         <SceneBoundary fallback={fallback} onError={() => setFailed(true)}>
@@ -128,6 +131,8 @@ function RiftHero({
       ) : (
         fallback
       )}
+      {/* Vignette and a readability scrim under the header — CSS only, drawn once. */}
+      <div data-slot="rift-vignette" className="rift-vignette absolute inset-0" />
     </div>
   );
 }

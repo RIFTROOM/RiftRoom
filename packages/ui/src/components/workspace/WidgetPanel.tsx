@@ -49,7 +49,7 @@ export function WidgetPanel({
       data-slot="widget"
       data-placement={placement}
       className={cn(
-        '@container/widget flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border bg-surface-1',
+        '@container/widget glass-surface flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border',
         placement === 'stage' ? 'gap-6 p-6 @3xl/widget:p-8' : 'gap-5 p-6',
         // On a narrow (mobile) Workspace the Stage surface goes edge to edge.
         placement === 'stage' && '@max-3xl/workspace:rounded-none @max-3xl/workspace:border-0 @max-3xl/workspace:p-4',

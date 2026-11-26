@@ -30,6 +30,8 @@
   /* Quiet cyan for counters / active indicators: a hint of the rift, never a glow. */
   --rr-color-neon-900: oklch(0.3 0.05 205);
   --rr-color-neon-200: oklch(0.9 0.06 200);
+  /* Deep teal haze of the abyss: the Rift's ambient light (never on UI elements). */
+  --rr-color-neon-950: oklch(0.36 0.065 195);
 
   /* Status colours: muted, never neon. */
   --rr-color-red-500: oklch(0.7 0.15 35);
@@ -66,6 +68,12 @@
   --rr-focus-ring-width: 2px;
   --rr-focus-ring-offset: 2px;
 
+  /* Dark glass (Stage 4 PR D2.5): panels over the global Infinite Rift. Opaque enough that muted text
+     keeps WCAG AA even over the brightest Rift glow (tokens.test.ts); the blur only softens what shows. */
+  --rr-glass-opacity: 92%;
+  --rr-glass-border-opacity: 9%;
+  --rr-glass-blur: 14px;
+
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
   --background: var(--rr-color-neutral-0);
   /* Empty Stage space around the Infinite Rift (D-2 C: same pure black as the app — no seam). */
@@ -92,6 +100,11 @@
   --rift-core: var(--rr-color-neon-100);
   --rift-glow: var(--rr-color-neon-500);
   --rift-bloom: var(--rr-color-neon-700);
+  --rift-haze: var(--rr-color-neon-950);
+  /* Panels over the Rift: surface-1 as dark glass, a hairline light border. The backdrop blur is
+     switched on by the Workspace frame only while the Rift renders on the GPU (--glass-backdrop). */
+  --glass: color-mix(in oklch, var(--surface-1) var(--rr-glass-opacity), transparent);
+  --glass-border: color-mix(in oklch, var(--foreground) var(--rr-glass-border-opacity), transparent);
 
   /* ---- shadcn/ui contract: names the generated components expect ---- */
   --card: var(--surface-1);

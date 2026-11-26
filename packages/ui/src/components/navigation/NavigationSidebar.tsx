@@ -185,8 +185,8 @@ export function NavigationSidebar({
         aria-label={label}
         data-slot="navigation-sidebar"
         className={cn(
-          'flex h-full w-[72px] flex-col items-center gap-2 rounded-xl border bg-surface-1/60 py-3',
-          '@max-3xl/workspace:h-auto @max-3xl/workspace:w-full @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around @max-3xl/workspace:rounded-none @max-3xl/workspace:border-x-0 @max-3xl/workspace:border-b-0 @max-3xl/workspace:bg-background @max-3xl/workspace:px-2 @max-3xl/workspace:py-1',
+          'glass-surface flex h-full w-[72px] flex-col items-center gap-2 rounded-xl border py-3',
+          '@max-3xl/workspace:h-auto @max-3xl/workspace:w-full @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around @max-3xl/workspace:rounded-none @max-3xl/workspace:border-x-0 @max-3xl/workspace:border-b-0 @max-3xl/workspace:px-2 @max-3xl/workspace:py-1',
           className,
         )}
       >

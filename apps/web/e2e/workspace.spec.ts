@@ -179,6 +179,9 @@ test.describe('reduced motion', () => {
     await openWorkspace(page, '/');
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
     await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveAttribute('data-rift-animated', 'false');
+    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).not.toHaveAttribute('data-rift-status', 'probing', { timeout: 15_000 });
+    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveAttribute('data-rift-animated', 'false');
+    await expect(page.locator('.animate-rift-breathe')).toHaveCount(0);
     await dock(page).getByRole('button', { name: 'Відкрити музику в головній області' }).click();
     await expect(stage(page).getByRole('heading', { name: 'Музика', exact: true })).toBeFocused();
   });

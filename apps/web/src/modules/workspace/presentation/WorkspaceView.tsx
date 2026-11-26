@@ -22,6 +22,11 @@ import { useWorkspaceContext, type DockableSurface } from './context';
 import { SurfaceFrame } from './SurfaceFrame';
 
 const HOME_ID = 'home';
+/**
+ * One element for the view's whole life: React bails out on the same element, so a Workspace
+ * re-render (a move, a navigation) never even re-renders the Rift.
+ */
+const RIFT_BACKGROUND = <Rift variant="hero" />;
 const footerItems: NavigationItem[] = [{ id: 'settings', label: 'Налаштування', icon: Settings, disabled: true }];
 
 /** The rail is router-agnostic: it renders our router's <Link> through `renderLink`. */
@@ -125,6 +130,10 @@ export function WorkspaceView() {
       {announcement}
     </output>
     <WorkspaceFrame
+      // The Infinite Rift is the background of the whole Workspace (Stage 4 PR D2.5): one instance for
+      // every Workspace route — the view stays mounted across /, /chat, /chat/:id and /music, so the
+      // Rift (and its WebGL context) is never re-created by navigation or by moving a module.
+      background={RIFT_BACKGROUND}
       header={
         <WorkspaceHeader brand={<Brand />} actions={<HeaderActions />}>
           <h1 className="sr-only">Робочий простір RIFTROOM</h1>
@@ -163,7 +172,7 @@ export function WorkspaceView() {
         </WorkspaceDock>
       }
       stage={
-        <WorkspaceStage label="Головна область" rift={<Rift variant="hero" />}>
+        <WorkspaceStage label="Головна область">
           {StageSurface && stageId !== null && layout.stage.kind === 'dockable' ? (
             <SurfaceFrame key={stageId} id={stageId} param={layout.stage.param}>
               <StageSurface

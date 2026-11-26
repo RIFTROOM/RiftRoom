@@ -1,7 +1,7 @@
 // React Three Fiber drives Three.js imperatively: the frame loop mutates scene objects, uniforms and
 // the camera outside React by design, which the React-Compiler immutability rule cannot model.
 /* oxlint-disable react/immutability */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeElements } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import {
@@ -15,6 +15,7 @@ import {
   RedFormat,
   RepeatWrapping,
   DoubleSide,
+  Float32BufferAttribute,
   PlaneGeometry,
   ShaderMaterial,
   type Camera,
@@ -23,9 +24,10 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { RiftQualityLevel, RiftRenderInfo } from '../brand/rift/types';
-import { CAMERA, RIFT_LAYERS, layerFrame, layerZ, perspectiveScale, riftLayers } from '../brand/rift/shape';
+import { CAMERA, RIFT_HERO_DETAIL, RIFT_HERO_LAYERS, RIFT_HERO_VARIATION, layerFrame, layerZ, perspectiveScale, riftLayers } from '../brand/rift/shape';
 import { oklchToLinearSrgb, parseOklch } from '../tokens/contrast';
-import { fogFragment, fogVertex, sheetFragment, sheetVertex } from './shaders';
+import { QUALITY, fovFor, parseFocus, pixelRatioFor, viewOffsetFor } from './frame';
+import { abyssFragment, abyssVertex, fogFragment, fogVertex, sheetFragment, sheetVertex } from './shaders';
 import { bakeNoise } from './noise';
 import { buildSheets } from './sheets';
 
@@ -58,18 +60,16 @@ export interface RiftHeroSceneProps {
   onSample?: (frame: RiftFrameSample) => void;
 }
 
-const QUALITY: Record<RiftQualityLevel, { segments: number; radial: number; dpr: [number, number]; fps: number }> = {
-  high: { segments: 260, radial: 12, dpr: [1, 1.75], fps: 30 },
-  balanced: { segments: 190, radial: 10, dpr: [1, 1.25], fps: 30 },
-  low: { segments: 130, radial: 8, dpr: [0.75, 1], fps: 24 },
-};
-
 /** Moment shown when the Rift is static (reduced motion): chosen for a balanced light distribution. */
 const STATIC_TIME = 37;
 const LOOK_AT_Z = -4;
-/** Below this aspect the camera widens its view so the tear still reads as a whole on tall Stages. */
-const NARROW_ASPECT = 1.3;
-const MAX_FOV = 54;
+/** Veils of mist between the sheets: depth (0 front … 1 far) and strength. */
+const VEILS: readonly [number, number][] = [
+  [0.3, 0.016],
+  [0.5, 0.02],
+  [0.7, 0.018],
+  [0.88, 0.014],
+];
 
 /** Token colours (CSS oklch) → linear RGB for the shaders, so the Rift follows the design system. */
 function tokenColour(name: string, fallback: [number, number, number]) {
@@ -83,7 +83,7 @@ function tokenColour(name: string, fallback: [number, number, number]) {
 }
 
 function sheetGeometry(segments: number, radial: number) {
-  const data = buildSheets(riftLayers(RIFT_LAYERS, { segments, detail: 1 }), { radial });
+  const data = buildSheets(riftLayers(RIFT_HERO_LAYERS, { segments, detail: RIFT_HERO_DETAIL, variation: RIFT_HERO_VARIATION }), { radial });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(data.positions, 3));
   geometry.setAttribute('aEdge', new BufferAttribute(data.edge, 1));
@@ -94,13 +94,6 @@ function sheetGeometry(segments: number, radial: number) {
   geometry.setIndex(new BufferAttribute(data.index, 1));
   geometry.computeVertexNormals();
   return geometry;
-}
-
-/** Vertical field of view for a frame aspect: narrow (portrait) Stages see a wider slice of the scene. */
-function fovFor(aspect: number) {
-  if (aspect >= NARROW_ASPECT) return CAMERA.fov;
-  const half = Math.atan((Math.tan((CAMERA.fov * Math.PI) / 360) * NARROW_ASPECT) / aspect);
-  return Math.min(MAX_FOV, (half * 360) / Math.PI);
 }
 
 function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHeroSceneProps, 'onContextLost'>) {
@@ -114,6 +107,7 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
     const core = tokenColour('--rift-core', [0.92, 0.98, 1]);
     const glow = tokenColour('--rift-glow', [0.25, 0.75, 0.85]);
     const bloom = tokenColour('--rift-bloom', [0.1, 0.45, 0.6]);
+    const haze = tokenColour('--rift-haze', [0.02, 0.06, 0.065]);
     const time = { value: STATIC_TIME };
     const baked = bakeNoise();
     const noise = new DataTexture(baked.data, baked.size, baked.size, RedFormat);
@@ -137,34 +131,67 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
         uCore: { value: core },
         uGlow: { value: glow },
         uBloom: { value: bloom },
+        uHaze: { value: haze },
       },
     });
-    const fogMaterial = (strength: number) =>
-      new ShaderMaterial({
-        vertexShader: fogVertex,
-        fragmentShader: fogFragment,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { ...noiseUniforms, uTime: time, uColour: { value: glow }, uStrength: { value: strength } },
-      });
-    // Veils hang between the deeper sheets, around the axis of the abyss.
-    const veil = (depth: number, strength: number) => {
+    // Every veil in one mesh (one draw call): quads at their depths, strength per vertex.
+    const veils = new BufferGeometry();
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const strength: number[] = [];
+    const seeds: number[] = [];
+    const index: number[] = [];
+    VEILS.forEach(([depth, amount], k) => {
       const { centre, radius } = layerFrame(depth);
-      const z = layerZ(depth);
+      const z = layerZ(depth) + 0.05;
       const scale = perspectiveScale(z);
-      return {
-        geometry: new PlaneGeometry((radius.x * 2.2) / scale, (radius.y * 2.2) / scale),
-        material: fogMaterial(strength),
-        position: [centre.x / scale, centre.y / scale, z] as [number, number, number],
-      };
+      const hx = (radius.x * 1.25) / scale;
+      const hy = (radius.y * 1.25) / scale;
+      const cx = centre.x / scale;
+      const cy = centre.y / scale;
+      const base = k * 4;
+      positions.push(cx - hx, cy - hy, z, cx + hx, cy - hy, z, cx - hx, cy + hy, z, cx + hx, cy + hy, z);
+      uvs.push(0, 0, 1, 0, 0, 1, 1, 1);
+      for (let i = 0; i < 4; i++) {
+        strength.push(amount);
+        seeds.push(k * 3.7);
+      }
+      index.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+    });
+    veils.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    veils.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+    veils.setAttribute('aStrength', new Float32BufferAttribute(strength, 1));
+    veils.setAttribute('aSeed', new Float32BufferAttribute(seeds, 1));
+    veils.setIndex(index);
+    const veilMaterial = new ShaderMaterial({
+      vertexShader: fogVertex,
+      fragmentShader: fogFragment,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { ...noiseUniforms, uTime: time, uColour: { value: glow } },
+    });
+
+    // The bottom of the abyss, behind the farthest sheet (only visible through its hole).
+    const far = layerFrame(1);
+    const abyssZ = layerZ(1) - 3;
+    const abyssScale = perspectiveScale(abyssZ);
+    const abyss = {
+      geometry: new PlaneGeometry((far.radius.x * 5) / abyssScale, (far.radius.y * 5) / abyssScale),
+      material: new ShaderMaterial({
+        vertexShader: abyssVertex,
+        fragmentShader: abyssFragment,
+        uniforms: { ...noiseUniforms, uTime: time, uHaze: { value: haze }, uBloom: { value: bloom } },
+      }),
+      position: [far.centre.x / abyssScale, far.centre.y / abyssScale, abyssZ] as [number, number, number],
     };
 
     return {
       time,
       noise,
       sheets: { geometry: sheetGeometry(settings.segments, settings.radial), material: sheetMaterial },
-      fog: [veil(0.42, 0.018), veil(0.78, 0.012)],
+      abyss,
+      veils: { geometry: veils, material: veilMaterial },
     };
   }, [settings.segments, settings.radial]);
 
@@ -175,7 +202,7 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
   // Free GPU resources on unmount / quality change (R3F disposes the renderer itself).
   useEffect(
     () => () => {
-      for (const part of [assets.sheets, ...assets.fog]) {
+      for (const part of [assets.sheets, assets.abyss, assets.veils]) {
         part.geometry.dispose();
         part.material.dispose();
       }
@@ -184,16 +211,19 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
     [assets],
   );
 
-  // Resize: keep the whole tear readable on narrow Stages.
+  // Resize: keep the whole tear readable on narrow frames and centre the abyss where the frame asks
+  // (--rift-focus-x / -y, e.g. the middle of the Workspace Stage) — a screen-space view offset.
   useEffect(() => {
     const perspective = camera as PerspectiveCamera;
-    const fov = fovFor(size.width / Math.max(1, size.height));
-    if (Math.abs(perspective.fov - fov) > 0.01) {
-      perspective.fov = fov;
-      perspective.updateProjectionMatrix();
-    }
+    const style = getComputedStyle(gl.domElement);
+    const focus = { x: parseFocus(style.getPropertyValue('--rift-focus-x')), y: parseFocus(style.getPropertyValue('--rift-focus-y')) };
+    const offset = viewOffsetFor(size.width, size.height, focus);
+    perspective.fov = fovFor(size.width / Math.max(1, size.height));
+    if (offset.x === 0 && offset.y === 0) perspective.clearViewOffset();
+    else perspective.setViewOffset(size.width, size.height, offset.x, offset.y, size.width, size.height);
+    perspective.updateProjectionMatrix();
     invalidate();
-  }, [camera, size.width, size.height, invalidate]);
+  }, [camera, gl, size.width, size.height, invalidate]);
 
   // Frame driver: throttled to `fps` while animated and visible; otherwise frames on demand only.
   useEffect(() => {
@@ -244,8 +274,8 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
     // Very restrained breathing of the light (±4 %).
     uniforms.uBreath!.value = 1 + (animated ? 0.04 * Math.sin(t * 0.33) : 0);
     // Very slow parallax: the sheets at different depths slide against each other.
-    camera.position.x = animated ? 0.09 * Math.sin(t * 0.055) : 0;
-    camera.position.y = animated ? 0.05 * Math.sin(t * 0.043 + 1.3) : 0;
+    camera.position.x = animated ? 0.11 * Math.sin(t * 0.05) : 0;
+    camera.position.y = animated ? 0.06 * Math.sin(t * 0.041 + 1.3) : 0;
     camera.lookAt(0, 0, LOOK_AT_Z);
 
     frames.current += 1;
@@ -265,45 +295,68 @@ function RiftWorld({ quality, animated, active, onReady, onSample }: Omit<RiftHe
 
   return (
     <>
-      <mesh geometry={assets.sheets.geometry} material={assets.sheets.material} />
-      {assets.fog.map((veil) => (
-        <mesh key={veil.position[2]} geometry={veil.geometry} material={veil.material} position={veil.position} renderOrder={1} />
-      ))}
+      {/* Opaque front to back (early-z), then the abyss behind everything, then the additive veils. */}
+      <mesh geometry={assets.sheets.geometry} material={assets.sheets.material} renderOrder={0} />
+      <mesh geometry={assets.abyss.geometry} material={assets.abyss.material} position={assets.abyss.position} renderOrder={1} />
+      <mesh geometry={assets.veils.geometry} material={assets.veils.material} renderOrder={2} />
     </>
   );
 }
 
+/** Size of an element in CSS px, kept current (the canvas fills its container). */
+function useElementSize(ref: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const update = () => setSize((previous) => (previous.width === element.clientWidth && previous.height === element.clientHeight ? previous : { width: element.clientWidth, height: element.clientHeight }));
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
 /**
- * The Infinite Rift hero (Torn Reality): a perspective view through a stack of torn sheets of black
- * reality into the abyss — one draw call for every sheet, plus two fog veils. Rendered on demand
- * (≤ 30 fps while animated, two frames when static), paused while
- * inactive. Lazy-loaded by <Rift variant="hero"> — never import it from the main entry.
+ * The Infinite Rift hero (Stage 4 PR D2.5): a perspective view down a tunnel of torn, smoky sheets of
+ * reality into a teal-lit abyss. Three draw calls — every sheet in one mesh, the abyss, the veils of
+ * mist. Rendered on demand (≤ 30 fps while animated, two frames when static), paused while inactive;
+ * the pixel ratio follows a per-tier pixel budget, so a full-screen background stays cheap.
+ * Lazy-loaded by <Rift variant="hero"> — never import it from the main entry.
  */
 export default function RiftHeroScene({ quality, animated, active, onReady, onContextLost, onSample }: RiftHeroSceneProps) {
   const settings = QUALITY[quality];
-  // [min, max] is clamped to the device pixel ratio by R3F: a 1× screen never renders at 1.75×.
-  const [dpr, setDpr] = useState<number | [number, number]>(settings.dpr);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { width, height } = useElementSize(containerRef);
+  // Adaptive quality: if the device cannot keep up, render fewer pixels.
+  const [decline, setDecline] = useState(1);
+  const deviceDpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  const dpr = pixelRatioFor(width, height, deviceDpr, settings, decline);
   return (
-    <div className="absolute inset-0">
-    <Canvas
-      flat
-      dpr={dpr}
-      frameloop="demand"
-      gl={{ antialias: quality !== 'low', alpha: false, stencil: false, powerPreference: 'high-performance' }}
-      camera={{ fov: CAMERA.fov, near: 0.1, far: 60, position: [0, 0, CAMERA.distance] }}
-      onCreated={({ gl, camera }) => {
-        gl.setClearColor('#000000', 1);
-        camera.lookAt(0, 0, LOOK_AT_Z);
-        gl.domElement.addEventListener('webglcontextlost', (event: Event) => {
-          event.preventDefault();
-          onContextLost?.();
-        });
-      }}
-    >
-      {/* Adaptive quality: drop the pixel ratio if the device cannot keep up. */}
-      <PerformanceMonitor onDecline={() => setDpr([Math.min(settings.dpr[0], window.devicePixelRatio || 1), settings.dpr[0]])} />
-      <RiftWorld quality={quality} animated={animated} active={active} onReady={onReady} onSample={onSample} />
-    </Canvas>
+    <div ref={containerRef} className="pointer-events-none absolute inset-0">
+      <Canvas
+        flat
+        dpr={dpr}
+        frameloop="demand"
+        // A decorative background: with an external event source R3F sets its own wrapper to
+        // pointer-events: none, and the source (our container) takes none either — nothing is hit.
+        eventSource={containerRef as RefObject<HTMLElement>}
+        gl={{ antialias: settings.antialias, alpha: false, stencil: false, powerPreference: 'high-performance' }}
+        camera={{ fov: CAMERA.fov, near: 0.1, far: 60, position: [0, 0, CAMERA.distance] }}
+        onCreated={({ gl, camera }) => {
+          gl.setClearColor('#000000', 1);
+          camera.lookAt(0, 0, LOOK_AT_Z);
+          gl.domElement.addEventListener('webglcontextlost', (event: Event) => {
+            event.preventDefault();
+            onContextLost?.();
+          });
+        }}
+      >
+        <PerformanceMonitor onDecline={() => setDecline((value) => Math.max(0.5, value * 0.75))} />
+        <RiftWorld quality={quality} animated={animated} active={active} onReady={onReady} onSample={onSample} />
+      </Canvas>
     </div>
   );
 }

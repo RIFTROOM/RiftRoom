@@ -33,6 +33,7 @@ export const semanticColorTokens: readonly ColorTokenInfo[] = [
   { name: '--rift-core', utility: 'rift-core', role: 'Ядро розлому (лише Rift / бренд)' },
   { name: '--rift-glow', utility: 'rift-glow', role: 'Світіння розлому' },
   { name: '--rift-bloom', utility: 'rift-bloom', role: 'Розсіювання розлому' },
+  { name: '--rift-haze', utility: 'rift-haze', role: 'Атмосферний серпанок глибини розлому (лише Rift)' },
 ];
 
 /** Foreground / background pairs that must meet WCAG 2.2 AA (mirrors tokens.test.ts). */
