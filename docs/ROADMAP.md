@@ -198,8 +198,10 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 |---|---|
 | 4.1 | **реалізовано (PR A, `feat/mvp-web-app-foundation`), очікує review:** `createApp` + типізовані `AppDependencies` (DI через композицію, `dispose()`), `AppProviders`, межі помилок, React Router 8.5.2 (data mode): `/`, `/login`, `/register` (presentation-only), `*`; усі екрани lazy; доступність маршрутизації (title, фокус, `aria-live`); `platform/http` (+ in-memory fetch), `platform/storage`; Workspace із компонентів `@riftroom/ui` і Infinite Rift на демо-даних; правило L8 — [WEB_FOUNDATION.md](implementation/WEB_FOUNDATION.md) |
 | 4.2 | **реалізовано (PR B, `feat/mvp-workspace-domain`), очікує review:** перший модуль `modules/workspace` (domain `computeLayout` + інваріанти, use cases, `SurfaceNavigatorPort` над React Router, `LayoutPreferencesPort` над `KeyValueStorage`, versioned preferences), маршрути `/chat`, `/chat/:conversationId`, `/music`; WS-1…WS-6, WS-8 на демо-даних; правила F2, F3b, F7, F9, L4, L7 — [WORKSPACE_DOMAIN.md](implementation/WORKSPACE_DOMAIN.md) |
-| 4.3 | частково: реєстр dockable-дескрипторів (`DockableDefinition` + `DockableSurface`) і три `placement`; самих модулів Chat / Music ще немає — поверхні в `app/workspace/` над демо-даними |
-| 4.4–4.7 | не почато (PR C — спайк стабільних екземплярів і анімації, ADR-0006; потім клавіатурні переміщення, Auth, адаптивність) |
+| 4.3 | частково: реєстр dockable-дескрипторів (`DockableDefinition` + `DockableSurface`) і три `placement`; самих модулів Chat / Music ще немає — поверхні в `app/workspace/` над демо-даними (з PR C — `ChatSession` і `FakePlaybackEngine` поза React) |
+| 4.4 | **реалізовано (PR C, `feat/mvp-stable-docking`), очікує review:** спайк A-2 виміряно в Chrome. Обрано «стан поза React» замість portal host; анімації переходу немає до рішення D-8 (View Transitions перевірено: у поточній синхронізації морфінгу немає) — [ADR-0006](decisions/0006-stable-docking.md), [STABLE_DOCKING.md](implementation/STABLE_DOCKING.md) |
+| 4.5 | **реалізовано (PR C):** переміщення кнопками, рейкою й історією браузера; фокус на заголовок модуля в новому місці, `aria-live`; чернетки, пошук, стан Music і прокрутка зберігаються; FakePlaybackEngine поза React доводить незмінність життєвого циклу; Playwright E2E у CI. Скорочення — ні (D-4 не затверджено) |
+| 4.6–4.7 | не почато (Auth на fake `AuthApiPort`; адаптивність за D-9) |
 
 Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не закрито; PR A від нього не залежить (CSP у web не змінювався).
 

@@ -1,10 +1,10 @@
-import { Component, lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 import { autoQuality, useIsActive, usePrefersReducedMotion } from './environment';
 import { RiftLayered } from './RiftLayered';
 import { RiftMark } from './RiftMark';
 import type { RiftQualityLevel, RiftRenderInfo } from './types';
-import { probeWebGL } from './webgl';
+import { probeWebGLAsync, type WebGLProbe } from './webgl';
 
 // The only bridge to Three.js: a dynamic import, so the 3D stack lands in its own chunk and is
 // fetched only when a hero Rift is actually rendered with WebGL available.
@@ -45,20 +45,56 @@ class SceneBoundary extends Component<{ fallback: ReactNode; onError: () => void
   }
 }
 
+const NO_WEBGL: WebGLProbe = { supported: false, software: false };
+const EXPLICIT_WEBGL: WebGLProbe = { supported: true, software: false };
+
+/**
+ * Probes WebGL without blocking rendering: asynchronously, off the main thread where possible, once
+ * per page (see probeWebGLAsync). On software renderers a probe context alone costs seconds.
+ * Until the probe answers, the 2.5D Rift is shown (status `probing`).
+ */
+function useDeferredWebGLProbe(skip: boolean): WebGLProbe | null {
+  const [probe, setProbe] = useState<WebGLProbe | null>(null);
+  useEffect(() => {
+    if (skip) return;
+    let cancelled = false;
+    void probeWebGLAsync().then((result) => {
+      if (!cancelled) setProbe(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [skip]);
+  return probe;
+}
+
 function RiftHero({
   quality = 'auto',
-  animated,
+  animated: requestedAnimation,
   renderer = 'auto',
   onRenderInfo,
 }: Required<Pick<RiftProps, 'animated'>> & Pick<RiftProps, 'quality' | 'renderer' | 'onRenderInfo'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const active = useIsActive(containerRef);
-  const probe = useMemo(() => (renderer === 'svg' ? { supported: false, software: false } : probeWebGL()), [renderer]);
-  const webgl = probe.supported;
+  // Only quality="auto" needs to know the renderer (to choose 2.5D on software WebGL). An explicit
+  // quality asks for the 3D scene directly — no probe to wait for; if WebGL is missing or a context
+  // cannot be created, the scene's error boundary falls back to 2.5D.
+  const probed = useDeferredWebGLProbe(renderer === 'svg' || quality !== 'auto');
+  const probe: WebGLProbe | null = renderer === 'svg' ? NO_WEBGL : quality !== 'auto' ? EXPLICIT_WEBGL : probed;
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  const level = quality === 'auto' ? autoQuality(probe.software) : quality;
-  const useWebGL = webgl && !failed;
+  const level = quality === 'auto' ? autoQuality(probe?.software ?? false) : quality;
+  // Software WebGL (no GPU — SwiftShader, llvmpipe) renders on the CPU: creating a context alone costs
+  // ~1.3 s and the 3D scene ~2.6 s more, every animated frame stalls the main thread (measured under
+  // SwiftShader). With `quality="auto"` such devices get the 2.5D Rift — same silhouette — and no 3D
+  // chunk; an explicit quality still requests the 3D scene.
+  const softwareAuto = quality === 'auto' && probe?.software === true;
+  const useWebGL = probe !== null && probe.supported && !failed && !softwareAuto;
+  // Motion starts only once the renderer is known to be hardware (or WebGL is absent): while probing
+  // — seconds on a software renderer — the breathing 2.5D layers would be re-rasterised on the CPU
+  // every frame (measured: ~117 ms frames under SwiftShader).
+  const animated = requestedAnimation && probe !== null && !probe.software;
+  const status = probe === null ? 'probing' : useWebGL ? (ready ? 'ready' : 'loading') : 'fallback';
 
   const fallback = <RiftLayered size="hero" animated={animated} />;
 
@@ -68,7 +104,8 @@ function RiftHero({
       data-slot="rift"
       data-rift-variant="hero"
       data-rift-renderer={useWebGL ? 'webgl' : 'svg'}
-      data-rift-status={useWebGL ? (ready ? 'ready' : 'loading') : 'fallback'}
+      data-rift-status={status}
+      data-rift-probe={renderer === 'svg' ? 'none' : quality !== 'auto' ? 'explicit' : (probe?.source ?? 'pending')}
       data-rift-animated={animated ? 'true' : 'false'}
       data-rift-active={active ? 'true' : 'false'}
       className="relative flex size-full items-center justify-center overflow-hidden bg-stage forced-colors:hidden"

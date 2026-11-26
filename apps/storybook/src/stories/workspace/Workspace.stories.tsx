@@ -25,7 +25,7 @@ const riftSettled = (root: HTMLElement) =>
   waitFor(
     () => {
       const status = root.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftStatus;
-      if (!status || status === 'loading') throw new Error('Rift not ready');
+      if (!status || status === 'loading' || status === 'probing') throw new Error('Rift not ready');
       return status;
     },
     { timeout: 20_000 },
@@ -36,7 +36,10 @@ export const EmptyStage: Story = {
   name: 'Empty Stage with Rift',
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('main', { name: 'Головна область' })).toHaveAttribute('data-mode', 'empty');
-    await expect(await riftSettled(canvasElement)).toBe('ready');
+    // quality="auto" (as in the app): the 3D scene on a GPU, the static 2.5D Rift on software WebGL (CI).
+    const status = await riftSettled(canvasElement);
+    const hero = canvasElement.querySelector<HTMLElement>('[data-slot="rift"]') as HTMLElement;
+    await expect(status).toBe(hero.dataset.riftRenderer === 'webgl' ? 'ready' : 'fallback');
     // The Rift is behind the UI: header, navigation and Dock stay on top and clickable.
     const rift = canvasElement.querySelector('[data-slot="workspace-stage-rift"]') as HTMLElement;
     await expect(getComputedStyle(rift).pointerEvents).toBe('none');

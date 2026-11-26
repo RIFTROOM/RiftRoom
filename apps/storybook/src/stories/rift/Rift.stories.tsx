@@ -17,7 +17,7 @@ const settled = (root: HTMLElement) =>
   waitFor(
     () => {
       const status = rift(root).dataset.riftStatus;
-      if (status === 'loading') throw new Error('Rift still loading');
+      if (status === 'loading' || status === 'probing') throw new Error('Rift still loading');
       return status;
     },
     { timeout: 20_000 },
@@ -27,7 +27,9 @@ const meta = {
   title: 'Rift/Rift',
   component: Rift,
   parameters: { layout: 'fullscreen' },
-  args: { variant: 'hero' },
+  // An explicit quality requests the 3D scene even on software WebGL (CI has no GPU), so these stories
+  // keep testing the WebGL path; `quality="auto"` on a software renderer shows the 2.5D Rift instead.
+  args: { variant: 'hero', quality: 'balanced' },
 } satisfies Meta<typeof Rift>;
 
 export default meta;

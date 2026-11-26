@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useStore } from 'zustand';
 import {
@@ -19,6 +19,7 @@ import {
   type NavigationLinkRenderProps,
 } from '@riftroom/ui';
 import { useWorkspaceContext, type DockableSurface } from './context';
+import { SurfaceFrame } from './SurfaceFrame';
 
 const HOME_ID = 'home';
 const footerItems: NavigationItem[] = [{ id: 'settings', label: 'Налаштування', icon: Settings, disabled: true }];
@@ -68,8 +69,10 @@ function HeaderActions() {
  * Workspace module computed — `layout` from the module store, derived from the URL — and wires
  * the move actions to its use cases. Which module sits where is never decided here.
  *
- * Moving a module between Dock and Stage is a plain re-render into another container (the module
- * remounts); keeping component instances alive across the move is Stage 4 PR C.
+ * Moving a module between Dock and Stage re-renders it into the other container: it remounts by
+ * design (ADR-0006). What must survive lives outside React — module stores, the URL, and the
+ * Workspace SurfaceMemory (scroll); focus is moved explicitly to the module's heading in its new
+ * place and the move is announced (DESIGN §6).
  */
 export function WorkspaceView() {
   const { workspace, surfaces, notice } = useWorkspaceContext();
@@ -79,6 +82,27 @@ export function WorkspaceView() {
   const { useCases } = workspace;
   const surfaceFor = (id: string): DockableSurface | undefined => surfaces.find((surface) => surface.id === id);
   const stageId = layout.stage.kind === 'dockable' ? layout.stage.id : null;
+  const frameRef = useRef<HTMLDivElement>(null);
+
+  // The last move, derived while rendering (no effect → no extra render): from → to of the Stage.
+  const [trackedStage, setTrackedStage] = useState(stageId);
+  const [move, setMove] = useState<{ readonly from: string | null; readonly to: string | null } | null>(null);
+  if (trackedStage !== stageId) {
+    setTrackedStage(stageId);
+    setMove({ from: trackedStage, to: stageId });
+  }
+
+  // Focus follows the module that moved: its heading in the Stage when it opened there, its
+  // heading back in the Dock when it returned (DESIGN §6). Never on first load.
+  useEffect(() => {
+    if (!move) return;
+    const target = move.to ?? move.from;
+    const surface = frameRef.current?.querySelector<HTMLElement>(`[data-dockable-surface="${target}"]`);
+    const heading = surface?.querySelector<HTMLElement>('h2') ?? frameRef.current?.querySelector<HTMLElement>('main');
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }, [move]);
 
   const navItems: NavigationItem[] = [
     { id: HOME_ID, label: 'Головна', icon: House, href: '/' },
@@ -93,8 +117,13 @@ export function WorkspaceView() {
   const StageSurface = stageSurface?.Surface;
   const mini = surfaces.find((surface) => surface.Mini && surface.id !== stageId);
   const Mini = mini?.Mini;
+  const announcement = move ? announce(move, surfaceFor) : '';
 
   return (
+    <div ref={frameRef} className="contents">
+    <output aria-live="polite" aria-atomic="true" className="sr-only" data-testid="workspace-announcer">
+      {announcement}
+    </output>
     <WorkspaceFrame
       header={
         <WorkspaceHeader brand={<Brand />} actions={<HeaderActions />}>
@@ -125,9 +154,9 @@ export function WorkspaceView() {
             const { Surface } = surface;
             return (
               <WorkspaceDockItem key={slot.id} size={slot.placement === 'dock-shared' ? surface.dockSize : 'flexible'}>
-                <Suspense fallback={null}>
+                <SurfaceFrame id={slot.id} param={null}>
                   <Surface placement={slot.placement} param={null} onOpenInStage={(param) => useCases.openInStage(slot.id, param)} />
-                </Suspense>
+                </SurfaceFrame>
               </WorkspaceDockItem>
             );
           })}
@@ -136,15 +165,14 @@ export function WorkspaceView() {
       stage={
         <WorkspaceStage label="Головна область" rift={<Rift variant="hero" />}>
           {StageSurface && stageId !== null && layout.stage.kind === 'dockable' ? (
-            <Suspense fallback={null}>
+            <SurfaceFrame key={stageId} id={stageId} param={layout.stage.param}>
               <StageSurface
-                key={stageId}
                 placement="stage"
                 param={layout.stage.param}
                 onOpenInStage={(param) => useCases.openInStage(stageId, param)}
                 onReturnToDock={() => useCases.returnToDock(stageId)}
               />
-            </Suspense>
+            </SurfaceFrame>
           ) : undefined}
         </WorkspaceStage>
       }
@@ -156,5 +184,13 @@ export function WorkspaceView() {
         ) : undefined
       }
     />
+    </div>
   );
+}
+
+/** "Музику відкрито в головній області. Чат повернуто на бічну панель." */
+function announce(move: { from: string | null; to: string | null }, surfaceFor: (id: string) => DockableSurface | undefined): string {
+  const opened = move.to === null ? undefined : surfaceFor(move.to)?.announcements.opened;
+  const returned = move.from === null ? undefined : surfaceFor(move.from)?.announcements.returned;
+  return [opened, returned].filter(Boolean).join('. ');
 }

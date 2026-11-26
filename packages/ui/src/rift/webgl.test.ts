@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detectWebGL } from './webgl';
-import { probeWebGL } from '../brand/rift/webgl';
+import { probeWebGL, probeWebGLAsync, resetWebGLProbeCache } from '../brand/rift/webgl';
 import { autoQuality } from '../brand/rift/environment';
 
 const canvasWith = (contexts: Record<string, unknown>) => () => ({
@@ -67,5 +67,59 @@ describe('probeWebGL', () => {
 describe('autoQuality', () => {
   it('always picks the cheapest scene on a software renderer', () => {
     expect(autoQuality(true)).toBe('low');
+  });
+});
+
+/** A Worker stand-in that answers `reply` (or never, for `null`). */
+const fakeWorker = (reply: object | null) =>
+  class {
+    private listeners: Record<string, ((event: { data: unknown }) => void)[]> = {};
+    addEventListener(type: string, listener: (event: { data: unknown }) => void) {
+      (this.listeners[type] ??= []).push(listener);
+    }
+    postMessage() {
+      if (reply) queueMicrotask(() => this.listeners.message?.forEach((listener) => listener({ data: reply })));
+    }
+    terminate() {}
+  };
+
+describe('probeWebGLAsync — never blocks the main thread where a worker exists', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    resetWebGLProbeCache();
+  });
+
+  it('uses the worker answer, once per page', async () => {
+    vi.stubGlobal('OffscreenCanvas', vi.fn());
+    vi.stubGlobal('Worker', fakeWorker({ supported: true, software: false }));
+    const first = probeWebGLAsync();
+    expect(probeWebGLAsync()).toBe(first);
+    await expect(first).resolves.toEqual({ supported: true, software: false, source: 'worker' });
+  });
+
+  it('a worker that cannot tell (no WebGL in workers) means "treat as software" — no main-thread probe', async () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    vi.stubGlobal('OffscreenCanvas', vi.fn());
+    vi.stubGlobal('Worker', fakeWorker({ supported: false, software: false, unavailable: true }));
+    await expect(probeWebGLAsync()).resolves.toEqual({ supported: true, software: true, source: 'inconclusive' });
+    expect(getContext).not.toHaveBeenCalled();
+    getContext.mockRestore();
+  });
+
+  it('a worker that never answers times out to "treat as software"', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('OffscreenCanvas', vi.fn());
+    vi.stubGlobal('Worker', fakeWorker(null));
+    const result = probeWebGLAsync();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(result).resolves.toEqual({ supported: true, software: true, source: 'inconclusive' });
+  });
+
+  it('without Worker / OffscreenCanvas it probes on the main thread, after the current task', async () => {
+    vi.stubGlobal('Worker', undefined);
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await expect(probeWebGLAsync()).resolves.toEqual({ supported: false, software: false, source: 'main-thread' });
+    getContext.mockRestore();
   });
 });

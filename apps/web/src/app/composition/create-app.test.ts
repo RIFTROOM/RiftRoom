@@ -11,7 +11,7 @@ const memory = { kind: 'memory' } as const;
 describe('createApp — composition root', () => {
   it('assembles typed dependencies and a router once', () => {
     const app = createApp({ apiBaseUrl: '' }, { history: memory });
-    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'http', 'storage', 'workspace', 'workspacePreview']);
+    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'chatSession', 'fakePlayback', 'http', 'storage', 'workspace', 'workspacePreview']);
     expect(app.dependencies.workspacePreview.conversations.length).toBeGreaterThan(0);
     expect(app.router.state.location.pathname).toBe('/');
     app.dispose();

@@ -14,6 +14,8 @@ export interface WorkspaceUseCaseDeps {
   readonly store: WorkspaceStore;
   readonly navigator: SurfaceNavigatorPort;
   readonly preferences: LayoutPreferencesPort;
+  /** Called by resetLayout (e.g. to forget remembered view state). */
+  readonly onReset?: () => void;
 }
 
 export type OpenError = TransitionError | 'unroutable';
@@ -23,7 +25,7 @@ export type OpenError = TransitionError | 'unroutable';
  * never touch React, the router or storage directly. The layout itself only changes in
  * `syncWithNavigation` — i.e. always as a consequence of the URL.
  */
-export function createWorkspaceUseCases({ registry, store, navigator, preferences }: WorkspaceUseCaseDeps) {
+export function createWorkspaceUseCases({ registry, store, navigator, preferences, onReset }: WorkspaceUseCaseDeps) {
   /** URL → surface → layout; remembers where a module was opened. Unknown paths keep the last valid layout. */
   function syncWithNavigation(path: string = navigator.currentPath()): void {
     const surface = parseSurfacePath(path, registry);
@@ -94,6 +96,7 @@ export function createWorkspaceUseCases({ registry, store, navigator, preference
   /** Forget the preferences and show the default Workspace. */
   function resetLayout(): void {
     preferences.clear();
+    onReset?.();
     store.setState({ preferences: DEFAULT_PREFERENCES, preferencesStatus: 'empty' });
     if (navigator.currentPath() !== '/') navigator.navigate('/');
     else syncWithNavigation('/');

@@ -1,5 +1,6 @@
 import type { LayoutPreferencesPort } from './application/ports/layout-preferences.port';
 import type { SurfaceNavigatorPort } from './application/ports/surface-navigator.port';
+import { createSurfaceMemory } from './application/state/surface-memory';
 import { createWorkspaceStore } from './application/state/workspace-store';
 import { createWorkspaceUseCases } from './application/use-cases/workspace-use-cases';
 import type { WorkspaceApi } from './application/workspace-api';
@@ -25,7 +26,8 @@ export interface WorkspaceModule extends WorkspaceApi {
 export function createWorkspaceModule({ dockables, navigator, preferences }: WorkspaceModuleDeps): WorkspaceModule {
   const registry = createDockableRegistry(dockables);
   const store = createWorkspaceStore(registry);
-  const useCases = createWorkspaceUseCases({ registry, store, navigator, preferences });
+  const surfaceMemory = createSurfaceMemory();
+  const useCases = createWorkspaceUseCases({ registry, store, navigator, preferences, onReset: () => surfaceMemory.clear() });
   useCases.restorePreferences();
   useCases.syncWithNavigation();
   let unsubscribe: (() => void) | null = navigator.subscribe((path) => useCases.syncWithNavigation(path));
@@ -33,6 +35,7 @@ export function createWorkspaceModule({ dockables, navigator, preferences }: Wor
     registry,
     store,
     useCases,
+    surfaceMemory,
     dispose() {
       unsubscribe?.();
       unsubscribe = null;

@@ -5,9 +5,9 @@ import { isRouteHandle } from './route-handle';
 /**
  * Shell of every route. Keeps routing accessible in a single-page app:
  * - the document title follows the route;
- * - when the surface changes after a client-side navigation (not on first load), the new
- *   `<main>` receives focus and the change is announced. Moving within one surface (another
- *   conversation in the open chat) keeps focus where the user is.
+ * - when the focus scope changes after a client-side navigation (not on first load), the new
+ *   `<main>` receives focus and the change is announced. Inside the Workspace scope the Workspace
+ *   moves focus and announces moves itself (ADR-0006), so nothing is announced twice.
  */
 export function RootRoute() {
   const location = useLocation();
@@ -17,21 +17,22 @@ export function RootRoute() {
   const handle = matches.map((match) => match.handle).filter(isRouteHandle).at(-1);
   const title = handle?.title;
   const surface = handle?.surface ?? leaf?.id ?? '';
+  const focusScope = handle?.focusScope ?? surface;
   const navigated = location.key !== initialKey;
-  const previousSurface = useRef(surface);
+  const previousScope = useRef(focusScope);
 
   useEffect(() => {
     document.title = title ? `${title} · RIFTROOM` : 'RIFTROOM';
   }, [title]);
 
   useEffect(() => {
-    if (previousSurface.current === surface) return;
-    previousSurface.current = surface;
+    if (previousScope.current === focusScope) return;
+    previousScope.current = focusScope;
     const main = document.querySelector<HTMLElement>('main');
     if (!main) return;
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
     main.focus({ preventScroll: true });
-  }, [surface]);
+  }, [focusScope]);
 
   const announcement = handle?.announcement ?? (title ? `Сторінка: ${title}` : '');
   return (

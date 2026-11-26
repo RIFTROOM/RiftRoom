@@ -1,6 +1,7 @@
 # Workspace Domain — реалізація (Stage 4, PR B)
 
 > **Дата:** 2026-11-26 · **Гілка:** `feat/mvp-workspace-domain` → `mvp` · ROADMAP 4.2 (+ частина 4.3) · ADR-0003 · ARCHITECTURE §4.5, §7.3 · DESIGN §5.3 · PRODUCT WS-1…WS-8
+> **Оновлення (Stage 4 PR C):** переміщення зберігає чернетки, пошук, стан Music і прокрутку; фокус переходить на заголовок модуля; рішення й спайк — [ADR-0006](../decisions/0006-stable-docking.md), [STABLE_DOCKING.md](STABLE_DOCKING.md). Розділ 12 (перший пункт) і розділ 13 цього документа виконано.
 > **Статус:** перший модуль frontend — `modules/workspace`. Stage 4 **не** завершено: стабільність екземплярів (portal host), анімації переходу, модулі Chat / Music, повний Auth — наступні PR. Stage 3 PR D не виконано.
 
 ## 1. Що з'явилось

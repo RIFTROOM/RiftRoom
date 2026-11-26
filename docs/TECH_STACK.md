@@ -72,7 +72,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -134,14 +134,14 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/
 | `vitest` | 5.1.1 | peer `vite ^6.4 \|\| ^7 \|\| ^8` ✓ |
 | `@testing-library/react` | 16.3.3 | |
 | `msw` | 3.0.7 | мок HTTP у тестах presentation (має postinstall для service worker — рішення в `allowScripts` або ручне копіювання worker-а) |
-| `@playwright/test` | 1.65.1 | CI — у контейнері `mcr.microsoft.com/playwright` відповідної версії |
+| `@playwright/test` | 1.65.1 | **встановлено** (Stage 4 PR C, `apps/web` E2E): системний Chrome (`channel: 'chrome'`, як Storybook) замість контейнера — завантаження браузерів не потрібне; `axe-core` 4.14.1 (dev) для перевірок доступності в E2E |
 | `testcontainers` | 12.2.2 | engines `node >= 22.22` ✓; потрібен Docker |
 | `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` | 10.6.8 | ✅ встановлено в `apps/storybook`; `@storybook/react-vite` peer `vite ^…\|\| ^8`, `react ^19`; `addon-vitest` peer `vitest ^4 \|\| ^5` ✓. `@storybook/addon-docs` — з першими MDX-foundations |
 | `@radix-ui/react-label` / `-checkbox` / `-switch` / `-dialog` / `-popover` / `-dropdown-menu` / `-slider` / `-scroll-area` / `-toast` | 2.1.17 / 1.4.1 / 1.4.1 / 1.3.1 / 1.3.1 / 2.2.1 / 1.6.1 / 1.4.0 / 1.3.1 | ✅ Stage 3 PR A — ті самі версії, що в наборі `radix-ui@1.8.1`; лише примітиви доданих компонентів |
 | `@storybook/addon-docs` | 10.6.8 | ✅ Stage 3 PR A — MDX foundations; без install-скриптів |
 | `@testing-library/user-event` | 14.6.13 | ✅ Stage 3 PR A — клавіатурні unit-тести примітивів (`ui`) |
 | `@vitest/browser`, `@vitest/browser-playwright` / `playwright` | 5.1.1 / 1.65.1 | ✅ story-тести в Chrome; без install-скриптів і без завантаження браузерів |
-| `@axe-core/playwright` | перевірити в Stage 3 | a11y в e2e |
+| `@axe-core/playwright` | не встановлено | не потрібен: E2E вставляє `axe-core` (4.14.1) напряму — на одну залежність менше (Stage 4 PR C) |
 
 ## 6. Tooling
 
@@ -245,7 +245,8 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/
 | Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | ✅ перевірено практично (S1, S2, S8 у [STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)) |
 | npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
 | npm 12 `allowScripts` / linked ↔ `esbuild`, Storybook 10.6, Vitest browser + `playwright` 1.65, Three.js / R3F / drei | ✅ перевірено (UI tooling): `esbuild` — deny; Storybook потребує `getAbsolutePath`; R3F JSX-типи і `tunnel-rat` потребують обходів ([UI_TOOLING.md §7](implementation/UI_TOOLING.md#7-npm-12-install-strategylinked-результати-сумісності)) |
-| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `msw`, `@playwright/test` (e2e) | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
+| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `msw` | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
+| npm 12 `allowScripts` / linked ↔ `@playwright/test` (e2e) | ✓ Stage 4 PR C: install-скриптів немає, `npm ci` зі строгою політикою проходить |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
 | React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | ✅ один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |
 | Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
