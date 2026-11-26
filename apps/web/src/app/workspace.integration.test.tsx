@@ -5,6 +5,7 @@ import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/k
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp } from './composition/create-app';
+import { createDemoAdapters } from './composition/adapters.demo';
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
@@ -12,7 +13,7 @@ const nav = () => screen.getByRole('navigation', { name: 'Основна нав�
 
 /** Renders the app at `path`; for Workspace routes, resolves once the lazy Workspace view is on screen. */
 async function renderApp(path = '/', storage: KeyValueStorage = createMemoryStorage(), { workspace = true } = {}) {
-  const app = createApp({ apiBaseUrl: '' }, { history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
   const view = render(<AppRoot app={app} />);
   if (workspace) await screen.findByRole('complementary', { name: 'Віджети' });
   return { app, view, path: () => app.router.state.location.pathname };
@@ -39,7 +40,7 @@ describe('Workspace routes', () => {
   it('/chat/c1 deep link — WS-2: Chat with the conversation in the Stage, Music alone in the Dock', async () => {
     await renderApp('/chat/c1');
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
-    expect(within(stage()).getByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
+    expect(await within(stage()).findByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
     expect(placements(stage(), dock())).toEqual({ stage: ['Чат'], dock: ['Музика'] });
     expect(document.querySelector('[data-slot="workspace-stage-rift"]')).toBeNull();
     const chatLink = within(nav()).getByRole('link', { name: 'Чат' });

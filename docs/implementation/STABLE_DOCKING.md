@@ -25,8 +25,8 @@
 | Що | Де живе | Як повертається |
 |---|---|---|
 | Відкрита поверхня й розмова | URL (`/chat/:conversationId`) | роутер → Workspace store → layout |
-| Чернетки (окремо для кожної розмови) | `ChatSession` (`zustand/vanilla`, `app/workspace/chat-session.ts`) | керований `draft` / `onDraftChange` у `ChatWidget` |
-| Текст пошуку розмов | `ChatSession` | керований `searchValue` / `onSearchChange` |
+| Чернетки (окремо для кожної розмови) | `ChatSession` (`zustand/vanilla`, `app/workspace/chat-session.ts`); з PR D1 — `ChatState.drafts` модуля Chat ([CHAT_MODULE.md](CHAT_MODULE.md)) | керований `draft` / `onDraftChange` у `ChatWidget` |
+| Текст пошуку розмов | `ChatSession`; з PR D1 — `ChatState.search` | керований `searchValue` / `onSearchChange` |
 | Play / pause, «вподобане», прогрес | `FakePlaybackEngine` (composition root, поза React) | `useSyncExternalStore` |
 | Прокрутка | `SurfaceMemory` модуля workspace (обмежений LRU, 64 ключі) | `SurfaceFrame` відновлює в layout-ефекті |
 | Фокус | — | переноситься явно (§4) |
@@ -34,7 +34,7 @@
 
 ### Механізм у модулі workspace (presentation)
 
-- **`SurfaceFrame`** обгортає кожну поверхню модуля в Dock і Stage (`display: contents`, без впливу на компонування). Він позначає поверхню (`data-dockable-surface`) і для кожної `[data-slot="scroll-area-viewport"]` відновлює та записує `scrollTop` за ключем `модуль:параметр:доступна-назва-області`. Ефект виконується всередині межі Suspense, тобто вже після появи lazy-поверхні.
+- **`SurfaceFrame`** обгортає кожну поверхню модуля в Dock і Stage (`display: contents`, без впливу на компонування). Він позначає поверхню (`data-dockable-surface`) і для кожної `[data-slot="scroll-area-viewport"]` відновлює та записує `scrollTop` за ключем `модуль:параметр:доступна-назва-області`. Ефект виконується всередині межі Suspense, тобто вже після появи lazy-поверхні. З PR D1 запис іде capture-слухачем `scroll` на корені, а області, що з'являються пізніше (дані модуля прийшли після монтування), відновлюються через `MutationObserver`.
 - **`DockableSurface.announcements`** (`opened`, `returned`) — тексти оголошень модуля. Workspace сам складає «Музику відкрито в головній області. Чат повернуто на бічну панель».
 - Публічний API модуля змінився мінімально: `WorkspaceApi.surfaceMemory` і поле `announcements` у дескрипторі поверхні. Domain (`computeLayout`, інваріанти, кодек URL) не змінювався.
 
@@ -149,7 +149,7 @@
 ## 8. Критерії готовності до наступного PR
 
 **Що лишилося до завершення Stage 4:**
-- **4.3 — модулі Chat і Music:** `ChatSession` стає application-сховищем модуля Chat; demo-адаптери портів у `infrastructure/demo` (F9).
+- **4.3 — модулі Chat і Music:** Chat — зроблено в PR D1 ([CHAT_MODULE.md](CHAT_MODULE.md)); Music лишається.
 - **4.6 — Auth на fake `AuthApiPort`.**
 - **4.7 — адаптивність за D-9 / P-4.**
 - **Рішення власника щодо D-8:** View Transitions за ADR-0006 п. 4 або залишити без анімації.
