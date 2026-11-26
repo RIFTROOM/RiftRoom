@@ -15,13 +15,15 @@ test('recognises demo adapter modules only', () => {
 
 test('a regular production build fails on a demo adapter', () => {
   const plugin = forbidDemoAdapters();
-  plugin.configResolved({ env: {} });
+  plugin.configResolved({ mode: 'production', env: {} });
   assert.throws(() => plugin.load.call(context, demoFile), /F9: demo adapter/);
   assert.equal(plugin.load.call(context, '/repo/apps/web/src/main.tsx'), null);
 });
 
-test('the demo build (VITE_APP_MODE=demo) may include demo adapters', () => {
-  const plugin = forbidDemoAdapters();
-  plugin.configResolved({ env: { VITE_APP_MODE: 'demo' } });
-  assert.equal(plugin.load.call(context, demoFile), null);
+test('the demo build (vite build --mode demo, or VITE_APP_MODE=demo) may include demo adapters', () => {
+  for (const config of [{ mode: 'demo', env: {} }, { mode: 'production', env: { VITE_APP_MODE: 'demo' } }]) {
+    const plugin = forbidDemoAdapters();
+    plugin.configResolved(config);
+    assert.equal(plugin.load.call(context, demoFile), null);
+  }
 });

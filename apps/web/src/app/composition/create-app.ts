@@ -9,19 +9,24 @@ import {
 import type { LayoutPreferencesPort } from '../../modules/workspace/application/ports/layout-preferences.port';
 import type { SurfaceNavigatorPort } from '../../modules/workspace/application/ports/surface-navigator.port';
 import { createWorkspaceModule } from '../../modules/workspace/workspace.module';
+import type { ChatApiPort } from '../../modules/chat';
+import { createChatModule } from '../../modules/chat/chat.module';
 import { createFakePlaybackEngine } from '../demo/fake-playback-engine';
 import { createWorkspacePreview } from '../demo/workspace-preview';
-import { createChatSession } from '../workspace/chat-session';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
+import type { AppAdapters } from './adapters';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
+export type { AppAdapters } from './adapters';
 export type { AppConfig } from './app-config';
 export type { AppDependencies } from './dependencies';
 
 export interface CreateAppOptions {
+  /** Outbound adapters of the modules — required, never defaulted (no demo by accident, rule F9). */
+  adapters: AppAdapters;
   /** Replace individual dependencies (tests, in-memory runs). */
   overrides?: Partial<AppDependencies>;
   /** `browser` in the app; `memory` in tests (initial entries = deep links). */
@@ -31,7 +36,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Workspace module, the (fake) playback engine and the router, aborts requests. Idempotent. */
+  /** Stops the Workspace and Chat modules, the (fake) playback engine and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -40,7 +45,7 @@ export interface RiftroomApp {
  * Called exactly once in main.tsx, outside the React tree, so nothing here is re-created by a
  * re-render. Modules (from Stage 4 PR B) never import this file (rule F3).
  */
-export function createApp(config: AppConfig, { overrides = {}, history = { kind: 'browser' } }: CreateAppOptions = {}): RiftroomApp {
+export function createApp(config: AppConfig, { adapters, overrides = {}, history = { kind: 'browser' } }: CreateAppOptions): RiftroomApp {
   const lifetime = new AbortController();
   const http = overrides.http ?? createHttpClient({ baseUrl: config.apiBaseUrl, fetch: config.fetch, signal: lifetime.signal });
   const storage =
@@ -62,13 +67,17 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
     ? { ...overrides.workspace, dispose: () => {} }
     : createWorkspaceModule({ dockables: dockableDefinitions, navigator, preferences: layoutPreferences });
 
+  // Chat module: its API port is bound to the adapter chosen by the caller (typed — rule L7).
+  const chatApi: ChatApiPort = adapters.chatApi;
+  const chat = overrides.chat ? { ...overrides.chat, dispose: () => {} } : createChatModule({ api: chatApi });
+
   const dependencies: AppDependencies = {
     http,
     storage,
     api: overrides.api ?? { health: () => http.getJson('/api/health', HealthResponseSchema) },
     workspace,
     workspacePreview: overrides.workspacePreview ?? createWorkspacePreview(),
-    chatSession: overrides.chatSession ?? createChatSession(),
+    chat,
     // Long-lived services live outside React: created once here, disposed only with the app.
     fakePlayback: overrides.fakePlayback ?? createFakePlaybackEngine(),
   };
@@ -82,6 +91,7 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
       if (disposed) return;
       disposed = true;
       workspace.dispose();
+      chat.dispose();
       dependencies.fakePlayback.dispose();
       router.dispose();
       lifetime.abort();

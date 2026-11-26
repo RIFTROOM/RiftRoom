@@ -6,6 +6,7 @@ import { createApp } from './composition/create-app';
 import { createSurfacePathValidator, workspaceRoutePatterns } from '../modules/workspace';
 import { createAppRoutes } from './router/routes';
 import { dockableDefinitions, dockableRouteCopy } from './workspace/dockables';
+import { createDemoAdapters } from './composition/adapters.demo';
 
 const routesConfig = {
   patterns: workspaceRoutePatterns(dockableDefinitions),
@@ -14,7 +15,7 @@ const routesConfig = {
 };
 
 function renderApp(initialEntries: string[] = ['/']) {
-  const app = createApp({ apiBaseUrl: '' }, { history: { kind: 'memory', initialEntries } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries } });
   const view = render(<AppRoot app={app} />);
   return { app, ...view };
 }
