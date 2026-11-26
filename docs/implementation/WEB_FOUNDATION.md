@@ -1,6 +1,7 @@
 # Web Foundation — реалізація (Stage 4, PR A)
 
 > **Дата:** 2026-11-25 · **Гілка:** `feat/mvp-web-app-foundation` → `mvp` · ROADMAP 4.1 · ARCHITECTURE §4.5–4.7 · ADR-0001, ADR-0003
+> **Оновлення (Stage 4 PR B):** `app/screens/workspace/WorkspaceScreen` перенесено в `modules/workspace/presentation/WorkspaceView`; маршрути `/chat`, `/chat/:conversationId`, `/music`; точки розширення §9 реалізовано — [WORKSPACE_DOMAIN.md](WORKSPACE_DOMAIN.md).
 > **Статус:** фундамент застосунку. Stage 4 **не** завершено: `computeLayout`, переміщення віджетів, повний Auth UX — наступні PR.
 
 ## 1. Що змінилось

@@ -61,10 +61,10 @@ test('deep import into another web module is rejected, the public index.ts is al
     has(
       'web-no-deep-module-imports',
       'apps/web/src/modules/rooms/application/join-room.ts',
-      'apps/web/src/modules/chat/domain/message.ts',
+      'apps/web/src/modules/music/application/tracks.ts',
     ),
   );
-  assert.deepEqual(ruleHits('apps/web/src/modules/rooms/application/join-room.ts', 'apps/web/src/modules/chat/index.ts'), []);
+  assert.deepEqual(ruleHits('apps/web/src/modules/rooms/application/join-room.ts', 'apps/web/src/modules/music/index.ts'), []);
 });
 
 test('deep import into another api module is rejected, the public index.ts is allowed (B1)', () => {

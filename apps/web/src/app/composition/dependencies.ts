@@ -1,6 +1,7 @@
 import type { HealthResponse } from '@riftroom/contracts';
 import type { HttpClient } from '../../platform/http/http-client';
 import type { KeyValueStorage } from '../../platform/storage/key-value-storage';
+import type { WorkspaceApi } from '../../modules/workspace';
 import type { WorkspacePreview } from '../demo/workspace-preview';
 
 /**
@@ -8,8 +9,8 @@ import type { WorkspacePreview } from '../demo/workspace-preview';
  * `AppProviders`. Typed explicitly: swapping an implementation (tests, demo, a future module) is a
  * compile-time contract, not a runtime lookup — there is no DI container (ADR-0001).
  *
- * Stage 4 PR B+ adds the modules here (`workspace`, then `auth`, `chat`, `music` …) next to the
- * platform services; screens will read them through the same provider.
+ * Modules join the platform services here (`workspace` since Stage 4 PR B; `auth`, `chat`,
+ * `music` … later); screens read them through the same provider.
  */
 export interface AppDependencies {
   readonly http: HttpClient;
@@ -18,6 +19,8 @@ export interface AppDependencies {
   readonly api: {
     readonly health: () => Promise<HealthResponse>;
   };
+  /** The Workspace module: layout state and move / navigation use cases. */
+  readonly workspace: WorkspaceApi;
   /** Demo data for the Dock widgets until the Chat / Music modules exist (Stage 4.3). */
   readonly workspacePreview: WorkspacePreview;
 }

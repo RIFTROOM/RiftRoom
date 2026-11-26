@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
 import { Button } from '@riftroom/ui';
 import { StatusScreen } from '../screens/status/StatusScreen';
@@ -9,7 +10,12 @@ import { NotFoundContent } from '../screens/status/NotFoundScreen';
  */
 export function RouteErrorScreen() {
   const error = useRouteError();
-  if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundContent />;
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  // The error element replaces RootRoute, so it owns the document title.
+  useEffect(() => {
+    document.title = `${notFound ? 'Сторінку не знайдено' : 'Помилка'} · RIFTROOM`;
+  }, [notFound]);
+  if (notFound) return <NotFoundContent />;
   return (
     <StatusScreen
       title="Щось пішло не так"

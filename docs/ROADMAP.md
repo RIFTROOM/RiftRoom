@@ -197,7 +197,9 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | Задача | Стан |
 |---|---|
 | 4.1 | **реалізовано (PR A, `feat/mvp-web-app-foundation`), очікує review:** `createApp` + типізовані `AppDependencies` (DI через композицію, `dispose()`), `AppProviders`, межі помилок, React Router 8.5.2 (data mode): `/`, `/login`, `/register` (presentation-only), `*`; усі екрани lazy; доступність маршрутизації (title, фокус, `aria-live`); `platform/http` (+ in-memory fetch), `platform/storage`; Workspace із компонентів `@riftroom/ui` і Infinite Rift на демо-даних; правило L8 — [WEB_FOUNDATION.md](implementation/WEB_FOUNDATION.md) |
-| 4.2–4.7 | не почато (PR B — `modules/workspace`, `computeLayout`, `SurfaceNavigatorPort`) |
+| 4.2 | **реалізовано (PR B, `feat/mvp-workspace-domain`), очікує review:** перший модуль `modules/workspace` (domain `computeLayout` + інваріанти, use cases, `SurfaceNavigatorPort` над React Router, `LayoutPreferencesPort` над `KeyValueStorage`, versioned preferences), маршрути `/chat`, `/chat/:conversationId`, `/music`; WS-1…WS-6, WS-8 на демо-даних; правила F2, F3b, F7, F9, L4, L7 — [WORKSPACE_DOMAIN.md](implementation/WORKSPACE_DOMAIN.md) |
+| 4.3 | частково: реєстр dockable-дескрипторів (`DockableDefinition` + `DockableSurface`) і три `placement`; самих модулів Chat / Music ще немає — поверхні в `app/workspace/` над демо-даними |
+| 4.4–4.7 | не почато (PR C — спайк стабільних екземплярів і анімації, ADR-0006; потім клавіатурні переміщення, Auth, адаптивність) |
 
 Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не закрито; PR A від нього не залежить (CSP у web не змінювався).
 

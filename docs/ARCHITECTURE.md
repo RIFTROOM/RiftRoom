@@ -183,6 +183,8 @@ interface DockableModuleDescriptor {
 - Workspace **не містить** бізнес-логіки музики чи повідомлень. Він не викликає use cases модулів; модулі не знають про компонування, лише про свій `placement`.
 - PlaybackEngine і RealtimeClient живуть **поза React-деревом**, тому перемонтування віджета не може перезапустити музику чи створити друге з'єднання.
 
+> **Реалізовано (Stage 4 PR B):** дескриптор розділено на domain-частину `DockableDefinition` (`id`, `dockOrder`, `basePath`, `param?` — з неї ж будуються маршрути) і presentation-частину `DockableSurface` (`label`, `icon`, `Surface`, `Mini?`); `computeLayout(surface, registry)` повертає `Result` і відмовляє на неможливих поверхнях; переміщення поки перемонтовує модуль (стабільні екземпляри — спайк PR C). Деталі — [WORKSPACE_DOMAIN.md](implementation/WORKSPACE_DOMAIN.md).
+
 ### 4.6 Composition root (frontend)
 
 `apps/web/src/app/` — єдине місце, де «збираються» реальні реалізації:

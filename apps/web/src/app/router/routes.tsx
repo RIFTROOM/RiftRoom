@@ -1,18 +1,38 @@
 import type { RouteObject } from 'react-router';
+import { loadWorkspaceView, type WorkspaceRoutePattern } from '../../modules/workspace';
 import { RootRoute } from './RootRoute';
 import { RouteErrorScreen } from './RouteErrorScreen';
 import { RouteFallback } from './RouteFallback';
 import type { RouteHandle } from './route-handle';
 
+export interface WorkspaceRoutesConfig {
+  /** From the Workspace module: `/`, `/chat`, `/chat/:conversationId`, `/music`. */
+  readonly patterns: readonly WorkspaceRoutePattern[];
+  /** Is this path a valid Workspace surface? Malformed ids become Not Found, not a stale layout. */
+  readonly isSurfacePath: (path: string) => boolean;
+  /** Title and announcement per dockable id. */
+  readonly copy: Readonly<Record<string, { title: string; announcement: string }>>;
+}
+
+const HOME_HANDLE: RouteHandle = {
+  title: 'Робочий простір',
+  announcement: 'Головна область порожня: чат і музика на бічній панелі',
+  surface: 'workspace',
+};
+
+function notFound(): never {
+  throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
+}
+
 /**
- * Route tree (data mode). Every screen is a lazy route: its code is fetched on first visit, so the
- * Auth screens do not weigh on the Workspace and vice versa. Stage 4 PR B adds the Workspace
- * surfaces (`/chat/:id`, `/music/...`) under the index route via the SurfaceNavigatorPort.
+ * Route tree (data mode). Every screen is lazy. The Workspace is one layout route whose children
+ * are its surfaces: they render nothing themselves — the Workspace module derives the layout from
+ * the URL (ADR-0003: the URL is the source of truth for the Stage).
  *
  * A factory, not a shared constant: React Router patches route objects in place when it resolves
  * `lazy`, so every router (HMR, tests) needs its own tree.
  */
-export const createAppRoutes = (): RouteObject[] => [
+export const createAppRoutes = (workspace: WorkspaceRoutesConfig): RouteObject[] => [
   {
     id: 'root',
     Component: RootRoute,
@@ -20,9 +40,16 @@ export const createAppRoutes = (): RouteObject[] => [
     HydrateFallback: RouteFallback,
     children: [
       {
-        index: true,
-        handle: { title: 'Робочий простір' } satisfies RouteHandle,
-        lazy: { Component: async () => (await import('../screens/workspace/WorkspaceScreen')).WorkspaceScreen },
+        id: 'workspace',
+        lazy: { Component: async () => (await loadWorkspaceView()).WorkspaceView },
+        children: workspace.patterns.map((pattern): RouteObject => {
+          const copy = pattern.dockableId === null ? undefined : workspace.copy[pattern.dockableId];
+          const handle: RouteHandle = copy
+            ? { title: copy.title, announcement: copy.announcement, surface: `workspace:${pattern.dockableId}` }
+            : HOME_HANDLE;
+          const loader = ({ request }: { request: Request }) => (workspace.isSurfacePath(new URL(request.url).pathname) ? null : notFound());
+          return pattern.path === null ? { index: true, handle } : { path: pattern.path, handle, loader };
+        }),
       },
       {
         path: 'login',
