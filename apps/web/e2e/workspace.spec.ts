@@ -182,6 +182,8 @@ test.describe('reduced motion', () => {
     await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).not.toHaveAttribute('data-rift-status', 'probing', { timeout: 15_000 });
     await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveAttribute('data-rift-animated', 'false');
     await expect(page.locator('.animate-rift-breathe')).toHaveCount(0);
+    // The soft focus is a static filter, not motion: it stays with reduced motion.
+    expect(await page.locator('[data-slot="workspace-background-focus"]').evaluate((element) => getComputedStyle(element).filter)).toMatch(/^blur\(/);
     await dock(page).getByRole('button', { name: 'Відкрити музику в головній області' }).click();
     await expect(stage(page).getByRole('heading', { name: 'Музика', exact: true })).toBeFocused();
   });

@@ -91,6 +91,15 @@ const contrastOn = (fg: string, behind: string) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
+describe('soft focus of the Rift background (fix/mvp-rift-background-blur)', () => {
+  it('is a small blur (3–5 px): the tunnel stays readable, never a smudge', () => {
+    expect(resolveToken('--rift-background-blur')).toMatch(/^\d+(\.\d+)?px$/);
+    const px = Number.parseFloat(resolveToken('--rift-background-blur'));
+    expect(px).toBeGreaterThanOrEqual(3);
+    expect(px).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('dark glass over the Infinite Rift (Stage 4 PR D2.5)', () => {
   it.each(['--rift-glow', '--rift-core'])('text keeps WCAG AA on glass even over the brightest Rift light (%s), unblurred', (behind) => {
     expect(contrastOn('--foreground', behind)).toBeGreaterThanOrEqual(4.5);

@@ -84,6 +84,27 @@ test.describe('Infinite Rift — global background', () => {
     }
   });
 
+  test('soft focus: the background alone is blurred (3–5 px); header, navigation, Chat and Music stay sharp', async ({ page }) => {
+    await openWorkspace(page, '/');
+    await settled(page);
+    const blur = await page.locator('[data-slot="workspace-background-focus"]').evaluate((element) => getComputedStyle(element).filter);
+    const px = Number(/blur\(([\d.]+)px\)/.exec(blur)?.[1]);
+    expect(px, blur).toBeGreaterThanOrEqual(3);
+    expect(px, blur).toBeLessThanOrEqual(5);
+    // No filter on any interactive element or any of its ancestors (a filter would blur it too).
+    const blurred = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const element of document.querySelectorAll<HTMLElement>('header, nav, main, [data-slot="widget"], button, a, input, textarea')) {
+        for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+          if (getComputedStyle(node).filter !== 'none') found.push(`${node.tagName}.${node.className}`.slice(0, 80));
+        }
+      }
+      return found;
+    });
+    expect(blurred).toEqual([]);
+    expect(await page.locator('[data-slot="workspace-background"] button, [data-slot="workspace-background"] a').count()).toBe(0);
+  });
+
   test('panels stay on dark glass and keep their text over the Rift', async ({ page }) => {
     await openWorkspace(page, '/chat/c1');
     for (const widget of await page.locator('[data-slot="widget"]').all()) {

@@ -59,7 +59,11 @@ export function WorkspaceFrame({ background, header, navigation, dock, stage, mi
             '[--rift-focus-x:0.5] [--rift-focus-y:0.5] @3xl/workspace:[--rift-focus-x:0.7] @5xl/workspace:[--rift-focus-x:0.67] @7xl/workspace:[--rift-focus-x:0.64]',
           )}
         >
-          {background}
+          {/* Soft focus of the background alone (--rift-background-blur): the interface is a sibling
+              above this layer and stays perfectly sharp. */}
+          <div data-slot="workspace-background-focus" className="absolute inset-0 [filter:blur(var(--rift-background-blur,0px))]">
+            {background}
+          </div>
         </div>
       )}
       <div

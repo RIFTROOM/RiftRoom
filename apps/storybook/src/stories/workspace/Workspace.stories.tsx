@@ -44,6 +44,9 @@ export const EmptyStage: Story = {
     const layer = canvasElement.querySelector('[data-slot="workspace-background"]') as HTMLElement;
     await expect(getComputedStyle(layer).pointerEvents).toBe('none');
     await expect(layer).toHaveAttribute('aria-hidden', 'true');
+    // Soft focus on the background alone; the Dock widgets are not filtered.
+    await expect(getComputedStyle(layer.querySelector('[data-slot="workspace-background-focus"]') as HTMLElement).filter).toMatch(/^blur\(/);
+    await expect(getComputedStyle(canvas.getByRole('complementary', { name: 'Віджети' })).filter).toBe('none');
   },
 };
 

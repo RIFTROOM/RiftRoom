@@ -95,7 +95,8 @@ export const sheetFragment = /* glsl */ `
     float uneven = pow(vLight, 1.5);
     // Edge light: a thin bright core on near sheets, a soft halo (wider on far ones) and the cold light
     // spilling over the surface that faces the abyss.
-    float core = exp(-e * 55.0) * (1.0 - 0.5 * far);
+    // Slightly restrained (background soft focus): the brightest runs stay bright, never glaring.
+    float core = exp(-e * 55.0) * (1.0 - 0.5 * far) * 0.86;
     float halo = exp(-e * mix(18.0, 9.0, far));
     float spill = exp(-e * mix(6.0, 8.0, far));
     float light = (core * 2.3 * (0.35 + 0.9 * facing) + halo * 0.5 * (0.25 + 0.75 * facing) + spill * facing * facing * (0.03 + 0.34 * smoke)) * uneven;
@@ -106,7 +107,7 @@ export const sheetFragment = /* glsl */ `
     vec3 colour = mix(uBloom * 0.3, uGlow, smoothstep(0.03, 0.5, light));
     colour = mix(colour, uCore, smoothstep(0.85, 1.8, light) * (1.0 - 0.7 * far));
     // Soft shoulder instead of clipping (an in-shader bloom): bright runs stay white-cyan, never burnt out.
-    colour *= 1.15 * light / (1.0 + 0.8 * light);
+    colour *= 1.15 * light / (1.0 + 0.95 * light);
     // Coloured bloom around the lit edges: saturated cyan, not grey.
     colour += uBloom * halo * uneven * 0.14 * (1.0 - 0.5 * far) * uBreath;
     // Atmosphere: cyan ambient haze in the smoke, thicker in the depth and near the light.

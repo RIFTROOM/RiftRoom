@@ -74,6 +74,11 @@
   --rr-glass-border-opacity: 9%;
   --rr-glass-blur: 14px;
 
+  /* Soft focus of the global Rift background (fix/mvp-rift-background-blur): the whole picture is
+     slightly out of focus, so the interface in front of it reads as the sharp plane. Small on purpose —
+     the tunnel keeps its depth and its edges; a larger value turns it into a smudge. */
+  --rr-rift-background-blur: 4px;
+
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
   --background: var(--rr-color-neutral-0);
   /* Empty Stage space around the Infinite Rift (D-2 C: same pure black as the app — no seam). */
@@ -101,6 +106,8 @@
   --rift-glow: var(--rr-color-neon-500);
   --rift-bloom: var(--rr-color-neon-700);
   --rift-haze: var(--rr-color-neon-950);
+  /* Blur of the Workspace background layer only (never of the interface). */
+  --rift-background-blur: var(--rr-rift-background-blur);
   /* Panels over the Rift: surface-1 as dark glass, a hairline light border. The backdrop blur is
      switched on by the Workspace frame only while the Rift renders on the GPU (--glass-backdrop). */
   --glass: color-mix(in oklch, var(--surface-1) var(--rr-glass-opacity), transparent);

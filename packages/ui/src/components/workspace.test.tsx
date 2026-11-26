@@ -156,6 +156,25 @@ describe('WorkspaceFrame, Dock and Stage', () => {
     expect(layer?.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
   });
 
+  it('soft focus: only the background is blurred (token), never the interface', () => {
+    render(
+      <WorkspaceFrame
+        background={<div data-testid="rift" />}
+        header={<div>Смуга</div>}
+        navigation={<NavigationSidebar label="Навігація" items={navItems} />}
+        stage={<WorkspaceStage label="Головна область" />}
+      />,
+    );
+    const focus = screen.getByTestId('rift').parentElement as HTMLElement;
+    expect(focus.dataset.slot).toBe('workspace-background-focus');
+    expect(focus.className).toContain('[filter:blur(var(--rift-background-blur,0px))]');
+    // Nothing from the background layer up to the frame, and nothing in the interface, has a filter.
+    const frame = focus.closest<HTMLElement>('[data-slot="workspace-frame"]') as HTMLElement;
+    for (const element of [frame, focus.parentElement as HTMLElement, ...frame.querySelectorAll<HTMLElement>('nav, main, nav *, main *')]) {
+      expect(element.className.toString()).not.toMatch(/(^|\s)(\[filter|blur-|filter)/);
+    }
+  });
+
   it('the background stays the same element while the areas change', () => {
     const background = <div data-testid="rift" />;
     const nav = <NavigationSidebar label="Навігація" items={navItems} />;

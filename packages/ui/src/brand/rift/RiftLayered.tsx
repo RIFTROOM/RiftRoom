@@ -151,7 +151,7 @@ export function RiftLayered({ size, animated, className }: RiftLayeredProps) {
                   className="fill-none stroke-rift-core"
                   strokeLinecap="round"
                   strokeWidth={(hero ? 0.014 : 0.03) * layer.size}
-                  strokeOpacity={Math.min(1, boost * (0.04 + 0.85 * edgeLight(arc.u, layer.depth) ** 1.6))}
+                  strokeOpacity={Math.min(hero ? 0.82 : 1, boost * (0.04 + (hero ? 0.72 : 0.85) * edgeLight(arc.u, layer.depth) ** 1.6))}
                 />
               ))}
             </g>

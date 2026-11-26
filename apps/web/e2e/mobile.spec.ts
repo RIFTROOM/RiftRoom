@@ -21,6 +21,11 @@ for (const viewport of [
       const box = await page.locator('[data-slot="workspace-background"]').boundingBox();
       expect([box?.width, box?.height]).toEqual([viewport.width, viewport.height]);
       await expect(page.locator('[data-slot="rift"]')).toHaveCount(1);
+      // Soft focus on the background only; the mini player and the bottom navigation are not filtered.
+      expect(await page.locator('[data-slot="workspace-background-focus"]').evaluate((element) => getComputedStyle(element).filter)).toMatch(/^blur\([3-5](\.\d+)?px\)$/);
+      for (const sharp of [page.getByRole('region', { name: 'Міні-плеєр' }), page.getByRole('navigation', { name: 'Основна навігація' })]) {
+        expect(await sharp.evaluate((element) => { for (let n: Element | null = element; n; n = n.parentElement) if (getComputedStyle(n).filter !== 'none') return false; return true; })).toBe(true);
+      }
       // The mini player drives the same playback session as the full surface.
       await mini.getByRole('button', { name: 'Відтворити' }).tap();
       await expect(mini.getByRole('button', { name: 'Пауза' })).toBeVisible();
