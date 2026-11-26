@@ -1,7 +1,6 @@
 import type { MusicWidgetLabels } from '@riftroom/ui';
 
-// Ukrainian interface copy of the app-level Music surface (the Chat copy lives in its module). The UI
-// components receive every string via props; localisation is a later decision.
+// Ukrainian interface copy of Music; the @riftroom/ui widgets receive every string via props.
 
 export const musicLabels: MusicWidgetLabels = {
   title: 'Музика',
@@ -21,3 +20,6 @@ export const musicLabels: MusicWidgetLabels = {
   positionValue: (position, duration) => `${position} з ${duration}`,
   upNext: 'Далі в черзі',
 };
+
+/** Accessible name of the mobile mini player region. */
+export const miniPlayerLabel = 'Міні-плеєр';

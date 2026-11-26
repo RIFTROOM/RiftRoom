@@ -27,7 +27,7 @@
 | Відкрита поверхня й розмова | URL (`/chat/:conversationId`) | роутер → Workspace store → layout |
 | Чернетки (окремо для кожної розмови) | `ChatSession` (`zustand/vanilla`, `app/workspace/chat-session.ts`); з PR D1 — `ChatState.drafts` модуля Chat ([CHAT_MODULE.md](CHAT_MODULE.md)) | керований `draft` / `onDraftChange` у `ChatWidget` |
 | Текст пошуку розмов | `ChatSession`; з PR D1 — `ChatState.search` | керований `searchValue` / `onSearchChange` |
-| Play / pause, «вподобане», прогрес | `FakePlaybackEngine` (composition root, поза React) | `useSyncExternalStore` |
+| Play / pause, «вподобане», прогрес | `FakePlaybackEngine` (composition root, поза React); з PR D2 — play / pause і позиція в демо-сесії `PlaybackSessionPort`, «вподобане» в `MusicState` модуля Music ([MUSIC_MODULE.md](MUSIC_MODULE.md)) | `useSyncExternalStore` / `useStore` |
 | Прокрутка | `SurfaceMemory` модуля workspace (обмежений LRU, 64 ключі) | `SurfaceFrame` відновлює в layout-ефекті |
 | Фокус | — | переноситься явно (§4) |
 | Останнє місце модуля між сесіями | `LayoutPreferences` (PR B) | `stagePath` |
@@ -40,7 +40,7 @@
 
 ## 3. Lifecycle
 
-- **FakePlaybackEngine** (`app/demo/fake-playback-engine.ts`) — тестова заглушка, **не** PlaybackEngine: без аудіоелемента, Web Audio чи стримінгу. Має стабільний `id`, лічильники створень / disposal (`fakePlaybackEngineLifecycle`) і лічильник підписників. Створюється один раз у `createApp`, звільняється лише в `app.dispose()`. Поверхні Music лише підписуються. У DOM — атрибут `data-playback-engine="<id>"`.
+- **FakePlaybackEngine** (`app/demo/fake-playback-engine.ts`) — тестова заглушка, **не** PlaybackEngine: без аудіоелемента, Web Audio чи стримінгу. Має стабільний `id`, лічильники створень / disposal (`fakePlaybackEngineLifecycle`) і лічильник підписників. Створюється один раз у `createApp`, звільняється лише в `app.dispose()`. *(З PR D2: `modules/music/infrastructure/demo/fake-playback-engine.ts`, створюється набором демо-адаптерів, звільняється `app.dispose()` через `adapters.dispose()`.)* Поверхні Music лише підписуються. У DOM — атрибут `data-playback-engine="<id>"`.
 - **Доведено тестами:**
   - за весь цикл переміщень, Back / Forward і швидких навігацій — один екземпляр (`created +1`);
   - жодного disposal під час переміщень;
@@ -149,7 +149,7 @@
 ## 8. Критерії готовності до наступного PR
 
 **Що лишилося до завершення Stage 4:**
-- **4.3 — модулі Chat і Music:** Chat — зроблено в PR D1 ([CHAT_MODULE.md](CHAT_MODULE.md)); Music лишається.
+- **4.3 — модулі Chat і Music:** Chat — PR D1 ([CHAT_MODULE.md](CHAT_MODULE.md)), Music — PR D2 ([MUSIC_MODULE.md](MUSIC_MODULE.md)).
 - **4.6 — Auth на fake `AuthApiPort`.**
 - **4.7 — адаптивність за D-9 / P-4.**
 - **Рішення власника щодо D-8:** View Transitions за ADR-0006 п. 4 або залишити без анімації.

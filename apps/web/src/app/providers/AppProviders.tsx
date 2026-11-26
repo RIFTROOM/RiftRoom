@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChatProvider } from '../../modules/chat';
+import { MusicProvider } from '../../modules/music';
 import { WorkspaceProvider, type WorkspaceContextValue } from '../../modules/workspace';
 import type { AppDependencies } from '../composition/dependencies';
 import { dockableSurfaces } from '../workspace/dockables';
@@ -16,7 +17,9 @@ export function AppProviders({ dependencies, children }: { dependencies: AppDepe
   return (
     <DependenciesContext value={dependencies}>
       <ChatProvider value={dependencies.chat}>
-        <WorkspaceProvider value={workspace}>{children}</WorkspaceProvider>
+        <MusicProvider value={dependencies.music}>
+          <WorkspaceProvider value={workspace}>{children}</WorkspaceProvider>
+        </MusicProvider>
       </ChatProvider>
     </DependenciesContext>
   );

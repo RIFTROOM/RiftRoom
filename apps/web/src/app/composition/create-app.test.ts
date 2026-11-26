@@ -12,8 +12,7 @@ const memory = { kind: 'memory' } as const;
 describe('createApp — composition root', () => {
   it('assembles typed dependencies and a router once', () => {
     const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: memory });
-    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'chat', 'fakePlayback', 'http', 'storage', 'workspace', 'workspacePreview']);
-    expect(app.dependencies.workspacePreview.nowPlaying.queue.length).toBeGreaterThan(0);
+    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'chat', 'http', 'music', 'storage', 'workspace']);
     expect(app.router.state.location.pathname).toBe('/');
     app.dispose();
   });
@@ -24,13 +23,32 @@ describe('createApp — composition root', () => {
       listConversations: () => new Promise<never[]>((resolve) => (release = () => resolve([]))),
       listMessages: async () => [],
     };
-    const app = createApp({ apiBaseUrl: '' }, { adapters: { chatApi }, history: memory });
+    const app = createApp({ apiBaseUrl: '' }, { adapters: { ...createDemoAdapters(), chatApi }, history: memory });
     expect(app.dependencies.chat.store.getState().conversationsStatus).toBe('loading');
     app.dispose();
     release?.();
     await Promise.resolve();
     // Disposed: the late answer of the adapter is dropped.
     expect(app.dependencies.chat.store.getState().conversationsStatus).toBe('loading');
+  });
+
+  it('wires the Music module to its adapters; the playback session lives until the app is disposed', async () => {
+    const adapters = createDemoAdapters();
+    const dispose = vi.spyOn(adapters, 'dispose');
+    const app = createApp({ apiBaseUrl: '' }, { adapters, history: memory });
+    const { music } = app.dependencies;
+    expect(music.playbackSessionId).toBe(adapters.playbackSession.id);
+    await vi.waitFor(() => expect(music.store.getState().queueStatus).toBe('ready'));
+    const listener = vi.fn();
+    music.useCases.subscribeToPlayback(listener);
+    expect(adapters.playbackSession.subscriberCount).toBe(1);
+
+    app.dispose();
+    app.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(adapters.playbackSession.disposed).toBe(true);
+    expect(adapters.playbackSession.subscriberCount).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('accepts overrides (dependency injection by composition)', () => {

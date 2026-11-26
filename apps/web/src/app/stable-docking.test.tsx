@@ -6,16 +6,28 @@ import { createMemoryStorage } from '../platform/storage/key-value-storage';
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp, type RiftroomApp } from './composition/create-app';
-import { fakePlaybackEngineLifecycle } from './demo/fake-playback-engine';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createDemoAdapters, fakePlaybackEngineLifecycle, type FakePlaybackEngine } from './composition/adapters.demo';
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const announcer = () => screen.getByTestId('workspace-announcer');
 
+/** The demo playback session of each test app (the app itself only sees the port). */
+const engines = new WeakMap<RiftroomApp, FakePlaybackEngine>();
+const engineOf = (app: RiftroomApp): FakePlaybackEngine => {
+  const engine = engines.get(app);
+  if (!engine) throw new Error('not a test app');
+  return engine;
+};
+
 function createTestApp(path = '/') {
-  return createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  const adapters = createDemoAdapters();
+  const app = createApp({ apiBaseUrl: '' }, { adapters, history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  engines.set(app, adapters.playbackSession);
+  return app;
 }
+
+const liked = (app: RiftroomApp) => Object.keys(app.dependencies.music.store.getState().liked);
 
 async function renderApp(app: RiftroomApp = createTestApp()) {
   const view = render(<AppRoot app={app} />);
@@ -65,12 +77,13 @@ describe('Music keeps its state; the fake engine lives outside React', () => {
     const created = fakePlaybackEngineLifecycle.created;
     const disposed = fakePlaybackEngineLifecycle.disposed;
     const app = createTestApp('/');
-    const engine = app.dependencies.fakePlayback;
+    const engine = engineOf(app);
     const { path } = await renderApp(app);
 
     await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
     await user.click(within(dock()).getByRole('button', { name: 'Додати до вподобаного' }));
-    expect(engine.getState()).toMatchObject({ isPlaying: true, liked: true });
+    expect(engine.getState().status).toBe('playing');
+    expect(liked(app)).toEqual(['t1']);
 
     await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику в головній області' }));
     await waitFor(() => expect(path()).toBe('/music'));
@@ -87,12 +100,13 @@ describe('Music keeps its state; the fake engine lives outside React', () => {
     await act(() => app.router.navigate(-1));
     await act(() => app.router.navigate(1));
 
-    expect(app.dependencies.fakePlayback).toBe(engine);
+    expect(app.dependencies.music.playbackSessionId).toBe(engine.id);
     expect(fakePlaybackEngineLifecycle.created - created).toBe(1);
     expect(fakePlaybackEngineLifecycle.disposed - disposed).toBe(0);
     expect(engine.disposed).toBe(false);
     expect(document.querySelectorAll(`[data-playback-engine="${engine.id}"]`)).toHaveLength(1);
-    expect(engine.getState()).toMatchObject({ isPlaying: true, liked: true, progress: 44 });
+    expect(engine.getState()).toEqual({ status: 'playing', positionMs: 168_000 });
+    expect(liked(app)).toEqual(['t1']);
 
     app.dispose();
     expect(engine.disposed).toBe(true);
@@ -104,7 +118,7 @@ describe('lifecycle', () => {
   it('no leaked subscriptions: subscribers match what is mounted, zero after unmount; a remount of the whole app restores everything', async () => {
     const user = userEvent.setup();
     const app = createTestApp('/');
-    const engine = app.dependencies.fakePlayback;
+    const engine = engineOf(app);
     const first = await renderApp(app);
     // Both Music consumers (Dock widget + mobile mini player) must be mounted before counting.
     await waitForWorkspace({ dock: ['Чат', 'Музика'] });

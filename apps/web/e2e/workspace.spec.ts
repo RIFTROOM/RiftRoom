@@ -43,10 +43,23 @@ test.describe('Workspace', () => {
     await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(stage(page).getByRole('button', { name: 'Додати до вподобаного' })).toHaveAttribute('aria-pressed', 'true');
     await expect(stage(page).locator('[data-playback-engine]')).toHaveAttribute('data-playback-engine', engine ?? '');
+    // The position did not move and the queue is shown once (Music module, demo session).
+    await expect(stage(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuenow', '44');
+    for (const title of ['Northern Lights', 'Тиша над Дніпром', 'Low Tide']) await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
+
+    // Chat → Music → Chat: the session is the same, still playing.
+    const rail = page.getByRole('navigation', { name: 'Основна навігація' });
+    await rail.getByRole('link', { name: 'Чат' }).click();
+    await waitForWorkspace(page, '/chat');
+    await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await rail.getByRole('link', { name: 'Музика' }).click();
+    await waitForWorkspace(page, '/music');
+    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 
     await stage(page).getByRole('button', { name: 'Повернути музику на бічну панель' }).click();
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(page.locator(`[data-playback-engine="${engine}"]`)).toHaveCount(1);
+    await expectEachModuleOnce(page);
   });
 
   test('keeps the Chat draft across moves', async ({ page }) => {
