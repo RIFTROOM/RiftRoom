@@ -1,4 +1,11 @@
-import type { ChatConversationItem, MusicTrackItem } from '@riftroom/ui';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ChatConversationItem, ChatMessageItem, MusicTrackItem } from '@riftroom/ui';
+
+/** Interface-only player state of the demo (no audio). Outside React, so moving the widget keeps it. */
+export interface DemoPlayerState {
+  readonly isPlaying: boolean;
+  readonly liked: boolean;
+}
 
 /**
  * Demonstration content for the Dock widgets (Stage 4 PR A). In memory only, nothing is sent
@@ -7,6 +14,9 @@ import type { ChatConversationItem, MusicTrackItem } from '@riftroom/ui';
  */
 export interface WorkspacePreview {
   readonly conversations: readonly ChatConversationItem[];
+  /** Messages of the demo conversations, by conversation id. */
+  readonly messages: Readonly<Record<string, readonly ChatMessageItem[]>>;
+  readonly player: StoreApi<DemoPlayerState>;
   readonly nowPlaying: {
     readonly track: MusicTrackItem;
     readonly queue: readonly MusicTrackItem[];
@@ -32,6 +42,17 @@ export function createWorkspacePreview(): WorkspacePreview {
       { id: 'c3', title: 'Данило Кравець', initials: 'ДК', preview: 'Класний трек, дякую!', timeLabel: 'Вчора' },
       { id: 'c4', title: 'Нічні сесії', initials: 'НС', preview: 'Ірина: додала три треки в чергу', timeLabel: 'Вчора', unreadCount: 5 },
     ] satisfies ChatConversationItem[],
+    messages: {
+      c1: [
+        { id: 'm1', author: 'Олексій Коваль', initials: 'ОК', text: 'Привіт! Слухаєш цей альбом?', timeLabel: '14:21' },
+        { id: 'm2', author: 'Ви', initials: 'Ви', text: 'Так, другий раз поспіль. Midnight Echo — найкращий трек.', timeLabel: '14:23', own: true },
+        { id: 'm3', author: 'Олексій Коваль', initials: 'ОК', text: 'Друга сторона просто космос. Зберемося ввечері в кімнаті?', timeLabel: '14:26' },
+      ],
+      c2: [{ id: 'm4', author: 'Марія Шевчук', initials: 'МШ', text: 'Можемо ввечері зібратися в кімнаті', timeLabel: '12:03' }],
+      c3: [{ id: 'm5', author: 'Данило Кравець', initials: 'ДК', text: 'Класний трек, дякую!', timeLabel: 'Вчора' }],
+      c4: [{ id: 'm6', author: 'Ірина', initials: 'І', text: 'Додала три треки в чергу', timeLabel: 'Вчора' }],
+    },
+    player: createStore<DemoPlayerState>(() => ({ isPlaying: false, liked: false })),
     nowPlaying: { track, queue, progress: 44, positionLabel: '2:48' },
   };
 }

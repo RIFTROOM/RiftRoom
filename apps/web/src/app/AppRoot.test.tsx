@@ -3,7 +3,15 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AppRoot } from './AppRoot';
 import { createApp } from './composition/create-app';
+import { createSurfacePathValidator, workspaceRoutePatterns } from '../modules/workspace';
 import { createAppRoutes } from './router/routes';
+import { dockableDefinitions, dockableRouteCopy } from './workspace/dockables';
+
+const routesConfig = {
+  patterns: workspaceRoutePatterns(dockableDefinitions),
+  isSurfacePath: createSurfacePathValidator(dockableDefinitions),
+  copy: dockableRouteCopy,
+};
 
 function renderApp(initialEntries: string[] = ['/']) {
   const app = createApp({ apiBaseUrl: '' }, { history: { kind: 'memory', initialEntries } });
@@ -13,13 +21,15 @@ function renderApp(initialEntries: string[] = ['/']) {
 
 describe('routes', () => {
   it('each router gets its own route tree (React Router patches lazy routes in place)', () => {
-    expect(createAppRoutes()).not.toBe(createAppRoutes());
-    expect(createAppRoutes()[0]?.children?.[0]).not.toBe(createAppRoutes()[0]?.children?.[0]);
+    expect(createAppRoutes(routesConfig)).not.toBe(createAppRoutes(routesConfig));
+    expect(createAppRoutes(routesConfig)[0]?.children?.[0]).not.toBe(createAppRoutes(routesConfig)[0]?.children?.[0]);
   });
 
   it('every screen is a lazy route (no screen code in the initial chunk)', () => {
-    const children = createAppRoutes()[0]?.children ?? [];
-    expect(children.map((route) => route.path ?? (route.index ? '(index)' : ''))).toEqual(['(index)', 'login', 'register', '*']);
+    const children = createAppRoutes(routesConfig)[0]?.children ?? [];
+    expect(children.map((route) => route.path ?? route.id)).toEqual(['workspace', 'login', 'register', '*']);
+    // Workspace surfaces: one lazy layout route, its children only carry the URL.
+    expect(children[0]?.children?.map((route) => route.path ?? '(index)')).toEqual(['(index)', 'chat', 'chat/:conversationId', 'music']);
     for (const route of children) {
       expect(route.lazy).toBeDefined();
       expect(route.Component).toBeUndefined();
@@ -40,8 +50,8 @@ describe('Workspace at /', () => {
     expect(document.querySelector('[data-slot="rift"][data-rift-variant="hero"]')).not.toBeNull();
     // Dock with Chat and Music (demo data), labelled as demo.
     const dock = screen.getByRole('complementary', { name: 'Віджети' });
-    expect(within(dock).getByRole('heading', { name: 'Чат' })).toBeTruthy();
-    expect(within(dock).getByRole('heading', { name: 'Музика' })).toBeTruthy();
+    expect(await within(dock).findByRole('heading', { name: 'Чат' })).toBeTruthy();
+    expect(await within(dock).findByRole('heading', { name: 'Музика' })).toBeTruthy();
     expect(within(dock).getByText('Олексій Коваль')).toBeTruthy();
     expect(screen.getByText('Демо-дані')).toBeTruthy();
     expect(document.title).toBe('Робочий простір · RIFTROOM');
