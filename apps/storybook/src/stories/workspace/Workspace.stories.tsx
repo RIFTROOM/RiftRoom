@@ -31,9 +31,9 @@ const riftSettled = (root: HTMLElement) =>
     { timeout: 20_000 },
   );
 
-/** Empty Workspace: Header A, Sidebar, Dock and the Infinite Rift hero in the Stage. */
+/** Empty Workspace: Header A, Sidebar, Dock over the full-screen Infinite Rift background. */
 export const EmptyStage: Story = {
-  name: 'Empty Stage with Rift',
+  name: 'Empty Stage over the Rift',
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('main', { name: 'Головна область' })).toHaveAttribute('data-mode', 'empty');
     // quality="auto" (as in the app): the 3D scene on a GPU, the static 2.5D Rift on software WebGL (CI).
@@ -41,8 +41,9 @@ export const EmptyStage: Story = {
     const hero = canvasElement.querySelector<HTMLElement>('[data-slot="rift"]') as HTMLElement;
     await expect(status).toBe(hero.dataset.riftRenderer === 'webgl' ? 'ready' : 'fallback');
     // The Rift is behind the UI: header, navigation and Dock stay on top and clickable.
-    const rift = canvasElement.querySelector('[data-slot="workspace-stage-rift"]') as HTMLElement;
-    await expect(getComputedStyle(rift).pointerEvents).toBe('none');
+    const layer = canvasElement.querySelector('[data-slot="workspace-background"]') as HTMLElement;
+    await expect(getComputedStyle(layer).pointerEvents).toBe('none');
+    await expect(layer).toHaveAttribute('aria-hidden', 'true');
   },
 };
 
@@ -50,22 +51,23 @@ export const Desktop2560: Story = { name: 'Desktop · 2560×1440', args: { size:
 export const Desktop1920: Story = { name: 'Desktop · 1920×1080', args: { size: { width: 1920, height: 1080 } }, parameters: { layout: 'centered' } };
 export const Laptop1280: Story = { name: 'Laptop · 1280×800', args: { size: { width: 1280, height: 800 } }, parameters: { layout: 'centered' } };
 
-/** The Rift is not mounted while a module occupies the Stage: no canvas, no render loop. */
+/** A module in the Stage sits on dark glass; the Rift stays behind the whole Workspace (one instance). */
 export const ChatExpanded: Story = {
-  name: 'Chat expanded (no Rift)',
+  name: 'Chat expanded over the Rift',
   args: { surface: 'chat' },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
-    await expect(canvasElement.querySelector('canvas')).toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-slot="rift"]')).toHaveLength(1);
+    await expect(canvasElement.querySelectorAll('canvas').length).toBeLessThanOrEqual(1);
+    await expect(canvasElement.querySelector('main [data-slot="widget"]')?.className).toContain('glass-surface');
   },
 };
 
 export const MusicExpanded: Story = {
-  name: 'Music expanded (no Rift)',
+  name: 'Music expanded over the Rift',
   args: { surface: 'music' },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
-    await expect(canvasElement.querySelector('canvas')).toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-slot="rift"]')).toHaveLength(1);
+    await expect(canvasElement.querySelectorAll('canvas').length).toBeLessThanOrEqual(1);
   },
 };
 

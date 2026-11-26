@@ -2,6 +2,12 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 export interface WorkspaceFrameProps {
+  /**
+   * Decorative full-frame background under every area (the Infinite Rift, Stage 4 PR D2.5). It sits
+   * in its own layer behind the interface: no pointer events, hidden from assistive technology, and
+   * it never remounts when the areas change — the frame keeps it in place while slots re-render.
+   */
+  background?: ReactNode;
   /** Optional full-width system bar (DESIGN D-7, variant A). */
   header?: ReactNode;
   /** Global navigation (NavigationSidebar). Becomes the bottom bar in a narrow frame. */
@@ -16,8 +22,8 @@ export interface WorkspaceFrameProps {
 }
 
 /**
- * Pure layout of the Dynamic Workspace (DESIGN §5, ADR-0003 §4): Sidebar · Dock · Stage on one
- * continuous black background. It decides HOW the areas look, never WHAT is in them — the
+ * Pure layout of the Dynamic Workspace (DESIGN §5, ADR-0003 §4): Sidebar · Dock · Stage over one
+ * continuous background — black, or the global Infinite Rift (`background`). It decides HOW the areas look, never WHAT is in them — the
  * Workspace application layer (Stage 4) chooses the slots.
  *
  * Responsive behaviour uses container queries on the frame itself, so it adapts to the space it
@@ -27,15 +33,39 @@ export interface WorkspaceFrameProps {
  *   ≥ 64rem  72px rail · 320px Dock · Stage
  *   ≥ 80rem  72px rail · 340–400px Dock · Stage (DESIGN §7)
  */
-export function WorkspaceFrame({ header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
+export function WorkspaceFrame({ background, header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
   return (
     <div
       data-slot="workspace-frame"
-      className={cn('@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground', className)}
+      className={cn(
+        '@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground',
+        // Dark glass blurs what is behind it only while the Rift renders on the GPU; over the static
+        // fallback (often a software compositor) a blur would cost CPU on every repaint for nothing.
+        'has-[[data-rift-renderer=webgl]]:[--glass-backdrop:blur(var(--rr-glass-blur))_saturate(1.2)]',
+        className,
+      )}
     >
+      {background && (
+        <div
+          aria-hidden="true"
+          data-slot="workspace-background"
+          // Its own compositing layer with strict containment: the (static or WebGL) picture is
+          // rasterised once and only blended under the interface — a click in a panel never repaints it.
+          className={cn(
+            'pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] will-change-transform',
+            // Where the abyss is centred: the middle of the Stage area (the Dock covers the left);
+            // centred on a narrow (mobile) frame. Container queries apply to the frame's children,
+            // so the layer itself carries the values; the Rift reads them (CSS and WebGL).
+            '[--rift-focus-x:0.5] [--rift-focus-y:0.5] @3xl/workspace:[--rift-focus-x:0.7] @5xl/workspace:[--rift-focus-x:0.67] @7xl/workspace:[--rift-focus-x:0.64]',
+          )}
+        >
+          {background}
+        </div>
+      )}
       <div
         data-header={header ? 'true' : 'false'}
         className={cn(
+          'relative z-10',
           // Geometry shared with WorkspaceStage (the Rift bleeds to the frame edges and behind the header).
           '[--workspace-gutter:0px] [--workspace-header:0px] data-[header=true]:[--workspace-header:3.5rem]',
           '@3xl/workspace:[--workspace-gutter:1.25rem] @3xl/workspace:data-[header=true]:[--workspace-header:4rem]',

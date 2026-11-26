@@ -32,7 +32,7 @@ describe('Workspace routes', () => {
     await renderApp('/');
     await waitForWorkspace({ dock: ['Чат', 'Музика'] });
     expect(stage().dataset.mode).toBe('empty');
-    expect(document.querySelector('[data-slot="workspace-stage-rift"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-slot="workspace-background"] [data-slot="rift"]')).toHaveLength(1);
     expect(placements(stage(), dock())).toEqual({ stage: [], dock: ['Чат', 'Музика'] });
     expect(within(nav()).getByRole('link', { name: 'Головна' }).getAttribute('aria-current')).toBe('page');
   });
@@ -42,7 +42,8 @@ describe('Workspace routes', () => {
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
     expect(await within(stage()).findByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
     expect(placements(stage(), dock())).toEqual({ stage: ['Чат'], dock: ['Музика'] });
-    expect(document.querySelector('[data-slot="workspace-stage-rift"]')).toBeNull();
+    // The Rift is the background of the whole Workspace: still there (once) behind the Chat.
+    expect(document.querySelectorAll('[data-slot="workspace-background"] [data-slot="rift"]')).toHaveLength(1);
     const chatLink = within(nav()).getByRole('link', { name: 'Чат' });
     expect(chatLink.getAttribute('aria-current')).toBe('page');
     expect(within(nav()).getByRole('link', { name: 'Головна' }).getAttribute('aria-current')).toBeNull();

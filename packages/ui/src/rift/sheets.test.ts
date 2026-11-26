@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME_HALF, RIFT_LAYERS, riftLayers, toWorld } from '../brand/rift/shape';
+import { FRAME_HALF, RIFT_HERO_DETAIL, RIFT_HERO_LAYERS, RIFT_HERO_VARIATION, RIFT_LAYERS, riftLayers, signedArea, toWorld } from '../brand/rift/shape';
 import { bakeNoise } from './noise';
 import { buildSheets } from './sheets';
 
@@ -105,5 +105,31 @@ describe('baked noise texture', () => {
     }
     // Across the wrap the texture changes no more than between any two neighbouring texels.
     expect(wrapGap).toBeLessThan(innerGap * 1.6 + 1);
+  });
+});
+
+describe('full-screen hero sheets (Stage 4 PR D2.5)', () => {
+  const hero = riftLayers(RIFT_HERO_LAYERS, { segments: 120, detail: RIFT_HERO_DETAIL, variation: RIFT_HERO_VARIATION });
+  const heroMesh = buildSheets(hero, { radial: 8 });
+
+  it('more sheets than the mark, every contour valid (counter-clockwise), every value finite', () => {
+    expect(hero).toHaveLength(RIFT_HERO_LAYERS);
+    expect(RIFT_HERO_LAYERS).toBeGreaterThan(RIFT_LAYERS);
+    for (const layer of hero) expect(signedArea(layer.points)).toBeGreaterThan(0);
+    for (const array of [heroMesh.positions, heroMesh.edge, heroMesh.light]) expect(array.every(Number.isFinite)).toBe(true);
+  });
+
+  it('recedes into the abyss: every sheet lies behind the one in front', () => {
+    for (let k = 1; k < hero.length; k++) expect((hero[k] as (typeof hero)[number]).z).toBeLessThan((hero[k - 1] as (typeof hero)[number]).z);
+  });
+
+  it('sheets are not nested copies: centres and tilts of neighbours differ (no concentric rings)', () => {
+    let shifted = 0;
+    for (let k = 2; k < hero.length - 1; k++) {
+      const a = hero[k - 1] as (typeof hero)[number];
+      const b = hero[k] as (typeof hero)[number];
+      if (Math.abs(a.tilt - b.tilt) > 0.05 || Math.hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) > 0.03) shifted++;
+    }
+    expect(shifted).toBeGreaterThanOrEqual(hero.length - 4);
   });
 });

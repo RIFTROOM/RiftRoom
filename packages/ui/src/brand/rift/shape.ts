@@ -41,11 +41,24 @@ export interface RiftLayerOptions {
   seed?: number;
   /** 0 = smooth silhouette (mark), 1 = full torn detail (hero). */
   detail?: number;
+  /**
+   * How differently each sheet is torn and placed (1 = the brand mark). The full-screen hero raises
+   * it, so its many sheets read as overlapping, drifting walls rather than nested rings.
+   */
+  variation?: number;
 }
 
 export const RIFT_SEED = 7;
 /** Number of torn sheets. Fixed for every quality level, so the silhouette never changes with it. */
 export const RIFT_LAYERS = 7;
+/**
+ * The full-screen hero (3D scene and its 2.5D fallback, Stage 4 PR D2.5): more sheets and softer
+ * tears than the brand mark — an organic tunnel of layered reality rather than shattered rock. The
+ * mark and the compact glyph keep RIFT_LAYERS and full detail.
+ */
+export const RIFT_HERO_LAYERS = 11;
+export const RIFT_HERO_DETAIL = 0.3;
+export const RIFT_HERO_VARIATION = 2;
 /** z of the farthest sheet. */
 export const RIFT_DEPTH = 9;
 
@@ -125,7 +138,7 @@ export function layerFrame(depth: number) {
  * Ragged radius multiplier of the hole along direction θ. Low frequencies drift continuously with
  * depth (a coherent tunnel); the torn detail is independent per sheet.
  */
-function tear(theta: number, depth: number, index: number, seed: number, detail: number) {
+function tear(theta: number, depth: number, index: number, seed: number, detail: number, variation = 1) {
   const cx = Math.cos(theta);
   const sy = Math.sin(theta);
   // Wide and narrow stretches of the opening: big lobes shared (with drift) between sheets.
@@ -138,11 +151,11 @@ function tear(theta: number, depth: number, index: number, seed: number, detail:
   const warp = 0.6 * noise2(cx * 3 + index, sy * 3 - index, seed + 53);
   const creases = ridged(cx * 6.5 + warp + index * 4.1, sy * 6.5 - warp + index * 3.3, seed + 57) - 0.45;
   const chips = fbm2(cx * 19 + index * 7.7, sy * 19 - index * 5.1, seed + 83, 2);
-  return 1 + 0.3 * lobes + (0.16 + 0.14 * depth) * bays + detail * torn * (0.11 * creases + 0.04 * chips);
+  return 1 + 0.3 * lobes + (0.16 + 0.14 * depth) * Math.sqrt(variation) * bays + detail * torn * (0.11 * creases + 0.04 * chips);
 }
 
 /** One torn sheet at `index` of `count`. */
-export function riftLayer(index: number, count = RIFT_LAYERS, { segments = 220, seed = RIFT_SEED, detail = 1 }: RiftLayerOptions = {}): RiftLayer {
+export function riftLayer(index: number, count = RIFT_LAYERS, { segments = 220, seed = RIFT_SEED, detail = 1, variation = 1 }: RiftLayerOptions = {}): RiftLayer {
   const depth = count > 1 ? index / (count - 1) : 0;
   const z = layerZ(depth);
   const nominal = layerFrame(depth);
@@ -150,7 +163,7 @@ export function riftLayer(index: number, count = RIFT_LAYERS, { segments = 220, 
   // so the tears read as overlapping plates rather than concentric rings. The front sheet and the
   // abyss keep their nominal placement (composition).
   const free = Math.sin(Math.PI * depth);
-  const j = (k: number) => noise2(index * 1.71 + k * 9.3, k * 2.9, seed + 211) * free;
+  const j = (k: number) => noise2(index * 1.71 + k * 9.3, k * 2.9, seed + 211) * free * variation;
   const radius = { x: nominal.radius.x * (1 + 0.16 * j(1)), y: nominal.radius.y * (1 + 0.1 * j(2)) };
   const centre = { x: nominal.centre.x + 0.16 * nominal.radius.y * j(3), y: nominal.centre.y + 0.12 * nominal.radius.y * j(4) };
   const tilt = nominal.tilt + 0.22 * j(5);
@@ -159,7 +172,7 @@ export function riftLayer(index: number, count = RIFT_LAYERS, { segments = 220, 
   const points: RiftPoint[] = [];
   for (let i = 0; i < segments; i++) {
     const theta = (i / segments) * TAU;
-    const r = tear(theta, depth, index, seed, detail);
+    const r = tear(theta, depth, index, seed, detail, variation);
     const ex = radius.x * r * Math.cos(theta);
     const ey = radius.y * r * Math.sin(theta);
     points.push({ x: centre.x + ex * cos - ey * sin, y: centre.y + ex * sin + ey * cos });
