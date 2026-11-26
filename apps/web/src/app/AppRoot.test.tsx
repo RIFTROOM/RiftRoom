@@ -54,7 +54,7 @@ describe('Workspace at /', () => {
     expect(await within(dock).findByRole('heading', { name: 'Музика' })).toBeTruthy();
     expect(within(dock).getByText('Олексій Коваль')).toBeTruthy();
     expect(screen.getByText('Демо-дані')).toBeTruthy();
-    expect(document.title).toBe('Робочий простір · RIFTROOM');
+    await waitFor(() => expect(document.title).toBe('Робочий простір · RIFTROOM'));
   });
 
   it('marks the current page in the rail and names every control', async () => {
@@ -74,7 +74,7 @@ describe('navigation', () => {
     renderApp(['/register']);
     expect(await screen.findByRole('heading', { level: 1, name: 'Реєстрація' })).toBeTruthy();
     expect(screen.getByLabelText('Пароль')).toBeTruthy();
-    expect(document.title).toBe('Реєстрація · RIFTROOM');
+    await waitFor(() => expect(document.title).toBe('Реєстрація · RIFTROOM'));
   });
 
   it('client navigation moves focus to the new main landmark and announces it; Back / Forward work', async () => {
@@ -113,7 +113,7 @@ describe('navigation', () => {
     renderApp(['/no/such/page']);
     expect(await screen.findByRole('heading', { level: 1, name: 'Сторінку не знайдено' })).toBeTruthy();
     expect(screen.getByText('/no/such/page')).toBeTruthy();
-    expect(document.title).toBe('Сторінку не знайдено · RIFTROOM');
+    await waitFor(() => expect(document.title).toBe('Сторінку не знайдено · RIFTROOM'));
     await user.click(screen.getByRole('link', { name: 'До робочого простору' }));
     expect(await screen.findByRole('main', { name: 'Головна область' })).toBeTruthy();
   });

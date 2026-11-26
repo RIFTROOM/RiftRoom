@@ -185,6 +185,8 @@ interface DockableModuleDescriptor {
 
 > **Реалізовано (Stage 4 PR B):** дескриптор розділено на domain-частину `DockableDefinition` (`id`, `dockOrder`, `basePath`, `param?` — з неї ж будуються маршрути) і presentation-частину `DockableSurface` (`label`, `icon`, `Surface`, `Mini?`); `computeLayout(surface, registry)` повертає `Result` і відмовляє на неможливих поверхнях; переміщення поки перемонтовує модуль (стабільні екземпляри — спайк PR C). Деталі — [WORKSPACE_DOMAIN.md](implementation/WORKSPACE_DOMAIN.md).
 
+> **Stage 4 PR C ([ADR-0006](decisions/0006-stable-docking.md)):** при переміщенні модуль **перемонтовується**. Portal host відхилено за результатами спайку: віджети рендерять різне дерево для кожного `placement`, тож стабільний екземпляр не зберігає їхній стан. Усе, що має пережити переміщення, — в URL, у сховищах модулів (`zustand/vanilla`), у сервісах composition root і в `SurfaceMemory` workspace (прокрутка). Фокус переноситься явно на заголовок модуля.
+
 ### 4.6 Composition root (frontend)
 
 `apps/web/src/app/` — єдине місце, де «збираються» реальні реалізації:

@@ -9,10 +9,12 @@ import {
 import type { LayoutPreferencesPort } from '../../modules/workspace/application/ports/layout-preferences.port';
 import type { SurfaceNavigatorPort } from '../../modules/workspace/application/ports/surface-navigator.port';
 import { createWorkspaceModule } from '../../modules/workspace/workspace.module';
+import { createFakePlaybackEngine } from '../demo/fake-playback-engine';
 import { createWorkspacePreview } from '../demo/workspace-preview';
+import { createChatSession } from '../workspace/chat-session';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
-import { dockableDefinitions, dockableRouteCopy } from '../workspace/dockables';
+import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
@@ -29,7 +31,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Workspace module and the router, aborts in-flight requests. Idempotent. */
+  /** Stops the Workspace module, the (fake) playback engine and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -49,6 +51,7 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
     patterns: workspaceRoutePatterns(dockableDefinitions),
     isSurfacePath: createSurfacePathValidator(dockableDefinitions),
     copy: dockableRouteCopy,
+    preloadSurfaces: preloadDockableSurfaces,
   });
   const router = createAppRouter(history, routes);
 
@@ -65,6 +68,9 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
     api: overrides.api ?? { health: () => http.getJson('/api/health', HealthResponseSchema) },
     workspace,
     workspacePreview: overrides.workspacePreview ?? createWorkspacePreview(),
+    chatSession: overrides.chatSession ?? createChatSession(),
+    // Long-lived services live outside React: created once here, disposed only with the app.
+    fakePlayback: overrides.fakePlayback ?? createFakePlaybackEngine(),
   };
 
   let disposed = false;
@@ -76,6 +82,7 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
       if (disposed) return;
       disposed = true;
       workspace.dispose();
+      dependencies.fakePlayback.dispose();
       router.dispose();
       lifetime.abort();
     },

@@ -141,7 +141,7 @@ function CleanupHarness() {
   const [mounted, setMounted] = useState(true);
   return (
     <div className="relative h-[700px] w-[1000px] bg-stage">
-      {mounted && <Rift variant="hero" />}
+      {mounted && <Rift variant="hero" quality="balanced" />}
       <Button className="absolute top-3 left-3" onClick={() => setMounted(false)}>
         Прибрати розлом
       </Button>
@@ -167,7 +167,7 @@ function MetricsHarness() {
   const [info, setInfo] = useState<string | null>(null);
   return (
     <div className="relative h-dvh w-full bg-stage">
-      <Rift variant="hero" onRenderInfo={(i) => setInfo(JSON.stringify(i))} />
+      <Rift variant="hero" quality="balanced" onRenderInfo={(i) => setInfo(JSON.stringify(i))} />
       {info && (
         <output data-testid="render-info" className="absolute top-3 left-3 text-caption text-muted-foreground">
           {info}

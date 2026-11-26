@@ -13,18 +13,41 @@ export const dockableDefinitions: readonly DockableDefinition[] = [
   { id: 'music', dockOrder: 1, basePath: '/music' },
 ];
 
-/** Route titles and announcements of the Stage surfaces (RootRoute reads them). */
-export const dockableRouteCopy: Readonly<Record<string, { title: string; announcement: string }>> = {
-  chat: { title: 'Чат', announcement: 'Чат відкрито в головній області' },
-  music: { title: 'Музика', announcement: 'Музику відкрито в головній області' },
+/** Document titles of the Stage surfaces (RootRoute reads them). */
+export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
+  chat: { title: 'Чат' },
+  music: { title: 'Музика' },
 };
 
-// Lazy: the widgets load with the Workspace view, not with the initial chunk.
-const ChatSurface = lazy(() => import('./ChatSurface').then((m) => ({ default: m.ChatSurface })));
-const MusicSurface = lazy(() => import('./MusicSurface').then((m) => ({ default: m.MusicSurface })));
-const MusicMini = lazy(() => import('./MusicSurface').then((m) => ({ default: m.MusicMini })));
+// Lazy: the widgets are not in the initial chunk. They are fetched together with the Workspace view
+// (see preloadDockableSurfaces) — not after it has rendered — so the Dock never waits on a second
+// round of requests.
+const loadChat = () => import('./ChatSurface');
+const loadMusic = () => import('./MusicSurface');
+
+/** Starts loading every dockable surface; the Workspace route awaits it alongside its own view. */
+export const preloadDockableSurfaces = () => Promise.all([loadChat(), loadMusic()]);
+
+const ChatSurface = lazy(() => loadChat().then((m) => ({ default: m.ChatSurface })));
+const MusicSurface = lazy(() => loadMusic().then((m) => ({ default: m.MusicSurface })));
+const MusicMini = lazy(() => loadMusic().then((m) => ({ default: m.MusicMini })));
 
 export const dockableSurfaces: readonly DockableSurface[] = [
-  { id: 'chat', label: 'Чат', icon: MessageCircle, dockSize: 'flexible', Surface: ChatSurface },
-  { id: 'music', label: 'Музика', icon: Music, dockSize: 'natural', Surface: MusicSurface, Mini: MusicMini },
+  {
+    id: 'chat',
+    label: 'Чат',
+    icon: MessageCircle,
+    dockSize: 'flexible',
+    Surface: ChatSurface,
+    announcements: { opened: 'Чат відкрито в головній області', returned: 'Чат повернуто на бічну панель' },
+  },
+  {
+    id: 'music',
+    label: 'Музика',
+    icon: Music,
+    dockSize: 'natural',
+    Surface: MusicSurface,
+    Mini: MusicMini,
+    announcements: { opened: 'Музику відкрито в головній області', returned: 'Музику повернуто на бічну панель' },
+  },
 ];

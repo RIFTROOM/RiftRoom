@@ -23,6 +23,8 @@ export interface WebGLProbe {
   supported: boolean;
   /** WebGL is emulated on the CPU (no GPU): the scene should be as cheap as possible. */
   software: boolean;
+  /** How the answer was obtained (diagnostics: `data-rift-probe`). */
+  source?: 'worker' | 'main-thread' | 'inconclusive';
 }
 
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render driver/i;
@@ -51,4 +53,53 @@ export function probeWebGL(createCanvas: () => ProbeCanvas = () => document.crea
   } catch {
     return { supported: false, software: false };
   }
+}
+
+let cachedProbe: Promise<WebGLProbe> | null = null;
+
+/** A probe that does not answer in time is itself a sign of CPU-rendered WebGL. */
+const WORKER_TIMEOUT_MS = 10_000;
+
+/**
+ * The page's WebGL probe, asynchronous and cached: one throw-away context per page, however often the
+ * hero remounts. It runs in a Web Worker with OffscreenCanvas, so even a software renderer (where a
+ * context costs seconds) never blocks the main thread.
+ *
+ * - Worker answers → that answer.
+ * - Worker exists but cannot tell (no WebGL in workers, error, no answer within 10 s) → treated as
+ *   software rendering: the caller shows the cheap static Rift. A main-thread probe would block the
+ *   page for seconds exactly on such machines, so it is not attempted.
+ * - No Worker / OffscreenCanvas at all (old engines, test DOMs) → main-thread probe after the current task.
+ */
+export function probeWebGLAsync(): Promise<WebGLProbe> {
+  cachedProbe ??=
+    typeof Worker === 'function' && typeof OffscreenCanvas === 'function'
+      ? probeInWorker().catch((): WebGLProbe => ({ supported: true, software: true, source: 'inconclusive' }))
+      : new Promise<WebGLProbe>((resolve) => {
+          setTimeout(() => resolve({ ...probeWebGL(), source: 'main-thread' }), 0);
+        });
+  return cachedProbe;
+}
+
+function probeInWorker(): Promise<WebGLProbe> {
+  return new Promise<WebGLProbe>((resolve, reject) => {
+    const worker = new Worker(new URL('./webgl-probe.worker.ts', import.meta.url), { type: 'module' });
+    const timer = setTimeout(() => done(() => reject(new Error('timeout'))), WORKER_TIMEOUT_MS);
+    function done(settle: () => void) {
+      clearTimeout(timer);
+      worker.terminate();
+      settle();
+    }
+    worker.addEventListener('message', (event: MessageEvent<WebGLProbe & { unavailable?: boolean }>) => {
+      const { unavailable, supported, software } = event.data;
+      done(() => (unavailable || !supported ? reject(new Error('inconclusive')) : resolve({ supported, software, source: 'worker' })));
+    });
+    worker.addEventListener('error', () => done(() => reject(new Error('worker failed'))));
+    worker.postMessage(null, []);
+  });
+}
+
+/** Tests only: forget the cached probe. */
+export function resetWebGLProbeCache() {
+  cachedProbe = null;
 }

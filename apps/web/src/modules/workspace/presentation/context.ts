@@ -26,6 +26,8 @@ export interface DockableSurface {
   /** Height next to another widget (DESIGN D-5 proposal): Chat flexible, Music natural. */
   readonly dockSize: 'flexible' | 'natural';
   readonly Surface: ComponentType<DockableSurfaceProps>;
+  /** Polite announcements after a move, e.g. "Чат відкрито в головній області". */
+  readonly announcements: { readonly opened: string; readonly returned: string };
   /** Optional compact control on the mobile frame while the module is not in the Stage (mini player). */
   readonly Mini?: ComponentType<{ readonly onOpenInStage: () => void }>;
 }

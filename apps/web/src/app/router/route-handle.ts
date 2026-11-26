@@ -9,6 +9,11 @@ export interface RouteHandle {
    * neither moves focus nor re-announces. Defaults to the route id.
    */
   surface?: string;
+  /**
+   * Routes in one focus scope manage focus themselves (the Workspace moves focus to the module that
+   * moved); RootRoute moves focus to `<main>` only when the scope changes. Defaults to `surface`.
+   */
+  focusScope?: string;
 }
 
 export function isRouteHandle(value: unknown): value is RouteHandle {
