@@ -72,7 +72,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs`, `@playwright/test` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -83,7 +83,7 @@ TanStack Query, Zustand (наш), Prisma, Redis, Socket.IO, `@storybook/addon-do
 | `@vitejs/plugin-react` | 6.3.0 | peer `vite ^8.0.0` ✓ |
 | `react-router` | 8.5.2 | **встановлено** (Stage 4 PR A, точна версія; 8.5.3 вийшла за день до встановлення — не взята); data mode; peer `react >=19.2.7` ✓, engines `node >=22.22.0` ✓ |
 | `@tanstack/react-query` | 5.108.4 | peer `react ^18 \|\| ^19` ✓ |
-| `zustand` | 5.1.0 | використовуємо `zustand/vanilla` в application і `useStore` в presentation |
+| `zustand` | 5.1.0 | **встановлено** (Stage 4 PR B, точна версія); `zustand/vanilla` в application (L4) і `useStore` в presentation (L8) |
 | `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | CSS-first конфігурація; ✅ встановлено |
 | `shadcn` (CLI) | 4.23.0 | **інструмент**, запускається через `npx shadcn@4.23.0`; компоненти копіюються в `packages/ui`. ✅ перевірено: CLI генерує імпорти `cn` і `radix-ui`, які нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
 | `@radix-ui/react-*` | slot 1.5.0, avatar 1.3.1, separator 1.2.0, tooltip 1.4.1 | ✅ встановлено лише примітиви доданих компонентів. Єдиний пакет `radix-ui` 1.8.1 свідомо **не** використовується |

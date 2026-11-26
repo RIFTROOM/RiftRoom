@@ -345,8 +345,9 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
 | Навмисні порушення G5, G9, ізоляції 3D (ui → apps / contracts / backend / не-allowlist npm / `node:fs` / three поза `rift/` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
 | L8 (`web-react-only-in-app-and-presentation`: React, React Router, TanStack Query, React-хук Zustand лише в `app/**`, `main.tsx`, `modules/*/presentation/**`) | ✅ перевіряється + фікстури `scripts/tests/fixtures/web-arch/` (порушення в platform / shared / application / infrastructure, дозволене в presentation / app / `zustand/vanilla`) | `.dependency-cruiser.cjs`, `scripts/tests/web-architecture-rules.test.mjs` (Stage 4 PR A) |
-| L4, L5 (allowlist npm у application), L7 (контрактні тести портів) | ще ні — портів і application-коду немає | з першим модулем |
-| F2, B3 (allowlist залежностей між модулями), F3b, F7, F9 | ще ні — модулів немає | з першими модулями |
+| L4 (`web-application-npm-allowlist`), L7 (typecheck присвоєння в composition root + контрактні набори портів для кожного адаптера) | ✅ перевіряється з першим модулем `workspace` (Stage 4 PR B) | `.dependency-cruiser.cjs`, `modules/workspace/infrastructure/adapters.test.ts` |
+| F2 (`web-module-allowlist-*` з таблиці §3.3, `web-unknown-module`), F3b (`web-module-factory-only-from-composition`, `web-module-factory-only-own-tests`), F7 (`workspace-not-to-modules`), F9a/b (`web-demo-adapters-*`), F9c (Vite-плагін `apps/web/tooling/forbid-demo-adapters.ts`) | ✅ перевіряється + фікстури порушень і дозволених імпортів у `scripts/tests/fixtures/web-arch/` | `scripts/tests/web-architecture-rules.test.mjs`, `scripts/tests/forbid-demo-adapters.test.mjs` (Stage 4 PR B) |
+| L5, B3 | ще ні — backend-модулів немає | backend foundation |
 | F6, F8 (одиничність `RealtimeClient` / `PlaybackEngine`, аудіоелемент) | ще ні — цих об'єктів немає | етапи realtime і відтворення |
 | B5, B6, B7 (Prisma, Redis, BullMQ) | ще ні — залежностей немає | backend foundation |
 
@@ -355,6 +356,8 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 Stage 3 PR B: `packages/ui/src/components/{navigation,workspace,chat,music}` — лише презентаційні компоненти зі слотами, presentation DTO й callbacks; React Router, Zustand, TanStack Query, мережа й `HTMLAudioElement` у `ui` заборонені правилом `ui-npm-allowlist` (G5) і відсутні. Mock-дані — лише `apps/storybook/src/mocks/`.
 
 Додано UI tooling ([UI_TOOLING.md](implementation/UI_TOOLING.md)): `packages/ui/{components.json,src/{tokens,styles,primitives,motion,rift,lib}}` (каталог `brand/` з'явиться з першим брендовим компонентом), `apps/storybook/{.storybook,src/stories}`, `scripts/tests/fixtures/ui-arch/`. `apps/web/src/styles.css` лише імпортує `@riftroom/ui/styles.css`. `apps/web/src/app/foundation/` — тимчасовий екран фундаменту (видалено в Stage 4 PR A). Каталоги `modules/` з'являться разом із першим модулем.
+
+Stage 4 PR B: перший модуль `apps/web/src/modules/workspace/{domain,application/{ports,state,use-cases},infrastructure/{router,storage,memory},presentation,tests}` + `workspace.module.ts`, `index.ts`; поверхні Chat / Music — тимчасово `app/workspace/` (до 4.3); `app/screens/workspace` видалено. Тести domain і application модуля лежать у `tests/` модуля, бо правила L1–L3 перевіряють шляхи `domain/` і `application/` ([WORKSPACE_DOMAIN.md](implementation/WORKSPACE_DOMAIN.md)).
 
 Stage 4 PR A: `apps/web/src/{app/{composition,providers,router,errors,demo,screens},platform/{http,storage},test}` — composition root, маршрути, межі помилок, екрани Workspace / Auth (presentation-only) / Not Found на `@riftroom/ui`; `app/screens` і `app/demo` тимчасові до модулів `workspace`, `auth`, `chat`, `music` ([WEB_FOUNDATION.md](implementation/WEB_FOUNDATION.md)).
 

@@ -5,6 +5,31 @@
  * Negative fixtures for these rules live in scripts/tests/fixtures and are run by
  * scripts/tests/architecture-rules.test.mjs.
  */
+/**
+ * F2 — allowed dependencies between frontend modules (docs/PROJECT_STRUCTURE.md §3.3), always through
+ * the other module's public index.ts (F1). `workspace` is not listed: it has its own rule F7.
+ */
+const FE_MODULE_DEPS = {
+  auth: [],
+  playback: [],
+  social: ['auth'],
+  profile: ['auth', 'social'],
+  music: ['auth', 'playback'],
+  playlists: ['auth', 'music', 'playback', 'social'],
+  chat: ['auth', 'social', 'music'],
+  rooms: ['auth', 'playback', 'music', 'social'],
+  notifications: ['auth'],
+};
+const FE_MODULES = ['workspace', ...Object.keys(FE_MODULE_DEPS)];
+
+const feModuleAllowlist = Object.entries(FE_MODULE_DEPS).map(([module, allowed]) => ({
+  name: `web-module-allowlist-${module}`,
+  comment: `F2: modules/${module} may depend only on ${allowed.length ? allowed.join(', ') : 'no other module'} (through index.ts).`,
+  severity: 'error',
+  from: { path: `^apps/web/src/modules/${module}/` },
+  to: { path: `^apps/web/src/modules/(?!(${[module, ...allowed].join('|')})/)[^/]+/` },
+}));
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -186,7 +211,70 @@ module.exports = {
           '\\.test\\.tsx?$',
         ],
       },
-      to: { path: '(^|/)node_modules/(react|react-dom|react-router|@tanstack/react-query)/|(^|/)node_modules/zustand/(?!vanilla)' },
+      // zustand/vanilla resolves to zustand/vanilla.* or zustand/esm/vanilla.*; any other zustand entry is the React binding.
+      to: { path: '(^|/)node_modules/(react|react-dom|react-router|@tanstack/react-query)/|(^|/)node_modules/zustand/(?!(esm/)?vanilla[.])' },
+    },
+    ...feModuleAllowlist,
+    {
+      name: 'web-unknown-module',
+      comment: 'F2: a frontend module that is not in the allowlist table may not depend on other modules until the table (PROJECT_STRUCTURE §3.3) says so.',
+      severity: 'error',
+      from: { path: `^apps/web/src/modules/(?!(${FE_MODULES.join('|')})/)([^/]+)/` },
+      to: { path: '^apps/web/src/modules/([^/]+)/', pathNot: '^apps/web/src/modules/$2/' },
+    },
+    {
+      name: 'workspace-not-to-modules',
+      comment: 'F7: the Workspace does not know Chat, Music or any other module; the composition root registers dockables.',
+      severity: 'error',
+      from: { path: '^apps/web/src/modules/workspace/' },
+      to: { path: '^apps/web/src/modules/(?!workspace/)[^/]+/' },
+    },
+    {
+      name: 'web-module-factory-only-from-composition',
+      comment:
+        'F3b: a module factory (<m>.module.ts) and its adapter index (infrastructure/index.ts) are wired only by app/composition and the module\'s own tests; everything else uses modules/<m>/index.ts.',
+      severity: 'error',
+      from: { path: '^apps/web/src/', pathNot: ['^apps/web/src/app/composition/', '^apps/web/src/modules/[^/]+/(tests/|.*\\.test\\.tsx?$)'] },
+      to: { path: '^apps/web/src/modules/[^/]+/([^/]+\\.module|infrastructure/index)\\.tsx?$' },
+    },
+    {
+      name: 'web-module-factory-only-own-tests',
+      comment: "F3b: tests may reach only their own module's factory and adapters.",
+      severity: 'error',
+      from: { path: '^apps/web/src/modules/([^/]+)/(tests/|.*\\.test\\.tsx?$)' },
+      to: { path: '^apps/web/src/modules/[^/]+/([^/]+\\.module|infrastructure/index)\\.tsx?$', pathNot: '^apps/web/src/modules/$1/' },
+    },
+    {
+      name: 'web-demo-adapters-only-from-adapters-demo',
+      comment:
+        'F9a: demo adapters (modules/*/infrastructure/demo) are imported only by app/composition/adapters.demo.ts and port contract tests of their module.',
+      severity: 'error',
+      from: {
+        path: '^apps/web/src/',
+        pathNot: [
+          '^apps/web/src/app/composition/adapters\\.demo\\.ts$',
+          '^apps/web/src/modules/[^/]+/infrastructure/demo/',
+          '^apps/web/src/modules/[^/]+/(tests/|.*\\.test\\.tsx?$)',
+        ],
+      },
+      to: { path: '^apps/web/src/modules/[^/]+/infrastructure/demo/' },
+    },
+    {
+      name: 'web-demo-adapters-not-to-app-or-network',
+      comment: 'F9b: demo adapters never import the app shell or the network adapters (http, realtime) of any module.',
+      severity: 'error',
+      from: { path: '^apps/web/src/modules/[^/]+/infrastructure/demo/' },
+      to: { path: '^apps/web/src/(app/|modules/[^/]+/infrastructure/(http|realtime)/)' },
+    },
+    {
+      name: 'web-application-npm-allowlist',
+      comment: 'L4: frontend application code uses no npm packages except zustand/vanilla and @riftroom/contracts.',
+      severity: 'error',
+      from: { path: '^apps/web/src/modules/[^/]+/application/', pathNot: '\\.test\\.tsx?$' },
+      to: {
+        dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-no-pkg', 'npm-unknown', 'core'],
+        pathNot: ['(^|/)node_modules/zustand/(esm/)?vanilla[.]', '(^|/)node_modules/@riftroom/contracts/', '(^|/)packages/contracts/'],
+      },
     },
     {
       name: 'web-no-deep-module-imports',

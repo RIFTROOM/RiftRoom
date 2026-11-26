@@ -1,8 +1,18 @@
 import { HealthResponseSchema } from '@riftroom/contracts';
 import { createHttpClient } from '../../platform/http/http-client';
 import { createBrowserStorage, createMemoryStorage } from '../../platform/storage/key-value-storage';
+import { createSurfacePathValidator, workspaceRoutePatterns } from '../../modules/workspace';
+import {
+  createRouterSurfaceNavigator,
+  createStorageLayoutPreferences,
+} from '../../modules/workspace/infrastructure';
+import type { LayoutPreferencesPort } from '../../modules/workspace/application/ports/layout-preferences.port';
+import type { SurfaceNavigatorPort } from '../../modules/workspace/application/ports/surface-navigator.port';
+import { createWorkspaceModule } from '../../modules/workspace/workspace.module';
 import { createWorkspacePreview } from '../demo/workspace-preview';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
+import { createAppRoutes } from '../router/routes';
+import { dockableDefinitions, dockableRouteCopy } from '../workspace/dockables';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
@@ -19,7 +29,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the router and aborts in-flight requests. Idempotent. */
+  /** Stops the Workspace module and the router, aborts in-flight requests. Idempotent. */
   dispose(): void;
 }
 
@@ -34,14 +44,29 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
   const storage =
     overrides.storage ?? (typeof window === 'undefined' ? createMemoryStorage() : createBrowserStorage(safeLocalStorage()));
 
+  // Routing: the Workspace surfaces come from the registered dockables (one source of paths).
+  const routes = createAppRoutes({
+    patterns: workspaceRoutePatterns(dockableDefinitions),
+    isSurfacePath: createSurfacePathValidator(dockableDefinitions),
+    copy: dockableRouteCopy,
+  });
+  const router = createAppRouter(history, routes);
+
+  // Workspace module: ports bound to adapters here and nowhere else (typed — rule L7).
+  const navigator: SurfaceNavigatorPort = createRouterSurfaceNavigator(router);
+  const layoutPreferences: LayoutPreferencesPort = createStorageLayoutPreferences(storage);
+  const workspace = overrides.workspace
+    ? { ...overrides.workspace, dispose: () => {} }
+    : createWorkspaceModule({ dockables: dockableDefinitions, navigator, preferences: layoutPreferences });
+
   const dependencies: AppDependencies = {
     http,
     storage,
     api: overrides.api ?? { health: () => http.getJson('/api/health', HealthResponseSchema) },
+    workspace,
     workspacePreview: overrides.workspacePreview ?? createWorkspacePreview(),
   };
 
-  const router = createAppRouter(history);
   let disposed = false;
 
   return {
@@ -50,6 +75,7 @@ export function createApp(config: AppConfig, { overrides = {}, history = { kind:
     dispose() {
       if (disposed) return;
       disposed = true;
+      workspace.dispose();
       router.dispose();
       lifetime.abort();
     },
