@@ -1,23 +1,7 @@
-import type { ChatWidgetLabels, MusicWidgetLabels } from '@riftroom/ui';
+import type { MusicWidgetLabels } from '@riftroom/ui';
 
-// Ukrainian interface copy for the Workspace shell. The UI components receive every string via
-// props; localisation (and moving the copy into modules) is a later decision.
-
-export const chatLabels: ChatWidgetLabels = {
-  title: 'Чат',
-  expand: 'Відкрити чат у головній області',
-  collapse: 'Повернути чат на бічну панель',
-  searchPlaceholder: 'Пошук розмов',
-  conversations: 'Розмови',
-  noConversations: 'Розмов ще немає. Напишіть другові — розмова з’явиться тут.',
-  selectConversation: 'Оберіть розмову ліворуч',
-  noMessages: 'Повідомлень ще немає. Почніть розмову першим.',
-  messages: 'Повідомлення',
-  composer: 'Повідомлення',
-  composerPlaceholder: 'Напишіть повідомлення…',
-  send: 'Надіслати',
-  unread: (count) => `${count} непрочитан${count === 1 ? 'е' : 'их'}`,
-};
+// Ukrainian interface copy of the app-level Music surface (the Chat copy lives in its module). The UI
+// components receive every string via props; localisation is a later decision.
 
 export const musicLabels: MusicWidgetLabels = {
   title: 'Музика',

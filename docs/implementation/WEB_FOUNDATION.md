@@ -80,7 +80,7 @@ test/setup.ts                 jsdom: ResizeObserver, WebGL = null (Rift → 2.5D
 | `createBrowserStorage(localStorage)` | `platform/storage` | простір імен `riftroom:`, жодних секретів, жодних винятків назовні |
 | `createWorkspacePreview()` | `app/demo` | демо-розмови й трек для Dock |
 
-Демо-дані — **тимчасово** в `app/demo/`, бо модулів Chat / Music ще немає. З модулями (4.3) вони стануть demo-адаптерами портів у `modules/<name>/infrastructure/demo` за правилом F9 (лише в demo-збірці, з контрактними тестами портів).
+Демо-дані — **тимчасово** в `app/demo/`, бо модулів Chat / Music ще немає. *(Stage 4 PR D1: дані Chat перенесено в `modules/chat/infrastructure/demo`; в `app/demo/` лишилися дані Music.)* З модулями (4.3) вони стануть demo-адаптерами портів у `modules/<name>/infrastructure/demo` за правилом F9 (лише в demo-збірці, з контрактними тестами портів).
 
 ## 7. Межі залежностей
 

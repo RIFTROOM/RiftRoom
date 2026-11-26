@@ -62,6 +62,8 @@ test.describe('Workspace', () => {
 
   test('restores the scroll position of the conversation after a move', async ({ page }) => {
     await openWorkspace(page, '/chat/c1');
+    // Messages come from the Chat module (async port): wait for the last one before measuring.
+    await expect(stage(page).getByRole('log', { name: 'Повідомлення' })).toContainText('До зустрічі в кімнаті!');
     const viewport = stage(page).locator('[data-slot="scroll-area-viewport"]').filter({ has: page.getByRole('log', { name: 'Повідомлення' }) });
     const scrollable = await viewport.evaluate((element) => element.scrollHeight - element.clientHeight);
     expect(scrollable, 'the message list must overflow for this test').toBeGreaterThan(20);
@@ -75,6 +77,36 @@ test.describe('Workspace', () => {
     await dock(page).getByRole('button', { name: 'Відкрити чат у головній області' }).click();
     const restored = stage(page).locator('[data-slot="scroll-area-viewport"]').filter({ has: page.getByRole('log', { name: 'Повідомлення' }) });
     await expect.poll(() => restored.evaluate((element) => element.scrollTop)).toBe(target);
+  });
+
+  test('Chat module: drafts are per conversation, search filters the list, an unknown conversation selects nothing', async ({ page }) => {
+    await openWorkspace(page, '/chat/c1');
+    const composer = stage(page).getByRole('textbox', { name: 'Повідомлення' });
+    const conversations = stage(page).getByRole('list', { name: 'Розмови' }).getByRole('button');
+    await composer.fill('чернетка для Олексія');
+    await conversations.filter({ hasText: 'Марія Шевчук' }).click();
+    await expect(page).toHaveURL(/\/chat\/c2$/);
+    await expect(stage(page).getByRole('log', { name: 'Повідомлення' })).toContainText('Можемо ввечері зібратися в кімнаті');
+    await expect(composer).toHaveValue('');
+    await composer.fill('чернетка для Марії');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/chat\/c1$/);
+    await expect(composer).toHaveValue('чернетка для Олексія');
+    await page.goForward();
+    await expect(composer).toHaveValue('чернетка для Марії');
+
+    const search = stage(page).getByRole('searchbox', { name: 'Пошук розмов' });
+    await search.fill('кімнат');
+    await expect(conversations).toHaveCount(1);
+    await expect(conversations).toContainText('Марія Шевчук');
+    await search.fill('');
+    await expect(conversations).toHaveCount(4);
+
+    await page.goto('/chat/zzz');
+    await waitForWorkspace(page, '/chat/zzz');
+    await expect(stage(page).getByText('Оберіть розмову ліворуч')).toBeVisible();
+    await expect(stage(page).getByRole('list', { name: 'Розмови' }).locator('[aria-current="true"]')).toHaveCount(0);
+    await expectEachModuleOnce(page);
   });
 
   test('Back / Forward restore the layouts', async ({ page }) => {

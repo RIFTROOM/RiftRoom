@@ -7,13 +7,14 @@ import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp, type RiftroomApp } from './composition/create-app';
 import { fakePlaybackEngineLifecycle } from './demo/fake-playback-engine';
+import { createDemoAdapters } from './composition/adapters.demo';
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const announcer = () => screen.getByTestId('workspace-announcer');
 
 function createTestApp(path = '/') {
-  return createApp({ apiBaseUrl: '' }, { history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  return createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
 }
 
 async function renderApp(app: RiftroomApp = createTestApp()) {
