@@ -12,10 +12,10 @@ const VIEWPORT = '[data-slot="scroll-area-viewport"]';
  *   including scroll areas that appear after the mount (module data loaded asynchronously).
  * Layout-neutral (`display: contents`).
  */
-export function SurfaceFrame({ id, param, children }: { id: string; param: string | null; children: ReactNode }) {
+export function SurfaceFrame({ id, param, onReady, children }: { id: string; param: string | null; onReady?: (id: string) => void; children: ReactNode }) {
   return (
     <Suspense fallback={null}>
-      <ScrollMemory id={id} param={param}>
+      <ScrollMemory id={id} param={param} onReady={onReady}>
         {children}
       </ScrollMemory>
     </Suspense>
@@ -23,9 +23,14 @@ export function SurfaceFrame({ id, param, children }: { id: string; param: strin
 }
 
 // Inside the Suspense boundary, so its layout effect runs once the (lazy) surface is in the DOM.
-function ScrollMemory({ id, param, children }: { id: string; param: string | null; children: ReactNode }) {
+function ScrollMemory({ id, param, onReady, children }: { id: string; param: string | null; onReady?: (id: string) => void; children: ReactNode }) {
   const { workspace } = useWorkspaceContext();
   const ref = useRef<HTMLDivElement>(null);
+
+  // The (lazy) surface is in the DOM now: whoever waits for it (focus after a move) may act.
+  useLayoutEffect(() => {
+    onReady?.(id);
+  }, [id, onReady]);
 
   useLayoutEffect(() => {
     const root = ref.current;

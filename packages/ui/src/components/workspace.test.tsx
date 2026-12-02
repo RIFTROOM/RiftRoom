@@ -104,9 +104,9 @@ describe('NavigationSidebar', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Налаштування' }));
     await user.keyboard('{End}');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Профіль: Тарас' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Профіль: Тарас/ }));
     await user.keyboard('{Home}{ArrowUp}');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Профіль: Тарас' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Профіль: Тарас/ }));
   });
 
   it('renders router-agnostic links through renderLink', () => {

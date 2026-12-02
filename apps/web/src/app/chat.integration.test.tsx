@@ -12,6 +12,7 @@ import { createApp, type AppAdapters } from './composition/create-app';
  * Workspace's DockableSurface, driven by the URL. Demo adapter, in memory — nothing is sent anywhere.
  */
 
+const nav = () => screen.getByRole('navigation', { name: 'Основна навігація' });
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const composer = async () => (await within(stage()).findByRole('textbox', { name: 'Повідомлення' })) as HTMLTextAreaElement;
@@ -41,28 +42,30 @@ function spiedAdapters(): AppAdapters & { calls: { conversations: number; messag
 async function renderApp(path: string, { storage = createMemoryStorage(), adapters = createDemoAdapters() }: { storage?: KeyValueStorage; adapters?: AppAdapters } = {}) {
   const app = createApp({ apiBaseUrl: '' }, { adapters, history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
   const view = render(<AppRoot app={app} />);
-  await screen.findByRole('complementary', { name: 'Віджети' });
+  await screen.findByRole('navigation', { name: 'Основна навігація' });
   return { app, view, path: () => app.router.state.location.pathname };
 }
 
 describe('Chat module in the Workspace', () => {
-  it('opens from the Dock and returns to it; the module and its list are created once', async () => {
+  it('opens from the sidebar as a section of its own and closes back to Home; the module and its list are created once', async () => {
     const user = userEvent.setup();
     const adapters = spiedAdapters();
     const { app, path } = await renderApp('/', { adapters });
     const chat = app.dependencies.chat;
-    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
-    expect(conversationList(dock())).toHaveLength(4);
+    await waitForWorkspace({ dock: ['Музика'] });
+    // D-15: Home is not taken by a messenger — the Chat is not in the context panel.
+    expect(within(dock()).queryByRole('heading', { name: 'Чат' })).toBeNull();
 
-    await user.click(within(dock()).getByRole('button', { name: 'Відкрити чат у головній області' }));
+    await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
     expect(path()).toBe('/chat');
     expect(await within(stage()).findByText('Оберіть розмову ліворуч')).toBeTruthy();
+    expect(conversationList(stage())).toHaveLength(4);
 
-    await user.click(within(stage()).getByRole('button', { name: 'Повернути чат на бічну панель' }));
+    await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await waitForWorkspace({ dock: ['Чат', 'Музика'] });
-    expect(screen.getAllByRole('heading', { name: 'Чат' })).toHaveLength(1);
+    await waitForWorkspace({ dock: ['Музика'] });
+    expect(screen.queryAllByRole('heading', { name: 'Чат' })).toHaveLength(0);
     expect(app.dependencies.chat).toBe(chat);
     expect(adapters.calls.conversations).toBe(1);
     app.dispose();
@@ -116,14 +119,16 @@ describe('Chat module in the Workspace', () => {
     app.dispose();
   });
 
-  it('search filters the list (title or last message) and survives the move into the Stage', async () => {
+  it('search filters the list (title or last message) and survives closing and reopening the Chat', async () => {
     const user = userEvent.setup();
-    const { app } = await renderApp('/');
-    await user.type(await within(dock()).findByRole('searchbox', { name: 'Пошук розмов' }), 'кімнат');
-    await waitFor(() => expect(conversationList(dock())).toHaveLength(1));
-    expect(conversationList(dock())[0]).toContain('Марія Шевчук');
+    const { app } = await renderApp('/chat');
+    await user.type(await within(stage()).findByRole('searchbox', { name: 'Пошук розмов' }), 'кімнат');
+    await waitFor(() => expect(conversationList(stage())).toHaveLength(1));
+    expect(conversationList(stage())[0]).toContain('Марія Шевчук');
 
-    await user.click(within(dock()).getByRole('button', { name: 'Відкрити чат у головній області' }));
+    await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
+    await waitForWorkspace({ dock: ['Музика'] });
+    await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
     expect(conversationList(stage())).toHaveLength(1);
     await user.clear(within(stage()).getByRole('searchbox', { name: 'Пошук розмов' }));
@@ -150,7 +155,7 @@ describe('Chat module in the Workspace', () => {
   it('is isolated from Music: Chat actions leave the playback engine alone, Music moves leave the Chat state alone', async () => {
     const user = userEvent.setup();
     const adapters = createDemoAdapters();
-    const { app } = await renderApp('/', { adapters });
+    const { app } = await renderApp('/chat', { adapters });
     const engine = adapters.playbackSession;
     await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
     const playback = engine.getState();
@@ -158,7 +163,7 @@ describe('Chat module in the Workspace', () => {
     const notify = vi.fn();
     const unsubscribe = engine.subscribe(notify);
 
-    await user.click(within(dock()).getByRole('button', { name: /Марія Шевчук/ }));
+    await user.click(await within(stage()).findByRole('button', { name: /Марія Шевчук/ }));
     await user.type(await composer(), 'привіт');
     await user.click(within(stage()).getByRole('button', { name: /Данило Кравець/ }));
     await user.type(within(stage()).getByRole('searchbox', { name: 'Пошук розмов' }), 'Д');
@@ -169,7 +174,7 @@ describe('Chat module in the Workspace', () => {
 
     const chatState = app.dependencies.chat.store.getState();
     await act(() => app.router.navigate('/music'));
-    await waitForWorkspace({ stage: ['Музика'], dock: ['Чат'] });
+    await waitForWorkspace({ stage: ['Музика'] });
     await user.click(within(stage()).getByRole('button', { name: 'Пауза' }));
     await act(() => app.router.navigate('/'));
     expect(app.dependencies.chat.store.getState()).toBe(chatState);

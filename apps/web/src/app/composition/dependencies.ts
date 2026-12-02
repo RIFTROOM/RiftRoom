@@ -3,6 +3,7 @@ import type { HttpClient } from '../../platform/http/http-client';
 import type { KeyValueStorage } from '../../platform/storage/key-value-storage';
 import type { ChatModuleApi } from '../../modules/chat';
 import type { MusicModuleApi } from '../../modules/music';
+import type { SocialModuleApi } from '../../modules/social';
 import type { WorkspaceApi } from '../../modules/workspace';
 
 /**
@@ -11,7 +12,8 @@ import type { WorkspaceApi } from '../../modules/workspace';
  * compile-time contract, not a runtime lookup — there is no DI container (ADR-0001).
  *
  * Modules join the platform services here (`workspace` since Stage 4 PR B, `chat` since PR D1,
- * `music` since PR D2; `auth` … later); screens read them through the same provider.
+ * `music` since PR D2,
+ * `social` (the Feed) since the D-15 app shell; `auth` … later); screens read them through the same provider.
  */
 export interface AppDependencies {
   readonly http: HttpClient;
@@ -26,4 +28,6 @@ export interface AppDependencies {
   readonly chat: ChatModuleApi;
   /** The Music module: queue and "liked" outside React, playback through its session port (ADR-0006). */
   readonly music: MusicModuleApi;
+  /** The Social module — today the demo Feed (posts, tabs, local likes and saves). */
+  readonly social: SocialModuleApi;
 }

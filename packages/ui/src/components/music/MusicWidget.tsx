@@ -64,20 +64,20 @@ export interface MusicWidgetProps {
   className?: string;
 }
 
-/** Quiet deterministic placeholder artwork in the cold palette (only when there is no cover image). */
+/** Quiet deterministic placeholder artwork, neutral (D-15) — only when there is no cover image. */
 function coverStyle(seed: string): CSSProperties {
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  const hue = 195 + (Math.abs(hash) % 40);
   const x = 30 + (Math.abs(hash >> 3) % 50);
+  const light = 0.42 + (Math.abs(hash) % 14) / 100;
   return {
-    background: `radial-gradient(120% 75% at ${x}% 30%, oklch(0.55 0.06 ${hue} / 0.55), transparent 62%), radial-gradient(90% 60% at ${100 - x}% 95%, oklch(0.32 0.04 ${hue + 15} / 0.75), transparent 70%), oklch(0.14 0.01 240)`,
+    background: `radial-gradient(120% 75% at ${x}% 30%, oklch(${light} 0 0 / 0.5), transparent 62%), radial-gradient(90% 60% at ${100 - x}% 95%, oklch(0.3 0 0 / 0.7), transparent 70%), var(--surface-2)`,
   };
 }
 
 export function TrackCover({ track, className }: { track: MusicTrackItem | null; className?: string }) {
   return (
-    <div className={cn('relative shrink-0 overflow-hidden rounded-lg border bg-surface-2', className)}>
+    <div className={cn('relative shrink-0 overflow-hidden rounded-xl bg-surface-2', className)}>
       {track?.coverUrl ? (
         <img src={track.coverUrl} alt="" className="size-full object-cover" />
       ) : (
@@ -323,7 +323,7 @@ export interface MusicMiniPlayerProps {
 /** Persistent mini player above the mobile bottom bar (DESIGN §7 — proposal, D-9 open). */
 export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onNext, onOpen, className }: MusicMiniPlayerProps) {
   return (
-    <section aria-label={label} data-slot="music-mini-player" className={cn('glass-surface relative border-t px-3 py-2', className)}>
+    <section aria-label={label} data-slot="music-mini-player" className={cn('relative border-t bg-sidebar px-3 py-2', className)}>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border">
         <div className="h-px bg-foreground" style={{ width: `${track ? progress : 0}%` }} />
       </div>

@@ -3,8 +3,9 @@ import { expect } from 'storybook/test';
 import { WorkspaceMock, type ThemeOverrides } from './WorkspaceMock';
 
 /**
- * D-2 — background (DESIGN §9). DECIDED 2026-11-25: C "OLED" (now the default tokens).
- * A and B are kept as a record of the comparison; they override the tokens locally.
+ * D-2 — background (DESIGN §9). DECIDED 2026-11-25: C "OLED"; SUPERSEDED 2026-12-02 by D-15
+ * (Apple-inspired graphite, background #0B0B0D — the current tokens, story D). A, B and C are kept as a record of
+ * the comparison; they override the tokens locally.
  */
 const meta = {
   title: 'Prototypes/D-2 Фон',
@@ -50,12 +51,31 @@ export const B_Proposal: Story = {
   },
 };
 
-/** C — OLED, approved: everything pure black, surfaces slightly lifted. Uses the real tokens, no overrides. */
+const oled: ThemeOverrides = {
+  '--background': 'oklch(0 0 0)',
+  '--stage': 'oklch(0 0 0)',
+  '--surface-1': 'oklch(0.172 0.007 258)',
+  '--surface-2': 'oklch(0.208 0.009 256)',
+  '--surface-3': 'oklch(0.242 0.011 254)',
+  '--border': 'oklch(0.254 0.011 254)',
+};
+
+/** C — OLED, approved 2026-11-25, superseded by D-15: everything pure black, surfaces slightly lifted. */
 export const C_Oled: Story = {
-  name: 'C · OLED (усе #000) ✓ затверджено',
-  args: { caption: 'D-2 · C ✓ · фон #000000 · Stage #000000 · поверхні #0E1013' },
+  name: 'C · OLED (усе #000) — замінено D-15',
+  args: { theme: oled, caption: 'D-2 · C · фон #000000 · Stage #000000 · поверхні #0E1013 (замінено D-15)' },
   play: async ({ canvasElement }) => {
     const root = canvasElement.querySelector<HTMLElement>('.bg-background');
     await expect(getComputedStyle(root as HTMLElement).backgroundColor).toBe('oklch(0 0 0)');
+  },
+};
+
+/** D — D-15 Apple-inspired (2026-12-02): the real tokens, no overrides — #0B0B0D and graphite surfaces. */
+export const D_Graphite: Story = {
+  name: 'D · Graphite (#0B0B0D) ✓ D-15',
+  args: { caption: 'D-15 ✓ · фон #0B0B0D · sidebar #141416 · поверхні #1C1C1E / #242426 / #303033 · межі #343438' },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.querySelector<HTMLElement>('.bg-background');
+    await expect(getComputedStyle(root as HTMLElement).backgroundColor).toBe('oklch(0.151 0.004 286)');
   },
 };

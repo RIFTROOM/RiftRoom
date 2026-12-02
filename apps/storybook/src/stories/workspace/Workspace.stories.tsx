@@ -21,29 +21,18 @@ const noHorizontalOverflow = async (root: HTMLElement) => {
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
 };
 
-const riftSettled = (root: HTMLElement) =>
-  waitFor(
-    () => {
-      const status = root.querySelector<HTMLElement>('[data-slot="rift"]')?.dataset.riftStatus;
-      if (!status || status === 'loading' || status === 'probing') throw new Error('Rift not ready');
-      return status;
-    },
-    { timeout: 20_000 },
-  );
-
-/** Empty Workspace: Header A, Sidebar, Dock over the full-screen Infinite Rift background. */
+/** Home (D-15 app shell): sidebar, top bar, the Feed in the main area, Now Playing in the context panel. */
 export const EmptyStage: Story = {
-  name: 'Empty Stage over the Rift',
+  name: 'Home',
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('main', { name: 'Головна область' })).toHaveAttribute('data-mode', 'empty');
-    // quality="auto" (as in the app): the 3D scene on a GPU, the static 2.5D Rift on software WebGL (CI).
-    const status = await riftSettled(canvasElement);
-    const hero = canvasElement.querySelector<HTMLElement>('[data-slot="rift"]') as HTMLElement;
-    await expect(status).toBe(hero.dataset.riftRenderer === 'webgl' ? 'ready' : 'fallback');
-    // The Rift is behind the UI: header, navigation and Dock stay on top and clickable.
-    const layer = canvasElement.querySelector('[data-slot="workspace-background"]') as HTMLElement;
-    await expect(getComputedStyle(layer).pointerEvents).toBe('none');
-    await expect(layer).toHaveAttribute('aria-hidden', 'true');
+    const stage = canvas.getByRole('main', { name: 'Головна область' });
+    await expect(stage).toHaveAttribute('data-mode', 'home');
+    await expect(within(stage).getByRole('heading', { level: 2, name: 'Головна' })).toBeInTheDocument();
+    await expect(within(canvas.getByRole('complementary', { name: 'Віджети' })).getByRole('heading', { name: 'Музика' })).toBeInTheDocument();
+    // No Rift, no WebGL, no decorative background layer in the app shell.
+    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
+    await expect(canvasElement.querySelector('canvas')).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="workspace-background"]')).toBeNull();
   },
 };
 
@@ -51,23 +40,23 @@ export const Desktop2560: Story = { name: 'Desktop · 2560×1440', args: { size:
 export const Desktop1920: Story = { name: 'Desktop · 1920×1080', args: { size: { width: 1920, height: 1080 } }, parameters: { layout: 'centered' } };
 export const Laptop1280: Story = { name: 'Laptop · 1280×800', args: { size: { width: 1280, height: 800 } }, parameters: { layout: 'centered' } };
 
-/** A module in the Stage sits on dark glass; the Rift stays behind the whole Workspace (one instance). */
+/** The Chat as the open page; Now Playing (with the queue) in the context panel. */
 export const ChatExpanded: Story = {
-  name: 'Chat expanded over the Rift',
+  name: 'Chat page',
   args: { surface: 'chat' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-slot="rift"]')).toHaveLength(1);
-    await expect(canvasElement.querySelectorAll('canvas').length).toBeLessThanOrEqual(1);
-    await expect(canvasElement.querySelector('main [data-slot="widget"]')?.className).toContain('glass-surface');
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-slot="feed"]')).toBeNull();
+    await expect(canvas.getByRole('complementary', { name: 'Віджети' })).toBeInTheDocument();
+    await expect(canvasElement.querySelector('canvas')).toBeNull();
   },
 };
 
+/** Music as the open page: nothing left for the context panel, so there is none. */
 export const MusicExpanded: Story = {
-  name: 'Music expanded over the Rift',
+  name: 'Music page',
   args: { surface: 'music' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-slot="rift"]')).toHaveLength(1);
-    await expect(canvasElement.querySelectorAll('canvas').length).toBeLessThanOrEqual(1);
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
   },
 };
 
@@ -76,12 +65,11 @@ export const Interactive: Story = {
   args: { interactive: true },
   play: async ({ canvas, canvasElement }) => {
     const frame = within(canvasElement);
-    await userEvent.click(canvas.getAllByRole('button', { name: 'Відкрити чат у головній області' })[0] as HTMLElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Відкрити музику в головній області' }));
     await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'content'));
-    // Chat is not duplicated: it left the Dock, Music fills it.
-    await waitFor(() => expect(frame.getByRole('complementary', { name: 'Віджети' })).toHaveAttribute('data-layout', 'full'));
-    await userEvent.click(canvas.getByRole('button', { name: 'Повернути чат на бічну панель' }));
-    await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'empty'));
+    await waitFor(() => expect(frame.queryByRole('complementary', { name: 'Віджети' })).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Повернути музику на бічну панель' }));
+    await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'home'));
   },
 };
 
@@ -90,11 +78,15 @@ export const Desktop: Story = {
   args: { size: { width: 1440, height: 900 } },
   parameters: { layout: 'centered' },
   play: async ({ canvas, canvasElement }) => {
+    // Sidebar with labels (248 px) · main · context panel (320–360 px).
     const dock = canvas.getByRole('complementary', { name: 'Віджети' });
     const width = dock.getBoundingClientRect().width;
-    await expect(width).toBeGreaterThanOrEqual(340);
-    await expect(width).toBeLessThanOrEqual(400);
-    await expect(getComputedStyle(canvas.getByRole('navigation')).flexDirection).toBe('column');
+    // (the panel's 1px left hairline belongs to the grid cell)
+    await expect(width).toBeGreaterThanOrEqual(319);
+    await expect(width).toBeLessThanOrEqual(360);
+    const nav = canvas.getByRole('navigation');
+    await expect(nav.getBoundingClientRect().width).toBe(248);
+    await expect(getComputedStyle(nav).flexDirection).toBe('column');
     await noHorizontalOverflow(canvasElement.querySelector('[data-slot="workspace-frame"]') as HTMLElement);
   },
 };
@@ -104,13 +96,15 @@ export const Tablet: Story = {
   args: { size: { width: 768, height: 1024 } },
   parameters: { layout: 'centered' },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('complementary', { name: 'Віджети' }).getBoundingClientRect().width).toBe(300);
-    await expect(getComputedStyle(canvas.getByRole('navigation')).flexDirection).toBe('column');
+    // Icon rail, the main area, no context panel (Now Playing moves to the mini player).
+    await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
+    await expect(canvas.getByRole('navigation').getBoundingClientRect().width).toBe(72);
+    await expect(canvas.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
     await noHorizontalOverflow(canvasElement.querySelector('[data-slot="workspace-frame"]') as HTMLElement);
   },
 };
 
-/** Proposal (DESIGN D-9 open): one surface, mini player, bottom navigation — no Dock. */
+/** Mobile: one column, mini player, bottom navigation — no context panel. */
 export const Mobile: Story = {
   name: 'Mobile · 390×844',
   args: { size: { width: 390, height: 844 }, header: 'A' },

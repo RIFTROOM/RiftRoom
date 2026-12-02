@@ -16,8 +16,11 @@ import {
   MusicMiniPlayer,
   MusicWidget,
   NavigationSidebar,
-  Rift,
   Search,
+  Bookmark,
+  FeedWidget,
+  type FeedPostItem,
+  type FeedWidgetLabels,
   Settings,
   Users,
   WorkspaceDock,
@@ -95,10 +98,12 @@ export const tracks: MusicTrackItem[] = [
 
 export const navItems: NavigationItem[] = [
   { id: 'home', label: 'Головна', icon: House },
-  { id: 'chat', label: 'Чат', icon: MessageCircle, indicator: true, indicatorLabel: 'є непрочитані повідомлення' },
+  { id: 'search', label: 'Пошук', note: 'незабаром', icon: Search, disabled: true },
   { id: 'music', label: 'Музика', icon: Music },
-  // Storybook preview only: the feature does not exist yet, so it is rendered disabled.
-  { id: 'friends', label: 'Друзі', icon: Users, disabled: true },
+  { id: 'chat', label: 'Чат', icon: MessageCircle, indicator: true, indicatorLabel: 'є непрочитані повідомлення' },
+  // Storybook preview only: these sections do not exist yet, so they are rendered disabled.
+  { id: 'friends', label: 'Друзі', note: 'незабаром', icon: Users, disabled: true },
+  { id: 'saved', label: 'Збережене', note: 'незабаром', icon: Bookmark, disabled: true },
 ];
 
 export const settingsItem: NavigationItem = { id: 'settings', label: 'Налаштування', icon: Settings };
@@ -111,18 +116,85 @@ export const notificationsItem: NavigationItem = {
 };
 export const profile = { name: 'Тарас Коваленко', initials: 'ТК', label: 'Профіль: Тарас Коваленко', onSelect: fn() };
 
-/** Brand mark: the real Rift mark (same silhouette as the hero). */
-export function BrandMark() {
-  return <Rift variant="mark" className="size-6" />;
-}
-
+/** Wordmark (D-15: no Rift mark in the app shell). */
 export function Wordmark() {
-  return <span className="text-body font-light tracking-wordmark">RIFTROOM</span>;
+  return <span className="text-lead font-semibold tracking-[0.18em]">RIFTROOM</span>;
 }
 
-/** The real Infinite Rift hero as the full-screen Workspace background (Stage 4 PR D2.5). */
-export function StageRift() {
-  return <Rift variant="hero" />;
+/** Kept for the Header / Navigation stories: a compact monogram. */
+export function BrandMark() {
+  return <span className="text-lead font-semibold">R</span>;
+}
+
+export const feedLabels: FeedWidgetLabels = {
+  title: 'Головна',
+  subtitle: 'Музика, друзі й усе, що відбувається навколо.',
+  posts: 'Стрічка',
+  loading: 'Завантаження стрічки…',
+  error: 'Не вдалося завантажити стрічку.',
+  retry: 'Спробувати ще раз',
+  empty: 'Тут поки порожньо.',
+  track: 'Трек',
+  recommendation: 'Рекомендація',
+  like: (count) => `Подобається: ${count}`,
+  comments: (count) => `Коментарі: ${count}`,
+  share: 'Поділитися',
+  unavailable: 'незабаром',
+};
+
+export const feedPosts: FeedPostItem[] = [
+  { id: 'p1', authorName: 'Марія Шевчук', authorHandle: '@maria.sh', initials: 'МШ', publishedAt: '2026-12-02T11:20:00Z', publishedLabel: '40 хвилин тому', text: 'Сьогодні в кімнаті о дев’ятій — збираємо нічний плейлист.', likeCount: 12, commentCount: 3, liked: false },
+  {
+    id: 'p2',
+    authorName: 'Олексій Коваль',
+    authorHandle: '@oleksii',
+    initials: 'ОК',
+    publishedAt: '2026-12-02T10:00:00Z',
+    publishedLabel: '2 години тому',
+    text: 'Друга сторона цього альбому — просто космос.',
+    attachment: { kind: 'track', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21' },
+    likeCount: 24,
+    commentCount: 6,
+    liked: true,
+  },
+  {
+    id: 'p3',
+    authorName: 'Нічні сесії',
+    authorHandle: '@night.sessions',
+    initials: 'НС',
+    publishedAt: '2026-12-02T07:00:00Z',
+    publishedLabel: '5 годин тому',
+    text: 'Тиша, вініл і дощ за вікном.',
+    attachment: { kind: 'image', alt: 'Монохромна абстрактна ілюстрація', seed: 7 },
+    likeCount: 87,
+    commentCount: 14,
+    liked: false,
+  },
+  {
+    id: 'p4',
+    authorName: 'RIFTROOM',
+    authorHandle: '@riftroom',
+    initials: 'R',
+    publishedAt: '2026-12-01T10:00:00Z',
+    publishedLabel: 'вчора',
+    text: 'Для повільного вечора.',
+    attachment: { kind: 'recommendation', title: 'Low Tide', artist: 'Mareva', note: 'Схоже на те, що ви слухаєте останнім часом.' },
+    likeCount: 41,
+    commentCount: 2,
+    liked: false,
+  },
+];
+
+/** Home with story-local likes (the app keeps them in the Social module). */
+export function FeedDemo() {
+  const [posts, setPosts] = useState(feedPosts);
+  return (
+    <FeedWidget
+      labels={feedLabels}
+      posts={posts}
+      onToggleLike={(id) => setPosts((all) => all.map((post) => (post.id === id ? { ...post, liked: !post.liked, likeCount: post.likeCount + (post.liked ? -1 : 1) } : post)))}
+    />
+  );
 }
 
 export type Surface = 'empty' | 'chat' | 'music';
@@ -206,41 +278,34 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
     />
   );
 
+  // The context panel (D-15): Now Playing while Music is not the open page; the Chat is a section of its own.
   let dockItems: ReactNode;
   if (surface === 'chat') dockItems = <WorkspaceDockItem key="music">{music('dock-full')}</WorkspaceDockItem>;
-  else if (surface === 'music') dockItems = <WorkspaceDockItem key="chat">{chat('dock-full')}</WorkspaceDockItem>;
-  else
-    dockItems = [
-      <WorkspaceDockItem key="chat" size="flexible">
-        {chat('dock-shared')}
-      </WorkspaceDockItem>,
+  else if (surface === 'empty')
+    dockItems = (
       <WorkspaceDockItem key="music" size="natural">
         {music('dock-shared')}
-      </WorkspaceDockItem>,
-    ];
+      </WorkspaceDockItem>
+    );
 
   const frame = (
     <WorkspaceFrame
       className={size ? 'h-full' : undefined}
-      background={<StageRift />}
-      header={
-        header === 'A' ? <WorkspaceHeader brand={<><BrandMark /><Wordmark /></>} actions={<HeaderActions />} /> : undefined
-      }
+      header={header === 'A' ? <WorkspaceHeader brand={<Wordmark />} actions={<HeaderActions />} /> : undefined}
       navigation={
         <NavigationSidebar
           label="Основна навігація"
           items={navItems}
-          footerItems={header === 'B' ? [notificationsItem, settingsItem] : [settingsItem]}
+          footerItems={header === 'B' ? [notificationsItem, settingsItem] : []}
           activeId={activeNav}
           onNavigate={(id) => interactive && (id === 'home' || id === 'chat' || id === 'music') && setSurface(id === 'home' ? 'empty' : id)}
-          brand={header === 'B' ? <BrandMark /> : undefined}
-          // Header A carries the profile; in B it lives at the bottom of the rail.
-          profile={header === 'B' ? profile : undefined}
+          brand={<Wordmark />}
+          profile={profile}
         />
       }
-      dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
+      dock={dockItems ? <WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock> : undefined}
       stage={
-        <WorkspaceStage label="Головна область">
+        <WorkspaceStage label="Головна область" home={<FeedDemo />}>
           {surface === 'chat' ? chat('stage') : surface === 'music' ? music('stage') : undefined}
         </WorkspaceStage>
       }

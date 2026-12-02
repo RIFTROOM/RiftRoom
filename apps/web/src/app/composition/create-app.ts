@@ -13,6 +13,8 @@ import type { ChatApiPort } from '../../modules/chat';
 import { createChatModule } from '../../modules/chat/chat.module';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 import { createMusicModule } from '../../modules/music/music.module';
+import type { FeedPort } from '../../modules/social';
+import { createSocialModule } from '../../modules/social/social.module';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
@@ -36,7 +38,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Workspace, Chat and Music modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
+  /** Stops the Workspace, Chat, Music and Social modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -78,6 +80,10 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   const playbackSession: PlaybackSessionPort = adapters.playbackSession;
   const music = overrides.music ? { ...overrides.music, dispose: () => {} } : createMusicModule({ api: musicApi, playback: playbackSession });
 
+  // Social module (the Feed): its port bound to the caller's adapter (typed — L7).
+  const feedApi: FeedPort = adapters.feedApi;
+  const social = overrides.social ? { ...overrides.social, dispose: () => {} } : createSocialModule({ feed: feedApi });
+
   const dependencies: AppDependencies = {
     http,
     storage,
@@ -85,6 +91,7 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     workspace,
     chat,
     music,
+    social,
   };
 
   let disposed = false;
@@ -98,6 +105,7 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
       workspace.dispose();
       chat.dispose();
       music.dispose();
+      social.dispose();
       adapters.dispose();
       router.dispose();
       lifetime.abort();
