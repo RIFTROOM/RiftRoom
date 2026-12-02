@@ -49,10 +49,13 @@ export function WidgetPanel({
       data-slot="widget"
       data-placement={placement}
       className={cn(
-        '@container/widget glass-surface flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border',
-        placement === 'stage' ? 'gap-6 p-6 @3xl/widget:p-8' : 'gap-5 p-6',
+        '@container/widget flex h-full min-h-0 w-full min-w-0 flex-col',
+        // D-15: a module page in the main area sits on one soft card; in the context panel the panel
+        // itself is the surface, so the widget has no chrome of its own.
+        // (px-2 leaves room for the lists' -mx-2 hover rows; the panel adds the rest of the inset.)
+        placement === 'stage' ? 'gap-6 rounded-2xl bg-surface-1 p-6 @3xl/widget:p-8' : 'gap-5 px-2',
         // On a narrow (mobile) Workspace the Stage surface goes edge to edge.
-        placement === 'stage' && '@max-3xl/workspace:rounded-none @max-3xl/workspace:border-0 @max-3xl/workspace:p-4',
+        placement === 'stage' && '@max-3xl/workspace:p-4',
         className,
       )}
     >

@@ -48,9 +48,9 @@ export const SidebarKeyboard: Story = {
   play: async ({ canvas, canvasElement }) => {
     const home = canvas.getByRole('button', { name: 'Головна' });
     home.focus();
+    // The disabled "soon" items are skipped: Головна → Музика → Чат → Налаштування.
     await userEvent.keyboard('{ArrowDown}');
-    await expect(canvas.getByRole('button', { name: 'Чат' })).toHaveFocus();
-    // The disabled preview item is skipped.
+    await expect(canvas.getByRole('button', { name: 'Музика' })).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
     await expect(canvas.getByRole('button', { name: 'Налаштування' })).toHaveFocus();
     await userEvent.keyboard('{End}');

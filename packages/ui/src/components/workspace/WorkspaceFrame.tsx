@@ -3,90 +3,75 @@ import { cn } from '../../lib/utils';
 
 export interface WorkspaceFrameProps {
   /**
-   * Decorative full-frame background under every area (the Infinite Rift, Stage 4 PR D2.5). It sits
-   * in its own layer behind the interface: no pointer events, hidden from assistive technology, and
-   * it never remounts when the areas change — the frame keeps it in place while slots re-render.
+   * Optional decorative full-frame background under every area: no pointer events, hidden from
+   * assistive technology, never remounted when the areas change. The app shell (D-15) uses none —
+   * the legacy Infinite Rift background of Stage 4 PR D2.5 is switched off.
    */
   background?: ReactNode;
-  /** Optional full-width system bar (DESIGN D-7, variant A). */
+  /** Top bar above the main content and the context panel: search, notifications. */
   header?: ReactNode;
-  /** Global navigation (NavigationSidebar). Becomes the bottom bar in a narrow frame. */
+  /** Global navigation (NavigationSidebar): sidebar, icon rail or bottom bar by width. */
   navigation: ReactNode;
-  /** WorkspaceDock with widgets. Not shown in a narrow (mobile) frame — one surface at a time. */
+  /** The context panel (WorkspaceDock): Now Playing etc. Shown from 64rem; omit it for none. */
   dock?: ReactNode;
-  /** WorkspaceStage: the active surface or the empty space with the Rift. */
+  /** WorkspaceStage: the main content — the Feed (home) or a module page. */
   stage: ReactNode;
-  /** Mobile-only slot above the bottom navigation (e.g. MusicMiniPlayer). */
+  /** Compact control while the context panel is not shown (< 64rem), e.g. MusicMiniPlayer. */
   miniPlayer?: ReactNode;
   className?: string;
 }
 
 /**
- * Pure layout of the Dynamic Workspace (DESIGN §5, ADR-0003 §4): Sidebar · Dock · Stage over one
- * continuous background — black, or the global Infinite Rift (`background`). It decides HOW the areas look, never WHAT is in them — the
- * Workspace application layer (Stage 4) chooses the slots.
+ * The app shell (DESIGN §5, D-15 — Apple-inspired; ADR-0003 §4): Sidebar · main content · context
+ * panel. It decides HOW the areas look, never WHAT is in them — the Workspace module chooses the
+ * slots (the Stage is the main content, the Dock is the context panel).
  *
- * Responsive behaviour uses container queries on the frame itself, so it adapts to the space it
- * is given (and can be reviewed in Storybook at any size):
- *   < 48rem  mobile (proposal, DESIGN D-9): header · stage · mini player · bottom navigation
- *   ≥ 48rem  tablet: 64px rail · 300px Dock · Stage
- *   ≥ 64rem  72px rail · 320px Dock · Stage
- *   ≥ 80rem  72px rail · 340–400px Dock · Stage (DESIGN §7)
+ * Responsive behaviour uses container queries on the frame itself, so it adapts to the space it is
+ * given (and can be reviewed in Storybook at any size):
+ *   < 48rem   mobile: top bar · main · mini player · bottom navigation
+ *   ≥ 48rem   72px icon rail · main (top bar above it) · mini player under it; no context panel
+ *   ≥ 64rem   72px rail · main · 300px context panel
+ *   ≥ 80rem   248px sidebar with labels · main · 320–360px context panel
+ * Without `dock` the context panel column is not there at all (the main area takes the width).
  */
 export function WorkspaceFrame({ background, header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
+  const hasDock = dock !== undefined && dock !== null && dock !== false;
   return (
     <div
       data-slot="workspace-frame"
-      className={cn(
-        '@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground',
-        // Dark glass blurs what is behind it only while the Rift renders on the GPU; over the static
-        // fallback (often a software compositor) a blur would cost CPU on every repaint for nothing.
-        'has-[[data-rift-renderer=webgl]]:[--glass-backdrop:blur(var(--rr-glass-blur))_saturate(1.2)]',
-        className,
-      )}
+      className={cn('@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground', className)}
     >
       {background && (
         <div
           aria-hidden="true"
           data-slot="workspace-background"
-          // Its own compositing layer with strict containment: the (static or WebGL) picture is
-          // rasterised once and only blended under the interface — a click in a panel never repaints it.
-          className={cn(
-            'pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] will-change-transform',
-            // Where the abyss is centred: the middle of the Stage area (the Dock covers the left);
-            // centred on a narrow (mobile) frame. Container queries apply to the frame's children,
-            // so the layer itself carries the values; the Rift reads them (CSS and WebGL).
-            '[--rift-focus-x:0.5] [--rift-focus-y:0.5] @3xl/workspace:[--rift-focus-x:0.7] @5xl/workspace:[--rift-focus-x:0.67] @7xl/workspace:[--rift-focus-x:0.64]',
-          )}
+          // Its own compositing layer with strict containment: rasterised once, only blended under the
+          // interface — a click in a panel never repaints it.
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] will-change-transform"
         >
           {background}
         </div>
       )}
       <div
-        data-header={header ? 'true' : 'false'}
+        data-dock={hasDock ? 'true' : 'false'}
         className={cn(
-          'relative z-10',
-          // Geometry shared with WorkspaceStage (the Rift bleeds to the frame edges and behind the header).
-          '[--workspace-gutter:0px] [--workspace-header:0px] data-[header=true]:[--workspace-header:3.5rem]',
-          '@3xl/workspace:[--workspace-gutter:1.25rem] @3xl/workspace:data-[header=true]:[--workspace-header:4rem]',
+          'group/frame relative z-10 grid h-full',
           // Mobile: one column.
-          "grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] [grid-template-areas:'header'_'stage'_'mini'_'nav']",
-          // Tablet / desktop: rail · Dock · Stage.
-          "@3xl/workspace:grid-cols-[64px_300px_minmax(0,1fr)] @3xl/workspace:grid-rows-[auto_minmax(0,1fr)] @3xl/workspace:gap-x-5 @3xl/workspace:px-5 @3xl/workspace:pb-5 @3xl/workspace:[grid-template-areas:'header_header_header'_'nav_dock_stage']",
-          '@5xl/workspace:grid-cols-[72px_320px_minmax(0,1fr)]',
-          '@7xl/workspace:grid-cols-[72px_clamp(340px,26cqw,400px)_minmax(0,1fr)]',
-          !header && '@3xl/workspace:pt-5',
+          "grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] [grid-template-areas:'header'_'stage'_'mini'_'nav']",
+          // Tablet: icon rail · main; the mini player under the main area.
+          "@3xl/workspace:grid-cols-[72px_minmax(0,1fr)] @3xl/workspace:grid-rows-[auto_minmax(0,1fr)_auto] @3xl/workspace:[grid-template-areas:'nav_header'_'nav_stage'_'nav_mini']",
+          // Laptop / desktop: rail or sidebar · main · context panel (when there is one).
+          "@5xl/workspace:grid-rows-[auto_minmax(0,1fr)] @5xl/workspace:data-[dock=true]:grid-cols-[72px_minmax(0,1fr)_300px] @5xl/workspace:data-[dock=true]:[grid-template-areas:'nav_header_header'_'nav_stage_dock'] @5xl/workspace:data-[dock=false]:[grid-template-areas:'nav_header'_'nav_stage']",
+          '@7xl/workspace:data-[dock=true]:grid-cols-[248px_minmax(0,1fr)_clamp(320px,22cqw,360px)] @7xl/workspace:data-[dock=false]:grid-cols-[248px_minmax(0,1fr)]',
         )}
       >
-        {header && <div className="relative z-10 min-w-0 [grid-area:header]">{header}</div>}
-        <div className="relative z-10 min-h-0 min-w-0 [grid-area:nav] @3xl/workspace:flex @3xl/workspace:justify-center">
-          {navigation}
-        </div>
-        {dock && (
-          <div className="relative z-10 hidden min-h-0 min-w-0 [grid-area:dock] @3xl/workspace:flex">{dock}</div>
+        {header && <div className="min-w-0 [grid-area:header]">{header}</div>}
+        <div className="min-h-0 min-w-0 [grid-area:nav]">{navigation}</div>
+        {hasDock && (
+          <div className="hidden min-h-0 min-w-0 border-l [grid-area:dock] @5xl/workspace:flex">{dock}</div>
         )}
-        <div className="relative min-h-0 min-w-0 [grid-area:stage]">{stage}</div>
-        {miniPlayer && <div className="relative z-10 min-w-0 [grid-area:mini] @3xl/workspace:hidden">{miniPlayer}</div>}
+        <div className="min-h-0 min-w-0 px-4 pb-4 [grid-area:stage] @3xl/workspace:px-6 @3xl/workspace:pb-6 @7xl/workspace:px-10">{stage}</div>
+        {miniPlayer && <div className="min-w-0 [grid-area:mini] @5xl/workspace:hidden">{miniPlayer}</div>}
       </div>
     </div>
   );

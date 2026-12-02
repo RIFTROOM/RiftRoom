@@ -19,9 +19,10 @@ function stageModuleFor(path: string): Module | null {
 }
 
 /**
- * Opens a Workspace URL and waits until the Workspace is READY — not merely rendered: every module
- * surface is lazy (its own chunk), so we wait for each expected heading in its region. On a narrow
- * (mobile) frame the Dock is not shown; there the mini player stands in for Music outside the Stage.
+ * Opens a Workspace URL and waits until the app shell (D-15) is READY — not merely rendered: every
+ * surface is lazy (its own chunk), so we wait for what the layout must show: the module page or Home
+ * (the Feed) in the main area; Now Playing in the context panel (≥ 64rem) or the mini player (below)
+ * while Music is not the open page.
  */
 export async function openWorkspace(page: Page, path = '/') {
   await page.goto(path);
@@ -31,23 +32,24 @@ export async function openWorkspace(page: Page, path = '/') {
 export async function waitForWorkspace(page: Page, path: string) {
   await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
   const inStage = stageModuleFor(path);
-  const mobile = (page.viewportSize()?.width ?? 1440) < 768;
+  const width = page.viewportSize()?.width ?? 1440;
   if (inStage) await expect(stage(page).getByRole('heading', { name: inStage, exact: true })).toBeVisible();
-  else await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
-  if (mobile) {
-    if (inStage !== 'Музика') await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
-    return;
+  else {
+    await expect(stage(page)).toHaveAttribute('data-mode', 'home');
+    await expect(stage(page).getByRole('heading', { level: 2, name: 'Головна', exact: true })).toBeVisible();
   }
-  for (const name of ['Чат', 'Музика'] as const) {
-    if (name !== inStage) await expect(dock(page).getByRole('heading', { name, exact: true })).toBeVisible();
-  }
+  if (inStage === 'Музика') return;
+  if (width >= 1024) await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
 }
 
-/** Each module is shown exactly once on screen (WS-6) — counted among visible headings. */
+/** No module is shown twice (WS-6); the Chat appears only as the open page (D-15). */
 export async function expectEachModuleOnce(page: Page) {
   for (const name of ['Чат', 'Музика']) {
-    await expect(page.getByRole('heading', { name, exact: true }).filter({ visible: true })).toHaveCount(1);
+    expect(await page.getByRole('heading', { name, exact: true }).filter({ visible: true }).count()).toBeLessThanOrEqual(1);
   }
+  const chatHeadings = page.getByRole('heading', { name: 'Чат', exact: true }).filter({ visible: true });
+  if ((await chatHeadings.count()) > 0) await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeVisible();
 }
 
 /** axe-core (WCAG 2.x A / AA) on the current page; returns the violations. */

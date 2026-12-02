@@ -1,13 +1,14 @@
-import { lazy } from 'react';
 import { MessageCircle, Music } from '@riftroom/ui';
 import { loadChatSurface } from '../../modules/chat';
 import { loadMusicSurfaces } from '../../modules/music';
+import { loadFeedSurface } from '../../modules/social';
 import type { DockableDefinition, DockableSurface } from '../../modules/workspace';
+import { preloadable } from './preloadable';
 
 /*
- * The dockable modules the composition root registers with the Workspace (ADR-0003). The
- * surfaces come from the Chat and Music modules (their public APIs). The Workspace only sees ids, routes and components — it never
- * imports Chat or Music (rule F7).
+ * The dockable modules the composition root registers with the Workspace (ADR-0003), and Home (the
+ * Feed). The surfaces come from the modules' public APIs. The Workspace only sees ids, routes and
+ * components — it never imports Chat, Music or Social (rule F7).
  */
 
 export const dockableDefinitions: readonly DockableDefinition[] = [
@@ -21,28 +22,27 @@ export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
   music: { title: 'Музика' },
 };
 
-// Lazy: the widgets are not in the initial chunk. They are fetched together with the Workspace view
-// (see preloadDockableSurfaces) — not after it has rendered — so the Dock never waits on a second
-// round of requests.
-const loadChat = loadChatSurface;
-const loadMusic = loadMusicSurfaces;
+// Code-split: the surfaces are not in the initial chunk. They are fetched together with the Workspace
+// view (see preloadDockableSurfaces) — not after it has rendered — so nothing waits on a second round
+// of requests, and once loaded they render without suspending (see preloadable).
+const chat = preloadable(loadChatSurface, (m) => m.ChatSurface);
+const music = preloadable(loadMusicSurfaces, (m) => m.MusicSurface);
+const musicMini = preloadable(loadMusicSurfaces, (m) => m.MusicMini);
+const feed = preloadable(loadFeedSurface, (m) => m.FeedSurface);
 
-/** Starts loading every dockable surface; the Workspace route awaits it alongside its own view. */
-export const preloadDockableSurfaces = () => Promise.all([loadChat(), loadMusic()]);
+/** Starts loading every surface; the Workspace route awaits it alongside its own view. */
+export const preloadDockableSurfaces = () => Promise.all([chat.preload(), music.preload(), musicMini.preload(), feed.preload()]);
 
-const ChatSurface = lazy(() => loadChat().then((m) => ({ default: m.ChatSurface })));
-const MusicSurface = lazy(() => loadMusic().then((m) => ({ default: m.MusicSurface })));
-const MusicMini = lazy(() => loadMusic().then((m) => ({ default: m.MusicMini })));
+const ChatSurface = chat.Component;
+const MusicSurface = music.Component;
+const MusicMini = musicMini.Component;
 
+/** Home — the social Feed (D-15 app shell): what the main area shows when no module is in it. */
+export const workspaceHome = feed.Component;
+
+// Order = order in the navigation (D-15: Music before Chat). The Dock order of the layout model
+// (`dockOrder` above) is unchanged.
 export const dockableSurfaces: readonly DockableSurface[] = [
-  {
-    id: 'chat',
-    label: 'Чат',
-    icon: MessageCircle,
-    dockSize: 'flexible',
-    Surface: ChatSurface,
-    announcements: { opened: 'Чат відкрито в головній області', returned: 'Чат повернуто на бічну панель' },
-  },
   {
     id: 'music',
     label: 'Музика',
@@ -50,6 +50,17 @@ export const dockableSurfaces: readonly DockableSurface[] = [
     dockSize: 'natural',
     Surface: MusicSurface,
     Mini: MusicMini,
-    announcements: { opened: 'Музику відкрито в головній області', returned: 'Музику повернуто на бічну панель' },
+    // Now Playing lives in the context panel while Music is not the open page.
+    inContextPanel: true,
+    announcements: { opened: 'Музику відкрито', returned: 'Музику згорнуто в панель «Зараз грає»' },
+  },
+  {
+    id: 'chat',
+    label: 'Чат',
+    icon: MessageCircle,
+    dockSize: 'flexible',
+    Surface: ChatSurface,
+    // A section of its own: Home is not taken by a messenger (D-15).
+    announcements: { opened: 'Чат відкрито', returned: 'Чат закрито' },
   },
 ];

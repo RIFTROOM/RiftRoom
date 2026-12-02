@@ -3,8 +3,9 @@ import type { ChatWidgetLabels } from '@riftroom/ui';
 // Ukrainian interface copy of the Chat; the @riftroom/ui widget receives every string via props.
 export const chatLabels: ChatWidgetLabels = {
   title: 'Чат',
-  expand: 'Відкрити чат у головній області',
-  collapse: 'Повернути чат на бічну панель',
+  expand: 'Відкрити чат',
+  // D-15 app shell: Chat is a section of its own; closing it returns to the page that was open.
+  collapse: 'Закрити чат',
   searchPlaceholder: 'Пошук розмов',
   conversations: 'Розмови',
   noConversations: 'Розмов ще немає. Напишіть другові — розмова з’явиться тут.',

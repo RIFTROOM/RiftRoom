@@ -33,6 +33,8 @@
 
 ## 3. `packages/ui`
 
+> **D-15 (2026-12-02):** токени — нейтральна графітова палітра (нові `--sidebar`, `--subtle-foreground`; glass видалено); компоненти App Shell і `FeedWidget` — [APP_SHELL.md](APP_SHELL.md).
+
 ```
 packages/ui/
 ├─ package.json          exports: ".", "./motion", "./rift-3d", "./styles.css" (без wildcard, G6)

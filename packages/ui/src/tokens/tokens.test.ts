@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, oklchToLinearSrgb, parseOklch, type Oklch } from './contrast';
+import { contrastRatio, parseOklch, type Oklch } from './contrast';
 import { durations, easings } from '../motion/tokens';
 import { contrastRequirements, semanticColorTokens } from './index';
 
@@ -72,37 +72,6 @@ describe('semantic colour tokens (DESIGN §2.1–2.2, WCAG 2.2 AA)', () => {
   });
 });
 
-// CSS composites in gamma-encoded sRGB; WCAG luminance is computed from the result.
-const encode = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const luminanceOf = (rgb: number[]) => 0.2126 * (rgb[0] as number) + 0.7152 * (rgb[1] as number) + 0.0722 * (rgb[2] as number);
-const linear = (name: string) => oklchToLinearSrgb(colour(name)).map((c) => Math.min(1, Math.max(0, c)));
-
-const glassOver = (behind: string) => {
-  const alpha = Number.parseFloat(resolveToken('--rr-glass-opacity')) / 100;
-  const glass = linear('--surface-1').map(encode);
-  return linear(behind)
-    .map(encode)
-    .map((b, i) => decode(alpha * (glass[i] as number) + (1 - alpha) * b));
-};
-const contrastOn = (fg: string, behind: string) => {
-  const a = luminanceOf(linear(fg));
-  const b = luminanceOf(glassOver(behind));
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-};
-
-describe('dark glass over the Infinite Rift (Stage 4 PR D2.5)', () => {
-  it.each(['--rift-glow', '--rift-core'])('text keeps WCAG AA on glass even over the brightest Rift light (%s), unblurred', (behind) => {
-    expect(contrastOn('--foreground', behind)).toBeGreaterThanOrEqual(4.5);
-    if (behind === '--rift-glow') expect(contrastOn('--muted-foreground', behind)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('glass is defined from surface-1 and the foreground, not from raw colours', () => {
-    expect(declarations.get('--glass')).toContain('var(--surface-1)');
-    expect(declarations.get('--glass-border')).toContain('var(--foreground)');
-  });
-});
-
 describe('token metadata ("@riftroom/ui/tokens")', () => {
   it('lists only tokens that exist in tokens.css', () => {
     for (const { name } of semanticColorTokens) expect(() => resolveToken(name), name).not.toThrow();
@@ -114,17 +83,32 @@ describe('token metadata ("@riftroom/ui/tokens")', () => {
 });
 
 describe('owner decisions (DESIGN §9)', () => {
-  it('D-2 C: app background and empty Stage are pure black', () => {
-    expect(resolveToken('--background')).toBe('oklch(0 0 0)');
-    expect(resolveToken('--stage')).toBe('oklch(0 0 0)');
+  it('D-15: every UI colour token is a neutral grey (chroma ≤ 0.01) — no cyan, blue or purple accents', () => {
+    const status = new Set(['--danger', '--success', '--warning']);
+    for (const { name } of semanticColorTokens) {
+      if (status.has(name)) continue;
+      expect(colour(name).c, name).toBeLessThanOrEqual(0.01);
+    }
   });
 
-  it('D-13 B: the main action is light, cyan is reserved for signal states and the Rift', () => {
-    expect(colour('--primary').c).toBeLessThan(0.02);
-    expect(colour('--primary').l).toBeGreaterThan(0.9);
-    expect(colour('--signal').h).toBe(200);
+  it('D-15: graphite scale — background #0B0B0D, sidebar a step above, surfaces above that', () => {
+    expect(resolveToken('--background')).toBe('oklch(0.151 0.004 286)');
+    expect(resolveToken('--stage')).toBe(resolveToken('--background'));
+    const order = ['--background', '--sidebar', '--surface-1', '--surface-2', '--surface-3'].map((t) => colour(t).l);
+    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+  });
+
+  it('D-13 B: the main action is the white accent with ink text; focus and active states are white, not colour', () => {
+    expect(resolveToken('--primary')).toBe('oklch(1 0 0)');
+    expect(colour('--primary-foreground').l).toBeLessThan(0.2);
+    expect(colour('--signal').l).toBeGreaterThan(0.9);
     expect(resolveToken('--ring')).toBe(resolveToken('--signal'));
-    expect(resolveToken('--rift-glow')).toBe(resolveToken('--signal'));
+  });
+
+  it('no glass, no glow: the Stage 4 PR D2.5 panel tokens are gone', () => {
+    expect(declarations.has('--glass')).toBe(false);
+    expect(globalsCss).not.toContain('glass-surface');
+    expect(globalsCss).not.toContain('backdrop-filter');
   });
 });
 

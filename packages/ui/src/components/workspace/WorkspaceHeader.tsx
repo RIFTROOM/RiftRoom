@@ -12,16 +12,16 @@ export interface WorkspaceHeaderProps {
 }
 
 /**
- * Thin, transparent system bar across the whole Workspace (DESIGN D-7, variant A — a prototype
- * until the owner decides). It sits above the Stage, so the Rift light can pass behind it.
+ * The top bar of the app shell (D-15): above the main content and the context panel — brand on the
+ * mobile frame only (the sidebar carries it elsewhere), search in the middle, actions on the right.
  */
 export function WorkspaceHeader({ brand, children, actions, className }: WorkspaceHeaderProps) {
   return (
     <header
       data-slot="workspace-header"
-      className={cn('flex h-14 min-w-0 items-center justify-between gap-4 px-4 @3xl/workspace:h-16 @3xl/workspace:px-2', className)}
+      className={cn('flex h-14 min-w-0 items-center justify-between gap-4 px-4 @3xl/workspace:h-16 @3xl/workspace:px-6 @7xl/workspace:px-10', className)}
     >
-      <div className="flex min-w-0 items-center gap-4">{brand}</div>
+      {brand && <div className="flex min-w-0 items-center gap-4 @3xl/workspace:hidden">{brand}</div>}
       {children && <div className="min-w-0 flex-1">{children}</div>}
       <div className="flex shrink-0 items-center gap-1">{actions}</div>
     </header>

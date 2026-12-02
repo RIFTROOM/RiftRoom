@@ -96,6 +96,13 @@ export {
 } from './components/workspace/WorkspaceDock';
 export { WorkspaceStage, type WorkspaceStageProps } from './components/workspace/WorkspaceStage';
 export {
+  FeedWidget,
+  type FeedAttachmentItem,
+  type FeedPostItem,
+  type FeedWidgetLabels,
+  type FeedWidgetProps,
+} from './components/feed/FeedWidget';
+export {
   ChatWidget,
   type ChatConversationItem,
   type ChatMessageItem,
