@@ -1,6 +1,6 @@
 import type { ChatApiPort } from '../../modules/chat';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
-import type { FeedPort } from '../../modules/social';
+import type { FeedPort, FriendsActivityPort } from '../../modules/social';
 
 /**
  * Outbound adapters of the frontend modules, chosen explicitly by whoever creates the app. There is
@@ -15,6 +15,8 @@ export interface AppAdapters {
   readonly musicApi: MusicApiPort;
   /** Posts of the Feed (the D-15 app shell: demo; the Social backend later). */
   readonly feedApi: FeedPort;
+  /** What friends are up to — a snapshot for the context panel (demo; presence service later). */
+  readonly friendsApi: FriendsActivityPort;
   /** One per app, outside React (later: an adapter over the PlaybackEngine, ADR-0004). */
   readonly playbackSession: PlaybackSessionPort;
   /** Releases what the set holds (the playback session). Idempotent. */

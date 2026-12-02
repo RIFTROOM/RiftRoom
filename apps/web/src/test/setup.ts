@@ -13,4 +13,10 @@ globalThis.ResizeObserver ??= ResizeObserverStub;
 // "not implemented" noise by answering `null`, like a browser without WebGL would.
 HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
 
+// Radix Menu (the post menu) uses pointer capture and scrollIntoView, which jsdom does not implement.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.setPointerCapture ??= () => {};
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};
+
 afterEach(cleanup);

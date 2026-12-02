@@ -28,7 +28,10 @@ export const EmptyStage: Story = {
     const stage = canvas.getByRole('main', { name: 'Головна область' });
     await expect(stage).toHaveAttribute('data-mode', 'home');
     await expect(within(stage).getByRole('heading', { level: 2, name: 'Головна' })).toBeInTheDocument();
-    await expect(within(canvas.getByRole('complementary', { name: 'Віджети' })).getByRole('heading', { name: 'Музика' })).toBeInTheDocument();
+    const panel = canvas.getByRole('complementary', { name: 'Віджети' });
+    await expect(within(panel).getByRole('heading', { name: 'Музика' })).toBeInTheDocument();
+    await expect(within(panel).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeInTheDocument();
+    await expect(within(stage).getByRole('region', { name: 'Нова публікація' })).toBeInTheDocument();
     // No Rift, no WebGL, no decorative background layer in the app shell.
     await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
     await expect(canvasElement.querySelector('canvas')).toBeNull();
@@ -51,12 +54,14 @@ export const ChatExpanded: Story = {
   },
 };
 
-/** Music as the open page: nothing left for the context panel, so there is none. */
+/** Music as the open page: the context panel keeps only Friends Activity. */
 export const MusicExpanded: Story = {
   name: 'Music page',
   args: { surface: 'music' },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
+    const panel = canvas.getByRole('complementary', { name: 'Віджети' });
+    await expect(within(panel).queryByRole('heading', { name: 'Музика' })).toBeNull();
+    await expect(within(panel).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeInTheDocument();
   },
 };
 
@@ -67,7 +72,7 @@ export const Interactive: Story = {
     const frame = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Відкрити музику в головній області' }));
     await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'content'));
-    await waitFor(() => expect(frame.queryByRole('complementary', { name: 'Віджети' })).toBeNull());
+    await waitFor(() => expect(within(frame.getByRole('complementary', { name: 'Віджети' })).queryByRole('heading', { name: 'Музика' })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Повернути музику на бічну панель' }));
     await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'home'));
   },
@@ -87,6 +92,9 @@ export const Desktop: Story = {
     const nav = canvas.getByRole('navigation');
     await expect(nav.getBoundingClientRect().width).toBe(248);
     await expect(getComputedStyle(nav).flexDirection).toBe('column');
+    // Friends Activity is in the panel; its strip copy above the feed is hidden at this width.
+    await expect(within(dock).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeNull();
     await noHorizontalOverflow(canvasElement.querySelector('[data-slot="workspace-frame"]') as HTMLElement);
   },
 };
@@ -96,8 +104,10 @@ export const Tablet: Story = {
   args: { size: { width: 768, height: 1024 } },
   parameters: { layout: 'centered' },
   play: async ({ canvas, canvasElement }) => {
-    // Icon rail, the main area, no context panel (Now Playing moves to the mini player).
+    // Icon rail, the main area, no context panel (Now Playing moves to the mini player, Friends
+    // Activity to a strip above the feed).
     await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
+    await expect(canvas.getByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeVisible();
     await expect(canvas.getByRole('navigation').getBoundingClientRect().width).toBe(72);
     await expect(canvas.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
     await noHorizontalOverflow(canvasElement.querySelector('[data-slot="workspace-frame"]') as HTMLElement);
@@ -111,6 +121,7 @@ export const Mobile: Story = {
   parameters: { layout: 'centered' },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
+    await expect(canvas.getByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeVisible();
     await expect(getComputedStyle(canvas.getByRole('navigation')).flexDirection).toBe('row');
     await expect(canvas.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
     await noHorizontalOverflow(canvasElement.querySelector('[data-slot="workspace-frame"]') as HTMLElement);

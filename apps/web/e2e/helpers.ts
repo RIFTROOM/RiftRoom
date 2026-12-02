@@ -22,7 +22,7 @@ function stageModuleFor(path: string): Module | null {
  * Opens a Workspace URL and waits until the app shell (D-15) is READY — not merely rendered: every
  * surface is lazy (its own chunk), so we wait for what the layout must show: the module page or Home
  * (the Feed) in the main area; Now Playing in the context panel (≥ 64rem) or the mini player (below)
- * while Music is not the open page.
+ * while Music is not the open page; Friends Activity in the context panel (≥ 64rem).
  */
 export async function openWorkspace(page: Page, path = '/') {
   await page.goto(path);
@@ -38,6 +38,8 @@ export async function waitForWorkspace(page: Page, path: string) {
     await expect(stage(page)).toHaveAttribute('data-mode', 'home');
     await expect(stage(page).getByRole('heading', { level: 2, name: 'Головна', exact: true })).toBeVisible();
   }
+  // ≥ 64rem the context panel always holds Friends Activity; below, it is a strip on Home.
+  if (width >= 1024) await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
   if (inStage === 'Музика') return;
   if (width >= 1024) await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
   else await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();

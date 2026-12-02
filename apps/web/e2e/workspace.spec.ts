@@ -8,7 +8,7 @@ test.describe('Workspace', () => {
     page.on('request', (request) => fetched.push(request.url()));
     await openWorkspace(page, '/');
     await expect(page).toHaveTitle('Робочий простір · RIFTROOM');
-    await expect(stage(page).getByRole('feed', { name: 'Стрічка' }).getByRole('article')).toHaveCount(5);
+    await expect(stage(page).getByRole('feed', { name: 'Стрічка' }).getByRole('article')).toHaveCount(6);
     await expect(page.getByRole('searchbox', { name: /Пошук людей, музики й постів/ })).toBeDisabled();
     await expect(page.locator('canvas')).toHaveCount(0);
     await expect(page.locator('[data-slot="rift"]')).toHaveCount(0);
@@ -46,8 +46,9 @@ test.describe('Workspace', () => {
     // The position did not move and the queue is shown once (Music module, demo session).
     await expect(stage(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuenow', '44');
     for (const title of ['Northern Lights', 'Тиша над Дніпром', 'Low Tide']) await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
-    // Music is the open page: no context panel.
-    await expect(dock(page)).toHaveCount(0);
+    // Music is the open page: the context panel keeps Friends Activity only.
+    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toHaveCount(0);
+    await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
 
     // Music → Chat → Music: the session is the same, still playing (Now Playing beside the Chat).
     const rail = page.getByRole('navigation', { name: 'Основна навігація' });

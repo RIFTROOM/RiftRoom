@@ -19,8 +19,14 @@ import {
   Search,
   Bookmark,
   FeedWidget,
+  FriendsActivity,
+  PostComposer,
+  type ComposerAttachmentItem,
   type FeedPostItem,
   type FeedWidgetLabels,
+  type FriendActivityItem,
+  type FriendsActivityLabels,
+  type PostComposerLabels,
   Settings,
   Users,
   WorkspaceDock,
@@ -140,7 +146,48 @@ export const feedLabels: FeedWidgetLabels = {
   comments: (count) => `Коментарі: ${count}`,
   share: 'Поділитися',
   unavailable: 'незабаром',
+  local: 'лише на цьому пристрої',
+  listen: (title) => `Слухати «${title}»`,
+  listeningSession: 'Кімната прослуховування',
+  host: (name) => `Веде ${name}`,
+  openRoom: 'Переглянути кімнату',
+  menu: { open: (author) => `Дії з постом: ${author}`, hide: 'Сховати пост', delete: 'Видалити пост', copyLink: 'Копіювати посилання', report: 'Поскаржитися' },
+  hiddenNotice: 'Пост приховано',
+  undoHide: 'Повернути',
+  announcements: { hidden: 'Пост приховано', restored: 'Пост повернуто', deleted: 'Пост видалено' },
 };
+
+export const composerLabels: PostComposerLabels = {
+  region: 'Нова публікація',
+  placeholder: 'Що у вас нового?',
+  attachTrack: 'Додати поточний трек',
+  attachTrackUnavailable: 'Немає поточного треку',
+  attachImage: 'Додати демо-зображення',
+  removeAttachment: 'Прибрати вкладення',
+  publish: 'Опублікувати',
+  cancel: 'Скасувати',
+  scope: 'Публікується лише на цьому пристрої, до перезавантаження',
+  errors: { 'empty-post': 'Напишіть щось або додайте вкладення.', 'too-long': 'Задовгий текст.' },
+  remaining: (count) => `Залишилось символів: ${count}`,
+  published: 'Пост додано на цьому пристрої',
+};
+
+export const friendsLabels: FriendsActivityLabels = {
+  title: 'Друзі зараз',
+  note: 'Демо-статуси, не в реальному часі',
+  presence: { online: 'у мережі', away: 'на паузі', offline: 'не в мережі' },
+  inRoom: 'У кімнаті прослуховування',
+  loading: 'Завантаження…',
+  error: 'Не вдалося завантажити активність друзів.',
+  empty: 'Поки нікого.',
+};
+
+export const friends: FriendActivityItem[] = [
+  { id: 'f2', name: 'Ірина Бондар', initials: 'ІБ', presence: 'online', statusLabel: 'У кімнаті «Нічна кімната» · 6 учасників', inRoom: true, listening: false },
+  { id: 'f1', name: 'Марія Шевчук', initials: 'МШ', presence: 'online', statusLabel: 'Слухає Midnight Echo · Ambient Session', inRoom: false, listening: true },
+  { id: 'f3', name: 'Данило', initials: 'Д', presence: 'away', statusLabel: 'Слухає Low Tide · Mareva', inRoom: false, listening: true },
+  { id: 'f4', name: 'Олексій Коваль', initials: 'ОК', presence: 'offline', statusLabel: 'Не в мережі', inRoom: false, listening: false },
+];
 
 export const feedPosts: FeedPostItem[] = [
   { id: 'p1', authorName: 'Марія Шевчук', authorHandle: '@maria.sh', initials: 'МШ', publishedAt: '2026-12-02T11:20:00Z', publishedLabel: '40 хвилин тому', text: 'Сьогодні в кімнаті о дев’ятій — збираємо нічний плейлист.', likeCount: 12, commentCount: 3, liked: false },
@@ -171,6 +218,19 @@ export const feedPosts: FeedPostItem[] = [
     liked: false,
   },
   {
+    id: 'p6',
+    authorName: 'Ірина Бондар',
+    authorHandle: '@iryna',
+    initials: 'ІБ',
+    publishedAt: '2026-12-02T06:30:00Z',
+    publishedLabel: '5 годин тому',
+    text: 'Відкрила кімнату — заходьте послухати разом.',
+    attachment: { kind: 'listening-session', roomName: 'Нічна кімната', hostName: 'Ірина', participantsLabel: '6 учасників', track: { title: 'Northern Lights', artist: 'Glasshouse' } },
+    likeCount: 9,
+    commentCount: 1,
+    liked: false,
+  },
+  {
     id: 'p4',
     authorName: 'RIFTROOM',
     authorHandle: '@riftroom',
@@ -185,14 +245,86 @@ export const feedPosts: FeedPostItem[] = [
   },
 ];
 
-/** Home with story-local likes (the app keeps them in the Social module). */
-export function FeedDemo() {
+const NOW_PLAYING: ComposerAttachmentItem = { kind: 'track', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21' };
+
+/**
+ * Home with story-local state: likes, hiding, the composer (the app keeps all of it in the Social
+ * module and validates there — here only "empty" is checked, to show the error state).
+ */
+export function FeedDemo({ withFriendsStrip = true }: { withFriendsStrip?: boolean }) {
   const [posts, setPosts] = useState(feedPosts);
+  const [text, setText] = useState('');
+  const [attachment, setAttachment] = useState<ComposerAttachmentItem | null>(null);
+  const [error, setError] = useState<'empty-post' | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [sequence, setSequence] = useState(1);
+  const update = (id: string, change: (post: FeedPostItem) => FeedPostItem) => setPosts((all) => all.map((post) => (post.id === id ? change(post) : post)));
   return (
     <FeedWidget
       labels={feedLabels}
       posts={posts}
-      onToggleLike={(id) => setPosts((all) => all.map((post) => (post.id === id ? { ...post, liked: !post.liked, likeCount: post.likeCount + (post.liked ? -1 : 1) } : post)))}
+      onToggleLike={(id) => update(id, (post) => ({ ...post, liked: !post.liked, likeCount: post.likeCount + (post.liked ? -1 : 1) }))}
+      onHide={(id) => update(id, (post) => ({ ...post, hidden: true }))}
+      onUndoHide={(id) => update(id, (post) => ({ ...post, hidden: false }))}
+      onDelete={(id) => setPosts((all) => all.filter((post) => post.id !== id))}
+      composer={
+        <PostComposer
+          labels={composerLabels}
+          viewerInitials="Г"
+          value={text}
+          onChange={(value) => {
+            setText(value);
+            setError(null);
+            setAnnouncement('');
+          }}
+          attachment={attachment}
+          canAttachTrack
+          onAttachTrack={() => setAttachment(NOW_PLAYING)}
+          onAttachImage={() => setAttachment({ kind: 'image', alt: 'Демо-зображення: монохромна абстрактна ілюстрація', seed: 11 })}
+          onRemoveAttachment={() => setAttachment(null)}
+          onPublish={() => {
+            if (text.trim() === '' && !attachment) {
+              setError('empty-post');
+              return false;
+            }
+            const post: FeedPostItem = {
+              id: `local-${sequence}`,
+              authorName: 'Гість',
+              authorHandle: '@guest',
+              initials: 'Г',
+              publishedAt: '2026-12-02T12:00:00Z',
+              publishedLabel: 'щойно',
+              ...(text.trim() ? { text: text.trim() } : {}),
+              ...(attachment ? { attachment } : {}),
+              likeCount: 0,
+              commentCount: 0,
+              liked: false,
+              local: true,
+            };
+            setPosts((all) => [post, ...all]);
+            setSequence((n) => n + 1);
+            setText('');
+            setAttachment(null);
+            setAnnouncement(composerLabels.published);
+            return true;
+          }}
+          onCancel={() => {
+            setText('');
+            setAttachment(null);
+            setError(null);
+          }}
+          error={error}
+          maxLength={2000}
+          announcement={announcement}
+        />
+      }
+      aside={
+        withFriendsStrip ? (
+          <div className="@5xl/workspace:hidden">
+            <FriendsActivity labels={friendsLabels} friends={friends} variant="strip" headingLevel={3} />
+          </div>
+        ) : undefined
+      }
     />
   );
 }
@@ -278,15 +410,20 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
     />
   );
 
-  // The context panel (D-15): Now Playing while Music is not the open page; the Chat is a section of its own.
-  let dockItems: ReactNode;
-  if (surface === 'chat') dockItems = <WorkspaceDockItem key="music">{music('dock-full')}</WorkspaceDockItem>;
-  else if (surface === 'empty')
-    dockItems = (
+  // The context panel (D-15): Now Playing while Music is not the open page, and Friends Activity
+  // under it; the Chat is a section of its own.
+  const dockItems: ReactNode[] = [];
+  if (surface !== 'music')
+    dockItems.push(
       <WorkspaceDockItem key="music" size="natural">
         {music('dock-shared')}
-      </WorkspaceDockItem>
+      </WorkspaceDockItem>,
     );
+  dockItems.push(
+    <WorkspaceDockItem key="friends" size="natural">
+      <FriendsActivity labels={friendsLabels} friends={friends} />
+    </WorkspaceDockItem>,
+  );
 
   const frame = (
     <WorkspaceFrame
@@ -303,7 +440,7 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
           profile={profile}
         />
       }
-      dock={dockItems ? <WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock> : undefined}
+      dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
       stage={
         <WorkspaceStage label="Головна область" home={<FeedDemo />}>
           {surface === 'chat' ? chat('stage') : surface === 'music' ? music('stage') : undefined}

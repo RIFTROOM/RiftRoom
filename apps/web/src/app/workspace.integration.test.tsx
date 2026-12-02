@@ -23,7 +23,8 @@ async function renderApp(path = '/', storage: KeyValueStorage = createMemoryStor
 
 /**
  * Where each module is shown — never in two places (WS-6). In the D-15 app shell the context panel
- * shows only Music (Now Playing); Chat outside the main area lives behind its sidebar link.
+ * shows Music (Now Playing) and Friends Activity (not a module); Chat outside the main area lives
+ * behind its sidebar link.
  */
 function placements() {
   const inStage = ['Чат', 'Музика'].filter((name) => within(stage()).queryAllByRole('heading', { name }).length > 0);
@@ -57,11 +58,11 @@ describe('Workspace routes', () => {
     await waitFor(() => expect(document.title).toBe('Чат · RIFTROOM'));
   });
 
-  it('/music — WS-3: Music is the open page; no context panel (nothing to show there), no mini player', async () => {
+  it('/music — WS-3: Music is the open page; the context panel keeps only Friends Activity; no mini player', async () => {
     await renderApp('/music');
     await waitForWorkspace({ stage: ['Музика'] });
     expect(placements()).toEqual({ stage: ['Музика'], panel: [] });
-    expect(panel()).toBeNull();
+    expect(within(dock()).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Музика' }).getAttribute('aria-current')).toBe('page');
   });

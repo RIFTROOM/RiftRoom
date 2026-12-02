@@ -1,7 +1,7 @@
 import { MessageCircle, Music } from '@riftroom/ui';
 import { loadChatSurface } from '../../modules/chat';
 import { loadMusicSurfaces } from '../../modules/music';
-import { loadFeedSurface } from '../../modules/social';
+import { loadFeedSurface, loadFriendsActivity } from '../../modules/social';
 import type { DockableDefinition, DockableSurface } from '../../modules/workspace';
 import { preloadable } from './preloadable';
 
@@ -29,9 +29,10 @@ const chat = preloadable(loadChatSurface, (m) => m.ChatSurface);
 const music = preloadable(loadMusicSurfaces, (m) => m.MusicSurface);
 const musicMini = preloadable(loadMusicSurfaces, (m) => m.MusicMini);
 const feed = preloadable(loadFeedSurface, (m) => m.FeedSurface);
+const friends = preloadable(loadFriendsActivity, (m) => m.FriendsActivitySurface);
 
 /** Starts loading every surface; the Workspace route awaits it alongside its own view. */
-export const preloadDockableSurfaces = () => Promise.all([chat.preload(), music.preload(), musicMini.preload(), feed.preload()]);
+export const preloadDockableSurfaces = () => Promise.all([chat.preload(), music.preload(), musicMini.preload(), feed.preload(), friends.preload()]);
 
 const ChatSurface = chat.Component;
 const MusicSurface = music.Component;
@@ -39,6 +40,9 @@ const MusicMini = musicMini.Component;
 
 /** Home — the social Feed (D-15 app shell): what the main area shows when no module is in it. */
 export const workspaceHome = feed.Component;
+
+/** Friends Activity — the context panel's own section, under Now Playing (D-15). */
+export const workspacePanel = friends.Component;
 
 // Order = order in the navigation (D-15: Music before Chat). The Dock order of the layout model
 // (`dockOrder` above) is unchanged.
