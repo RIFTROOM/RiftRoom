@@ -114,7 +114,7 @@ function HeaderActions({ notice }: { notice?: { label: string; description: stri
  * place and the move is announced (DESIGN §6).
  */
 export function WorkspaceView() {
-  const { workspace, surfaces, home: Home, notice } = useWorkspaceContext();
+  const { workspace, surfaces, home: Home, panel: Panel, notice } = useWorkspaceContext();
   const layout = useStore(workspace.store, (state) => state.layout);
   // Subscribed so the rail links follow the remembered reopen targets (e.g. the last conversation).
   useStore(workspace.store, (state) => state.preferences);
@@ -173,7 +173,8 @@ export function WorkspaceView() {
     return href.ok ? [{ id: surface.id, label: surface.label, icon: surface.icon, href: href.value }] : [];
   });
   const navItems: NavigationItem[] = [{ id: HOME_ID, label: 'Головна', icon: House, href: '/' }, SOON.search, ...moduleItems, SOON.friends, SOON.saved];
-  // The context panel shows the Dock modules that opt in (Now Playing); none → no panel at all.
+  // The context panel shows the Dock modules that opt in (Now Playing) and its own section (Friends
+  // Activity); neither → no panel at all.
   const panelSlots = layout.dock.filter((slot) => surfaceFor(slot.id)?.inContextPanel);
 
   const stageSurface = stageId === null ? undefined : surfaceFor(stageId);
@@ -205,20 +206,26 @@ export function WorkspaceView() {
         />
       }
       dock={
-        panelSlots.length === 0 ? undefined : (
+        panelSlots.length === 0 && !Panel ? undefined : (
         <WorkspaceDock label="Віджети">
           {panelSlots.map((slot) => {
             const surface = surfaceFor(slot.id);
             if (!surface) return null;
             const { Surface } = surface;
             return (
-              <WorkspaceDockItem key={slot.id} size={slot.placement === 'dock-shared' ? surface.dockSize : 'flexible'}>
+              // Next to the panel's own section a module keeps its natural size (Now Playing on top).
+              <WorkspaceDockItem key={slot.id} size={slot.placement === 'dock-shared' || Panel ? surface.dockSize : 'flexible'}>
                 <SurfaceFrame id={slot.id} param={null} onReady={onSurfaceReady}>
                   <Surface placement={slot.placement} param={null} onOpenInStage={(param) => useCases.openInStage(slot.id, param)} />
                 </SurfaceFrame>
               </WorkspaceDockItem>
             );
           })}
+          {Panel && (
+            <WorkspaceDockItem key="panel" size="natural">
+              <Panel />
+            </WorkspaceDockItem>
+          )}
         </WorkspaceDock>
         )
       }

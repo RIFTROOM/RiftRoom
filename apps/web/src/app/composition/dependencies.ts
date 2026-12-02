@@ -28,6 +28,6 @@ export interface AppDependencies {
   readonly chat: ChatModuleApi;
   /** The Music module: queue and "liked" outside React, playback through its session port (ADR-0006). */
   readonly music: MusicModuleApi;
-  /** The Social module — today the demo Feed (posts, tabs, local likes and saves). */
+  /** The Social module — the demo Feed (posts, local publishing, likes, hiding) and Friends Activity. */
   readonly social: SocialModuleApi;
 }

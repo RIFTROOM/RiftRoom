@@ -26,6 +26,16 @@ export const demoPosts = (now: number) =>
       commentCount: 6,
     },
     {
+      id: 'p6',
+      author: { name: 'Нічні сесії', handle: '@night.sessions' },
+      publishedAt: new Date(now - 1.2 * HOUR).toISOString(),
+      text: 'Слухаємо новий альбом від початку до кінця. Заходьте.',
+      attachment: { kind: 'listening-session', roomName: 'Нічна кімната', hostName: 'Ірина', participants: 6, track: { title: 'Northern Lights', artist: 'Glasshouse' } },
+      origin: 'friend',
+      likeCount: 9,
+      commentCount: 4,
+    },
+    {
       id: 'p3',
       author: { name: 'Нічні сесії', handle: '@night.sessions' },
       publishedAt: new Date(now - 5 * HOUR).toISOString(),

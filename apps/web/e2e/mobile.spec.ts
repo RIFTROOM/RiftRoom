@@ -21,6 +21,8 @@ for (const viewport of [
       const mini = page.getByRole('region', { name: 'Міні-плеєр' });
       await expect(mini).toBeVisible();
       await expect(page.getByRole('complementary', { name: 'Віджети' })).toHaveCount(0);
+      // Friends Activity is a strip above the posts (no context panel on phones).
+      await expect(stage(page).getByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeVisible();
       await expect(page.locator('canvas')).toHaveCount(0);
       // Bottom bar: the available sections only (Головна · Музика · Чат), nothing overlapping.
       const bar = page.getByRole('navigation', { name: 'Основна навігація' });

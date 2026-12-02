@@ -13,13 +13,22 @@ export function postId(raw: string): Result<PostId, 'invalid-post-id'> {
   return ID.test(raw) ? ok(raw as PostId) : fail('invalid-post-id');
 }
 
-/** Where a post comes from relative to the viewer: a friend's post or a recommendation. */
-export type PostOrigin = 'friend' | 'recommended';
+/** Where a post comes from relative to the viewer: a friend's, a recommendation, or the viewer's own. */
+export type PostOrigin = 'friend' | 'recommended' | 'self';
 
 export type PostAttachment =
-  | { readonly kind: 'track'; readonly title: string; readonly artist: string; readonly durationMs: number }
+  /** `durationMs: null` when the length is unknown (as in Music, ADR-0004). */
+  | { readonly kind: 'track'; readonly title: string; readonly artist: string; readonly durationMs: number | null }
   | { readonly kind: 'image'; readonly alt: string; readonly seed: number }
-  | { readonly kind: 'recommendation'; readonly title: string; readonly artist: string; readonly note: string };
+  | { readonly kind: 'recommendation'; readonly title: string; readonly artist: string; readonly note: string }
+  /** An invitation to a listening room: who hosts it, how many are in, what plays now (if known). */
+  | {
+      readonly kind: 'listening-session';
+      readonly roomName: string;
+      readonly hostName: string;
+      readonly participants: number;
+      readonly track?: { readonly title: string; readonly artist: string };
+    };
 
 export interface Post {
   readonly id: PostId;
@@ -34,7 +43,7 @@ export interface Post {
   readonly commentCount: number;
 }
 
-export type PostError = 'invalid-post-id' | 'empty-post' | 'invalid-date' | 'invalid-count';
+export type PostError = 'invalid-post-id' | 'empty-post' | 'invalid-date' | 'invalid-count' | 'invalid-attachment';
 
 /** Validates raw data (from an adapter) into a Post: an id, a date, and some content. */
 export function createPost(input: Omit<Post, 'id'> & { id: string }): Result<Post, PostError> {
@@ -43,6 +52,10 @@ export function createPost(input: Omit<Post, 'id'> & { id: string }): Result<Pos
   if (input.text.trim() === '' && !input.attachment) return fail('empty-post');
   if (Number.isNaN(Date.parse(input.publishedAt))) return fail('invalid-date');
   for (const count of [input.likeCount, input.commentCount]) if (!Number.isInteger(count) || count < 0) return fail('invalid-count');
+  const attachment = input.attachment;
+  if (attachment?.kind === 'listening-session' && (attachment.roomName.trim() === '' || !Number.isInteger(attachment.participants) || attachment.participants < 1)) {
+    return fail('invalid-attachment');
+  }
   return ok({ ...input, id: id.value, text: input.text.trim() });
 }
 
