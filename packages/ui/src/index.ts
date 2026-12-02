@@ -99,9 +99,23 @@ export {
   FeedWidget,
   type FeedAttachmentItem,
   type FeedPostItem,
+  type FeedPostMenuLabels,
   type FeedWidgetLabels,
   type FeedWidgetProps,
 } from './components/feed/FeedWidget';
+export {
+  PostComposer,
+  type ComposerAttachmentItem,
+  type PostComposerLabels,
+  type PostComposerProps,
+} from './components/feed/PostComposer';
+export {
+  FriendsActivity,
+  type FriendActivityItem,
+  type FriendPresence,
+  type FriendsActivityLabels,
+  type FriendsActivityProps,
+} from './components/feed/FriendsActivity';
 export {
   ChatWidget,
   type ChatConversationItem,

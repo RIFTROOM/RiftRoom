@@ -52,11 +52,17 @@ for (const viewport of [
         expect(Math.abs(panel.x - (main.x + main.width + gutter) - 1)).toBeLessThanOrEqual(1);
         expect(Math.abs(panel.y - main.y)).toBeLessThanOrEqual(1);
         expect(panel.width).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 319 : 299);
-        await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
+        // Now Playing on top, Friends Activity under it — one panel, no cards inside cards.
+        const music = await dock(page).getByRole('heading', { name: 'Музика', exact: true }).boundingBox();
+        const friends = await dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' }).boundingBox();
+        expect((friends?.y ?? 0) > (music?.y ?? 0)).toBe(true);
+        await expect(stage(page).getByRole('heading', { name: 'Друзі зараз' })).toBeHidden();
       } else {
         // Tablet: no context panel — the main area takes the width; Now Playing is the mini player.
         expect(Math.round(main.x + main.width + gutter)).toBe(viewport.width);
         await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
+        // …and Friends Activity a strip above the posts.
+        await expect(stage(page).getByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeVisible();
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await expect(page.locator('canvas')).toHaveCount(0);

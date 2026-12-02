@@ -13,12 +13,13 @@ import type { ChatApiPort } from '../../modules/chat';
 import { createChatModule } from '../../modules/chat/chat.module';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 import { createMusicModule } from '../../modules/music/music.module';
-import type { FeedPort } from '../../modules/social';
+import type { FeedPort, FriendsActivityPort, Viewer } from '../../modules/social';
 import { createSocialModule } from '../../modules/social/social.module';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
 import type { AppAdapters } from './adapters';
+import { createNowPlayingFromMusic } from './now-playing';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
@@ -80,9 +81,14 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   const playbackSession: PlaybackSessionPort = adapters.playbackSession;
   const music = overrides.music ? { ...overrides.music, dispose: () => {} } : createMusicModule({ api: musicApi, playback: playbackSession });
 
-  // Social module (the Feed): its port bound to the caller's adapter (typed — L7).
+  // Social module (Feed, composer, Friends Activity): ports bound to the caller's adapters (typed — L7).
+  // The composer's "current track" comes from Music through a port built here, so Social and Music
+  // stay independent (F2). No accounts yet: posts are made by the guest.
   const feedApi: FeedPort = adapters.feedApi;
-  const social = overrides.social ? { ...overrides.social, dispose: () => {} } : createSocialModule({ feed: feedApi });
+  const friendsApi: FriendsActivityPort = adapters.friendsApi;
+  const social = overrides.social
+    ? { ...overrides.social, dispose: () => {} }
+    : createSocialModule({ feed: feedApi, friends: friendsApi, viewer: GUEST_VIEWER, nowPlaying: createNowPlayingFromMusic(music) });
 
   const dependencies: AppDependencies = {
     http,
@@ -112,6 +118,9 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     },
   };
 }
+
+/** Author of posts made on this device until accounts exist (Auth, later stages). */
+const GUEST_VIEWER: Viewer = { name: 'Гість', handle: '@guest' };
 
 /** Reading `window.localStorage` itself can throw (blocked site data). */
 function safeLocalStorage(): Storage | undefined {

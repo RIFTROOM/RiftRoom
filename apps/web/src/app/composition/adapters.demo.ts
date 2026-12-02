@@ -1,6 +1,6 @@
 import { createDemoChatApi } from '../../modules/chat/infrastructure/demo';
 import { createDemoMusicApi, createFakePlaybackEngine, type FakePlaybackEngine } from '../../modules/music/infrastructure/demo';
-import { createDemoFeed } from '../../modules/social/infrastructure/demo';
+import { createDemoFeed, createDemoFriendsActivity } from '../../modules/social/infrastructure/demo';
 import type { AppAdapters } from './adapters';
 
 export { fakePlaybackEngineLifecycle, type FakePlaybackEngine } from '../../modules/music/infrastructure/demo';
@@ -21,6 +21,7 @@ export function createDemoAdapters(): DemoAdapters {
     chatApi: createDemoChatApi(),
     musicApi: createDemoMusicApi(),
     feedApi: createDemoFeed(),
+    friendsApi: createDemoFriendsActivity(),
     playbackSession,
     dispose: () => playbackSession.dispose(),
   };

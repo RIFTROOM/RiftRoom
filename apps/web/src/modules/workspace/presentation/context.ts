@@ -48,6 +48,12 @@ export interface WorkspaceContextValue {
    * and the layout model (computeLayout) is unchanged: "no module in the Stage" simply renders it.
    */
   readonly home?: ComponentType;
+  /**
+   * The context panel's own section under the Dock modules (Friends Activity — D-15). A presentation
+   * slot like `home`: registered by the composition root, never imported by the Workspace (F7), not
+   * part of the layout model. With it the panel is shown even when no Dock module opts in.
+   */
+  readonly panel?: ComponentType;
   /** A quiet note in the header (e.g. "Демо-дані"), or none. */
   readonly notice?: { readonly label: string; readonly description: string };
 }
