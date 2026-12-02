@@ -5,35 +5,28 @@
  * Level 2 — semantic tokens: meaning-based names. Only these reach the Tailwind theme
  *           (theme.css) and the CSS variables shadcn/ui components expect.
  *
- * Owner decisions (DESIGN §9, 2026-11-25):
- *   D-1  Cyan Ion — cold cyan is the only neon.
- *   D-2  C "OLED" — app background and empty Stage are pure #000; surfaces #0E1013 / #15181C / #1C2025.
- *   D-13 B — the main action is a light fill; cyan ("signal") only for focus, active states, counters
- *        and the Rift (< 5 % of the screen).
+ * Owner decisions (DESIGN §9):
+ *   D-15 (2026-12-02) Apple-inspired Dark Minimalism — neutral black / graphite system UI, white text,
+ *        grey secondary text, no colour accents (no cyan, blue or purple), opaque surfaces, no glass,
+ *        no glow, no texture. Supersedes D-1 Cyan Ion and D-2 C pure #000.
+ *   D-13 B — the main action is a light (white) fill; the accent marks active actions only.
  * Contrast requirements are enforced by src/tokens/tokens.test.ts: a retune that breaks WCAG AA fails CI.
  */
 :root {
-  /* Neutral scale: pure black + cool blue-grey surfaces (D-2 C: #0E1013 / #15181C / #1C2025 / #1F2328). */
-  --rr-color-neutral-0: oklch(0 0 0);
-  --rr-color-neutral-100: oklch(0.172 0.007 258);
-  --rr-color-neutral-200: oklch(0.208 0.009 256);
-  --rr-color-neutral-300: oklch(0.242 0.011 254);
-  --rr-color-neutral-400: oklch(0.254 0.011 254);
-  --rr-color-neutral-500: oklch(0.52 0.01 250);
-  --rr-color-neutral-700: oklch(0.72 0.01 250);
-  --rr-color-neutral-900: oklch(0.96 0 0);
+  /* Graphite scale (D-15): near-neutral greys with the faintest cool cast (chroma ≤ 0.008). */
+  --rr-color-neutral-0: oklch(0.151 0.004 286); /* #0B0B0D — app background */
+  --rr-color-neutral-50: oklch(0.192 0.004 286); /* #141416 — sidebar */
+  --rr-color-neutral-100: oklch(0.227 0.004 286); /* #1C1C1E — surfaces (cards, panels) */
+  --rr-color-neutral-200: oklch(0.261 0.004 286); /* #242426 — secondary surfaces, fields */
+  --rr-color-neutral-300: oklch(0.31 0.005 286); /* #303033 — hover, selected */
+  --rr-color-neutral-400: oklch(0.327 0.007 286); /* #343438 — hairlines */
+  --rr-color-neutral-500: oklch(0.547 0.008 286); /* #707075 — field borders, tertiary (≥ 3:1) */
+  --rr-color-neutral-700: oklch(0.711 0.007 286); /* #A1A1A6 — secondary text */
+  --rr-color-neutral-900: oklch(0.971 0.003 286); /* #F5F5F7 — text */
+  --rr-color-white: oklch(1 0 0); /* #FFFFFF — the accent */
+  --rr-color-ink: oklch(0.178 0 0); /* #111111 — text on the accent */
 
-  /* Neon — variant B "Cyan Ion" (DESIGN §2.2): near-white core, cyan glow, deeper cold bloom. */
-  --rr-color-neon-100: oklch(0.97 0.04 200);
-  --rr-color-neon-500: oklch(0.85 0.14 200);
-  --rr-color-neon-700: oklch(0.72 0.13 215);
-  /* Quiet cyan for counters / active indicators: a hint of the rift, never a glow. */
-  --rr-color-neon-900: oklch(0.3 0.05 205);
-  --rr-color-neon-200: oklch(0.9 0.06 200);
-  /* Deep teal haze of the abyss: the Rift's ambient light (never on UI elements). */
-  --rr-color-neon-950: oklch(0.36 0.065 195);
-
-  /* Status colours: muted, never neon. */
+  /* Status colours (errors and confirmations only — never accents): muted, never neon. */
   --rr-color-red-500: oklch(0.7 0.15 35);
   --rr-color-green-500: oklch(0.75 0.12 160);
   --rr-color-amber-500: oklch(0.82 0.13 85);
@@ -64,18 +57,15 @@
   --rr-tracking-wordmark: 0.32em;
   --rr-tracking-display: -0.02em;
 
-  /* Focus (DESIGN §4): 2px ring + 2px offset in the signal (cyan) colour. */
+  /* Focus (DESIGN §4): 2px ring + 2px offset in the signal (white) colour. */
   --rr-focus-ring-width: 2px;
   --rr-focus-ring-offset: 2px;
 
-  /* Dark glass (Stage 4 PR D2.5): panels over the global Infinite Rift. Opaque enough that muted text
-     keeps WCAG AA even over the brightest Rift glow (tokens.test.ts); the blur only softens what shows. */
-  --rr-glass-opacity: 92%;
-  --rr-glass-border-opacity: 9%;
-  --rr-glass-blur: 14px;
 
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
   --background: var(--rr-color-neutral-0);
+  /* App sidebar (D-15): one step above the background, flush to the window edge. */
+  --sidebar: var(--rr-color-neutral-50);
   /* Empty Stage space around the Infinite Rift (D-2 C: same pure black as the app — no seam). */
   --stage: var(--rr-color-neutral-0);
   --foreground: var(--rr-color-neutral-900);
@@ -85,26 +75,26 @@
   --border: var(--rr-color-neutral-400);
   --border-strong: var(--rr-color-neutral-500);
   --muted-foreground: var(--rr-color-neutral-700);
-  /* Main action (D-13 B): light fill, dark text. */
-  --primary: var(--rr-color-neutral-900);
-  --primary-foreground: var(--rr-color-neutral-0);
-  /* Signal (Cyan Ion): focus ring, checked / active states, counters. Never a large fill. */
-  --signal: var(--rr-color-neon-500);
-  --signal-foreground: var(--rr-color-neutral-0);
-  --signal-muted: var(--rr-color-neon-900);
-  --signal-muted-foreground: var(--rr-color-neon-200);
+  /* Tertiary: icons, large text and disabled labels only — not for body text (≥ 3:1, not 4.5:1). */
+  --subtle-foreground: var(--rr-color-neutral-500);
+  /* Main action (D-13 B): white fill, ink text — active actions only. */
+  --primary: var(--rr-color-white);
+  --primary-foreground: var(--rr-color-ink);
+  /* Signal (D-15: white, no colour): focus ring, checked / active states, indicators. Never a large fill. */
+  --signal: var(--rr-color-neutral-900);
+  --signal-foreground: var(--rr-color-ink);
+  /* Counters and quiet indicators: a graphite chip with light text. */
+  --signal-muted: var(--rr-color-neutral-300);
+  --signal-muted-foreground: var(--rr-color-neutral-900);
   --danger: var(--rr-color-red-500);
   --danger-foreground: var(--rr-color-neutral-0);
   --success: var(--rr-color-green-500);
   --warning: var(--rr-color-amber-500);
-  --rift-core: var(--rr-color-neon-100);
-  --rift-glow: var(--rr-color-neon-500);
-  --rift-bloom: var(--rr-color-neon-700);
-  --rift-haze: var(--rr-color-neon-950);
-  /* Panels over the Rift: surface-1 as dark glass, a hairline light border. The backdrop blur is
-     switched on by the Workspace frame only while the Rift renders on the GPU (--glass-backdrop). */
-  --glass: color-mix(in oklch, var(--surface-1) var(--rr-glass-opacity), transparent);
-  --glass-border: color-mix(in oklch, var(--foreground) var(--rr-glass-border-opacity), transparent);
+  /* The legacy Infinite Rift (D-15: off the app; kept for Storybook and the Auth glyph), monochrome. */
+  --rift-core: var(--rr-color-white);
+  --rift-glow: var(--rr-color-neutral-700);
+  --rift-bloom: var(--rr-color-neutral-500);
+  --rift-haze: var(--rr-color-neutral-300);
 
   /* ---- shadcn/ui contract: names the generated components expect ---- */
   --card: var(--surface-1);

@@ -3,6 +3,7 @@
 export {
   Activity,
   Bell,
+  Bookmark,
   CircleAlert,
   CircleCheck,
   Ellipsis,
@@ -23,6 +24,7 @@ export {
   Shuffle,
   SkipBack,
   SkipForward,
+  User,
   Users,
   Volume2,
   type LucideIcon,

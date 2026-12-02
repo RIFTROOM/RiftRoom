@@ -2,43 +2,43 @@ import { expect, test } from '@playwright/test';
 import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
 
 test.describe('Workspace', () => {
-  test('starts with the empty Stage, the Rift and both modules in the Dock', async ({ page }) => {
+  test('starts on Home: sidebar, top search, the Feed, Now Playing; no Rift, no WebGL', async ({ page }) => {
+    // The old 3D Rift never runs: its chunk and the WebGL probe worker are not fetched.
+    const fetched: string[] = [];
+    page.on('request', (request) => fetched.push(request.url()));
     await openWorkspace(page, '/');
     await expect(page).toHaveTitle('Робочий простір · RIFTROOM');
-    await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
-    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveCount(1);
+    await expect(stage(page).getByRole('feed', { name: 'Стрічка' }).getByRole('article')).toHaveCount(5);
+    await expect(page.getByRole('searchbox', { name: /Пошук людей, музики й постів/ })).toBeDisabled();
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('[data-slot="rift"]')).toHaveCount(0);
+    expect(fetched.filter((url) => /RiftHeroScene|webgl-probe/.test(url))).toEqual([]);
     await expectEachModuleOnce(page);
-    // The renderer probe always settles — the worker answers or times out (10 s) — and never blocks
-    // the page meanwhile. Logged for the CI record: how it was probed and what the hero chose.
-    const hero = page.locator('[data-slot="rift"][data-rift-variant="hero"]');
-    await expect(hero).not.toHaveAttribute('data-rift-status', 'probing', { timeout: 15_000 });
-    process.stdout.write(`rift probe=${await hero.getAttribute('data-rift-probe')} status=${await hero.getAttribute('data-rift-status')} renderer=${await hero.getAttribute('data-rift-renderer')}\n`);
-    await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Головна' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Головна', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('moves Chat to the Stage and back: URL, layout, focus and announcement agree', async ({ page }) => {
+  test('opens the Chat from the sidebar and closes it: URL, layout, focus and announcement agree', async ({ page }) => {
     await openWorkspace(page, '/');
-    await dock(page).getByRole('button', { name: 'Відкрити чат у головній області' }).click();
+    await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
     await expect(page).toHaveURL(/\/chat$/);
     await waitForWorkspace(page, '/chat');
     await expect(stage(page).getByRole('heading', { name: 'Чат', exact: true })).toBeFocused();
-    await expect(announcer(page)).toHaveText('Чат відкрито в головній області');
-    await expect(dock(page).getByRole('heading', { name: 'Чат', exact: true })).toHaveCount(0);
+    await expect(announcer(page)).toHaveText('Чат відкрито');
     await expectEachModuleOnce(page);
 
-    await stage(page).getByRole('button', { name: 'Повернути чат на бічну панель' }).click();
+    await stage(page).getByRole('button', { name: 'Закрити чат' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(dock(page).getByRole('heading', { name: 'Чат', exact: true })).toBeFocused();
-    await expect(announcer(page)).toHaveText('Чат повернуто на бічну панель');
-    await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
+    await expect(stage(page).getByRole('heading', { level: 2, name: 'Головна', exact: true })).toBeFocused();
+    await expect(announcer(page)).toHaveText('Чат закрито');
+    await expect(stage(page)).toHaveAttribute('data-mode', 'home');
   });
 
-  test('moves Music without losing play / like state or the engine', async ({ page }) => {
+  test('opens Music from Now Playing without losing play / like state or the engine', async ({ page }) => {
     await openWorkspace(page, '/');
     const engine = await page.locator('[data-playback-engine]').first().getAttribute('data-playback-engine');
     await dock(page).getByRole('button', { name: 'Відтворити' }).click();
     await dock(page).getByRole('button', { name: 'Додати до вподобаного' }).click();
-    await dock(page).getByRole('button', { name: 'Відкрити музику в головній області' }).click();
+    await dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
     await expect(page).toHaveURL(/\/music$/);
     await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(stage(page).getByRole('button', { name: 'Додати до вподобаного' })).toHaveAttribute('aria-pressed', 'true');
@@ -46,8 +46,10 @@ test.describe('Workspace', () => {
     // The position did not move and the queue is shown once (Music module, demo session).
     await expect(stage(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuenow', '44');
     for (const title of ['Northern Lights', 'Тиша над Дніпром', 'Low Tide']) await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    // Music is the open page: no context panel.
+    await expect(dock(page)).toHaveCount(0);
 
-    // Chat → Music → Chat: the session is the same, still playing.
+    // Music → Chat → Music: the session is the same, still playing (Now Playing beside the Chat).
     const rail = page.getByRole('navigation', { name: 'Основна навігація' });
     await rail.getByRole('link', { name: 'Чат' }).click();
     await waitForWorkspace(page, '/chat');
@@ -56,8 +58,9 @@ test.describe('Workspace', () => {
     await waitForWorkspace(page, '/music');
     await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 
-    await stage(page).getByRole('button', { name: 'Повернути музику на бічну панель' }).click();
+    await stage(page).getByRole('button', { name: 'Згорнути музику' }).click();
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeFocused();
     await expect(page.locator(`[data-playback-engine="${engine}"]`)).toHaveCount(1);
     await expectEachModuleOnce(page);
   });
@@ -66,9 +69,9 @@ test.describe('Workspace', () => {
     await openWorkspace(page, '/chat/c1');
     const composer = stage(page).getByRole('textbox', { name: 'Повідомлення' });
     await composer.fill('Зберемося о дев’ятій');
-    await stage(page).getByRole('button', { name: 'Повернути чат на бічну панель' }).click();
-    await expect(stage(page)).toHaveAttribute('data-mode', 'empty');
-    await dock(page).getByRole('button', { name: 'Відкрити чат у головній області' }).click();
+    await stage(page).getByRole('button', { name: 'Закрити чат' }).click();
+    await expect(stage(page)).toHaveAttribute('data-mode', 'home');
+    await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
     await expect(page).toHaveURL(/\/chat\/c1$/);
     await expect(stage(page).getByRole('textbox', { name: 'Повідомлення' })).toHaveValue('Зберемося о дев’ятій');
   });
@@ -86,8 +89,8 @@ test.describe('Workspace', () => {
       element.dispatchEvent(new Event('scroll'));
     }, target);
 
-    await stage(page).getByRole('button', { name: 'Повернути чат на бічну панель' }).click();
-    await dock(page).getByRole('button', { name: 'Відкрити чат у головній області' }).click();
+    await stage(page).getByRole('button', { name: 'Закрити чат' }).click();
+    await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
     const restored = stage(page).locator('[data-slot="scroll-area-viewport"]').filter({ has: page.getByRole('log', { name: 'Повідомлення' }) });
     await expect.poll(() => restored.evaluate((element) => element.scrollTop)).toBe(target);
   });
@@ -149,10 +152,10 @@ test.describe('Workspace', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Сторінку не знайдено' })).toBeVisible();
   });
 
-  test('keyboard only: the rail opens Chat, Tab order reaches it, focus lands on the module', async ({ page }) => {
+  test('keyboard only: the sidebar opens Chat, Tab order reaches it, focus lands on the module', async ({ page }) => {
     await openWorkspace(page, '/');
     const chatLink = page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' });
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       if (await chatLink.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press('Tab');
     }
@@ -165,7 +168,8 @@ test.describe('Workspace', () => {
   test('no axe violations and no invisible focusable controls on /, /chat/c1 and /music', async ({ page }) => {
     for (const path of ['/', '/chat/c1', '/music']) {
       await openWorkspace(page, path);
-      await expect(page.locator('[data-dockable-surface]')).toHaveCount(2);
+      // Home + Now Playing; Chat page + Now Playing; Music page alone.
+      await expect(page.locator('[data-dockable-surface]')).toHaveCount(path === '/music' ? 1 : 2);
       expect(await axeViolations(page), path).toEqual([]);
       expect(await hiddenFocusables(page), path).toEqual([]);
     }
@@ -175,14 +179,12 @@ test.describe('Workspace', () => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('the Rift is static and moves still work', async ({ page }) => {
+  test('nothing animates at rest and moves still work', async ({ page }) => {
     await openWorkspace(page, '/');
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveAttribute('data-rift-animated', 'false');
-    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).not.toHaveAttribute('data-rift-status', 'probing', { timeout: 15_000 });
-    await expect(page.locator('[data-slot="rift"][data-rift-variant="hero"]')).toHaveAttribute('data-rift-animated', 'false');
-    await expect(page.locator('.animate-rift-breathe')).toHaveCount(0);
-    await dock(page).getByRole('button', { name: 'Відкрити музику в головній області' }).click();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
     await expect(stage(page).getByRole('heading', { name: 'Музика', exact: true })).toBeFocused();
   });
 });

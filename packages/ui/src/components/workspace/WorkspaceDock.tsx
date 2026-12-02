@@ -43,7 +43,7 @@ export function WorkspaceDockItem({ size = 'flexible', children, className }: Wo
 }
 
 /**
- * The Dock (DESIGN §5): a vertical stack of widgets. It only lays them out — `shared` with two
+ * The Dock — in the app shell (D-15) the context panel on the right (DESIGN §5): a vertical stack of widgets. It only lays them out — `shared` with two
  * items, `full` with one. Which widgets are in the Dock is decided by the Workspace module.
  * Layout changes animate with the motion tokens and respect prefers-reduced-motion.
  */
@@ -55,7 +55,7 @@ export function WorkspaceDock({ label, children, className }: WorkspaceDockProps
         aria-label={label}
         data-slot="workspace-dock"
         data-layout={layout}
-        className={cn('group/dock flex h-full min-h-0 w-full min-w-0 flex-col gap-5', className)}
+        className={cn('group/dock flex h-full min-h-0 w-full min-w-0 flex-col gap-8 overflow-y-auto px-4 py-6', className)}
       >
         {children}
       </aside>

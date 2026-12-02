@@ -40,20 +40,20 @@ describe('routes', () => {
 });
 
 describe('Workspace at /', () => {
-  it('opens the real Workspace shell from @riftroom/ui with one header, one rail, the Dock and the Rift', async () => {
+  it('opens the app shell (D-15): one top bar, one sidebar, Home with the Feed, Now Playing in the context panel; no Rift', async () => {
     renderApp(['/']);
     const stage = await screen.findByRole('main', { name: 'Головна область' });
     expect(screen.getAllByRole('banner')).toHaveLength(1);
     expect(screen.getAllByRole('navigation', { name: 'Основна навігація' })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: 'Робочий простір RIFTROOM' })).toBeTruthy();
-    // Empty Stage with the Infinite Rift (2.5D fallback in jsdom: no WebGL).
-    expect(stage.dataset.mode).toBe('empty');
-    expect(document.querySelector('[data-slot="rift"][data-rift-variant="hero"]')).not.toBeNull();
-    // Dock with Chat and Music (demo data), labelled as demo.
+    expect(screen.getByRole('heading', { level: 1, name: 'RIFTROOM' })).toBeTruthy();
+    expect(stage.dataset.mode).toBe('home');
+    expect(await within(stage).findByRole('heading', { level: 2, name: 'Головна' })).toBeTruthy();
+    expect(document.querySelector('[data-slot="rift"]')).toBeNull();
+    expect(document.querySelector('canvas')).toBeNull();
+    // Context panel: Now Playing (demo data), labelled as demo; the Chat is a section of its own.
     const dock = screen.getByRole('complementary', { name: 'Віджети' });
-    expect(await within(dock).findByRole('heading', { name: 'Чат' })).toBeTruthy();
     expect(await within(dock).findByRole('heading', { name: 'Музика' })).toBeTruthy();
-    expect(within(dock).getByText('Олексій Коваль')).toBeTruthy();
+    expect(within(dock).queryByRole('heading', { name: 'Чат' })).toBeNull();
     expect(screen.getByText('Демо-дані')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe('Робочий простір · RIFTROOM'));
   });
@@ -81,7 +81,8 @@ describe('navigation', () => {
   it('client navigation moves focus to the new main landmark and announces it; Back / Forward work', async () => {
     const user = userEvent.setup();
     const { app } = renderApp(['/']);
-    await user.click(await screen.findByRole('link', { name: 'Увійти' }));
+    // The profile in the sidebar leads to sign-in while there is no account.
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Основна навігація' })).findByRole('link', { name: /Увійти/ }));
     // Wait for the lazy screen itself; the previous <main> stays on screen until it has loaded.
     const heading = await screen.findByRole('heading', { level: 1, name: 'Вхід' });
     const main = heading.closest('main');

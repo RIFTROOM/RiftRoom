@@ -20,7 +20,7 @@ export interface DockableSurfaceProps {
  */
 export interface DockableSurface {
   readonly id: DockableId;
-  /** Rail label and accessible name. */
+  /** Sidebar label and accessible name. */
   readonly label: string;
   readonly icon: NavigationItem['icon'];
   /** Height next to another widget (DESIGN D-5 proposal): Chat flexible, Music natural. */
@@ -28,13 +28,26 @@ export interface DockableSurface {
   readonly Surface: ComponentType<DockableSurfaceProps>;
   /** Polite announcements after a move, e.g. "Чат відкрито в головній області". */
   readonly announcements: { readonly opened: string; readonly returned: string };
-  /** Optional compact control on the mobile frame while the module is not in the Stage (mini player). */
+  /** Optional compact control while the context panel is not shown (< 64rem) and the module is not in the Stage (mini player). */
   readonly Mini?: ComponentType<{ readonly onOpenInStage: () => void }>;
+  /**
+   * Shown in the context panel (the Dock's place in the D-15 app shell) while the module is not in
+   * the main area. Without it the module lives only behind its navigation item — the layout model is
+   * unchanged (it is still "in the Dock"), the panel simply does not render it (e.g. Chat: the home
+   * page is not taken by a messenger).
+   */
+  readonly inContextPanel?: boolean;
 }
 
 export interface WorkspaceContextValue {
   readonly workspace: WorkspaceApi;
   readonly surfaces: readonly DockableSurface[];
+  /**
+   * The Workspace home: what the Stage shows when no module is in it (the Feed — Home of the D-15 app shell). A
+   * presentation slot registered by the composition root — the Workspace never imports its module,
+   * and the layout model (computeLayout) is unchanged: "no module in the Stage" simply renders it.
+   */
+  readonly home?: ComponentType;
   /** A quiet note in the header (e.g. "Демо-дані"), or none. */
   readonly notice?: { readonly label: string; readonly description: string };
 }

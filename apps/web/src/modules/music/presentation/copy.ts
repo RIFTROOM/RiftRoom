@@ -4,8 +4,9 @@ import type { MusicWidgetLabels } from '@riftroom/ui';
 
 export const musicLabels: MusicWidgetLabels = {
   title: 'Музика',
-  expand: 'Відкрити музику в головній області',
-  collapse: 'Повернути музику на бічну панель',
+  expand: 'Відкрити музику',
+  // D-15 app shell: collapsing puts Music back into the context panel (Now Playing).
+  collapse: 'Згорнути музику',
   nowPlaying: 'Зараз грає',
   nothingPlaying: 'Нічого не грає',
   nothingPlayingHint: 'Оберіть трек у бібліотеці або приєднайтеся до кімнати.',
