@@ -103,13 +103,15 @@ RIFTROOM_API_PORT=4000 npm run dev
 
 ### API logs
 
-The API writes structured JSON logs to stdout with Pino (`apps/api/src/platform/observability`), one object per line — including Nest's own start-up messages. Each completed HTTP request gives exactly one record:
+The API writes structured JSON logs to stdout with Pino (`apps/api/src/platform/observability`), one object per line. Each completed HTTP request gives exactly one record:
 
 ~~~json
 {"level":"info","time":"…","service":"riftroom-api","http":{"method":"GET","route":"/api/health","statusCode":200,"durationMs":0.64},"msg":"request completed"}
 ~~~
 
 `route` is the route template, never the concrete URL; requests that match no route are logged as `<unmatched>`. URLs with query strings, headers (including `Authorization` and cookies), request / response bodies and the environment are never logged. As a second line of defence, known secret fields (`authorization`, `cookie`, `password`, `token`, `secret`, `apiKey`, …) are redacted to `[REDACTED]`.
+
+Nest's own log calls carry free-form text (error messages, stacks, causes, objects), which `redact` cannot see into, so none of it is forwarded. Only two start-up messages are kept, matched exactly (`nest.starting`, `nest.started`); warnings and errors become fixed records (`nest.warning`, `nest.error`, `nest.fatal`) with the level and, when it is a known Nest class, the context — never the message or stack. Other Nest messages are dropped. Error details therefore do not appear in the logs yet; adding them needs explicitly safe fields.
 
 ### Quality checks
 

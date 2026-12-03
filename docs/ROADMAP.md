@@ -255,7 +255,7 @@ Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не з
 | Задача | Стан |
 |---|---|
 | 5.1a | **реалізовано (`feat/mvp-api-env-config`), злито в `mvp` (PR #40):** `platform/config` — явна Zod-схема змінних, які API вже читає (лише `RIFTROOM_API_PORT`: типово 3000, ціле 1–65535; загальний `PORT` ігнорується, як і раніше); парсинг один раз у `main.ts` до створення Nest-застосунку; помилка (`ApiConfigError`) називає ключ і вимогу, без значень і без env; тести схеми та fail-fast старту; `/api/health` без змін — [README](../README.md#api-configuration) |
-| 5.1b | **реалізовано (`feat/mvp-api-structured-logging`), очікує review:** `platform/observability` — Pino, JSON-логи в stdout (і повідомлення самого Nest); один запис на завершений HTTP-запит: метод, шаблон маршруту (`<unmatched>` для 404), статус, тривалість; без URL / query, заголовків, cookies, тіл, env; `redact` для відомих секретних полів як другий захист; тести перевіряють фактичний JSON і відсутність маркерів секретів — [README](../README.md#api-logs) |
+| 5.1b | **реалізовано (`feat/mvp-api-structured-logging`), очікує review:** `platform/observability` — Pino, JSON-логи в stdout (і повідомлення самого Nest); один запис на завершений HTTP-запит: метод, шаблон маршруту (`<unmatched>` для 404), статус, тривалість; без URL / query, заголовків, cookies, тіл, env; `redact` для відомих секретних полів як другий захист; від повідомлень самого Nest — лише два точно дозволені стартові записи та фіксовані коди `nest.warning` / `nest.error` / `nest.fatal` без тексту, stack і аргументів; тести перевіряють фактичний JSON і відсутність маркерів секретів — [README](../README.md#api-logs) |
 | 5.1 (решта) | не почато: health live / ready |
 | 5.2–5.6 | не почато |
 

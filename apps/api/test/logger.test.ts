@@ -10,6 +10,11 @@ function capture() {
 
 const MARKER = 'SECRET-MARKER-5e0d';
 
+function nestLogger() {
+  const captured = capture();
+  return { ...captured, nest: new PinoNestLogger(captured.logger) };
+}
+
 describe('createApiLogger', () => {
   it('writes one JSON object per line with the service, an ISO time and a text level', () => {
     const { logger, lines, records } = capture();
@@ -37,19 +42,62 @@ describe('createApiLogger', () => {
   });
 });
 
-describe('PinoNestLogger', () => {
-  it("routes Nest's messages into the same JSON logs, with Nest's context", () => {
-    const { logger, records } = capture();
-    const nest = new PinoNestLogger(logger);
-    nest.log('Nest application successfully started', 'NestApplication');
-    nest.warn('careful');
-    nest.error(new Error('boom'), 'ExceptionsHandler');
-    nest.debug('hidden below info');
+describe('PinoNestLogger (no free-form Nest input reaches the logs)', () => {
+  const SECRET = 'NEST-SECRET-9d2c';
 
-    const [started, warning, failure, ...rest] = records();
-    expect(started).toMatchObject({ level: 'info', context: 'NestApplication', msg: 'Nest application successfully started' });
-    expect(warning).toMatchObject({ level: 'warn', msg: 'careful' });
-    expect(failure).toMatchObject({ level: 'error', context: 'ExceptionsHandler', msg: 'boom', err: { type: 'Error', message: 'boom' } });
-    expect(rest).toEqual([]);
+  it('keeps the two allowed start-up messages, by exact context and text, with nothing else', () => {
+    const { nest, lines, records } = nestLogger();
+    nest.log('Starting Nest application...', { password: SECRET }, 'NestFactory');
+    nest.log('Nest application successfully started', 'NestApplication');
+
+    expect(lines.join('')).not.toContain(SECRET);
+    expect(records()).toEqual([
+      { level: 'info', time: expect.any(String), service: 'riftroom-api', event: 'nest.starting', context: 'NestFactory', msg: 'Starting Nest application...' },
+      { level: 'info', time: expect.any(String), service: 'riftroom-api', event: 'nest.started', context: 'NestApplication', msg: 'Nest application successfully started' },
+    ]);
+  });
+
+  it('drops every other informational message: prefixes, wrong context, secrets in text, objects', () => {
+    const { nest, lines } = nestLogger();
+    nest.log(`Nest application successfully started ${SECRET}`, 'NestApplication');
+    nest.log('Nest application successfully started', 'SomeService');
+    nest.log('Nest application successfully started');
+    nest.log('Mapped {/api/health, GET} route', 'RouterExplorer');
+    nest.log(`connecting to postgres://user:${SECRET}@db`, 'InstanceLoader');
+    nest.log({ token: SECRET, nested: { apiKey: SECRET } }, 'NestFactory');
+    nest.debug(`debug ${SECRET}`, 'NestFactory');
+    nest.verbose(`verbose ${SECRET}`, 'NestFactory');
+    expect(lines).toEqual([]);
+  });
+
+  it('an error keeps a safe record — fixed event, level and known context — and no message, stack, cause or arguments', () => {
+    const { nest, lines, records } = nestLogger();
+    const error = new Error(`failed with password=${SECRET}`, { cause: new Error(`cause ${SECRET}`) });
+    Object.assign(error, { config: { token: SECRET } });
+    nest.error(error, `Error: ${SECRET}\n    at handler (secret.ts:1:1)`, { headers: { authorization: `Bearer ${SECRET}` } }, 'ExceptionsHandler');
+    nest.error(`plain text ${SECRET}`, error.stack, 'ExceptionsHandler');
+    nest.error(error);
+
+    const output = lines.join('');
+    expect(output).not.toContain(SECRET);
+    for (const field of ['"err"', '"stack"', '"cause"', '"config"', '"headers"']) expect(output).not.toContain(field);
+    const safe = { level: 'error', time: expect.any(String), service: 'riftroom-api', event: 'nest.error', msg: 'Nest reported an error' };
+    expect(records()).toEqual([
+      { ...safe, context: 'ExceptionsHandler' },
+      { ...safe, context: 'ExceptionsHandler' },
+      safe,
+    ]);
+  });
+
+  it('warnings and fatal errors are fixed records too; an unknown or secret context is not kept', () => {
+    const { nest, lines, records } = nestLogger();
+    nest.warn(`deprecated ${SECRET}`, { apiKey: SECRET }, `Context ${SECRET}`);
+    nest.fatal(new Error(SECRET), 'NestApplication');
+
+    expect(lines.join('')).not.toContain(SECRET);
+    expect(records()).toEqual([
+      { level: 'warn', time: expect.any(String), service: 'riftroom-api', event: 'nest.warning', msg: 'Nest reported a warning' },
+      { level: 'fatal', time: expect.any(String), service: 'riftroom-api', event: 'nest.fatal', context: 'NestApplication', msg: 'Nest reported a fatal error' },
+    ]);
   });
 });
