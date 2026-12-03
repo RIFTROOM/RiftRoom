@@ -309,42 +309,44 @@ export function MusicWidget(props: MusicWidgetProps) {
 export interface MusicMiniPlayerProps {
   /** Accessible name of the region, e.g. "Міні-плеєр". */
   label: string;
-  labels: Pick<MusicWidgetLabels, 'play' | 'pause' | 'next' | 'nothingPlaying'>;
+  labels: Pick<MusicWidgetLabels, 'play' | 'pause' | 'nothingPlaying' | 'expand'>;
   track: MusicTrackItem | null;
   isPlaying?: boolean;
   progress?: number;
   onPlayPause?: () => void;
-  onNext?: () => void;
-  /** Opens the full music surface. */
+  /** Opens the Music page. */
   onOpen?: () => void;
   className?: string;
 }
 
-/** Persistent mini player above the mobile bottom bar (DESIGN §7 — proposal, D-9 open). */
-export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onNext, onOpen, className }: MusicMiniPlayerProps) {
+/**
+ * Compact mini player above the bottom navigation (phones, tablets — where the context panel is not
+ * shown): track and play / pause on 44 px touch targets; the track opens the Music page. It drives
+ * the same playback session as every other Music view (props only, no engine of its own).
+ */
+export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onOpen, className }: MusicMiniPlayerProps) {
   return (
-    <section aria-label={label} data-slot="music-mini-player" className={cn('relative border-t bg-sidebar px-3 py-2', className)}>
+    <section aria-label={label} data-slot="music-mini-player" className={cn('relative border-t bg-sidebar px-3 py-1.5', className)}>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border">
         <div className="h-px bg-foreground" style={{ width: `${track ? progress : 0}%` }} />
       </div>
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={onOpen}
           disabled={!onOpen}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <TrackCover track={track} className="size-10 rounded-md" />
+          {/* The name is the visible track plus the action, so voice control matches what is seen (WCAG 2.5.3). */}
+          <span className="sr-only">{labels.expand}:</span>{' '}
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-medium">{track?.title ?? labels.nothingPlaying}</span>
+            <span className="truncate text-body font-medium">{track?.title ?? labels.nothingPlaying}</span>{' '}
             {track && <span className="truncate text-meta text-muted-foreground">{track.artist}</span>}
           </span>
         </button>
-        <Button variant="ghost" size="icon" aria-label={isPlaying ? labels.pause : labels.play} disabled={!track || !onPlayPause} onClick={onPlayPause}>
+        <Button variant="ghost" aria-label={isPlaying ? labels.pause : labels.play} disabled={!track || !onPlayPause} onClick={onPlayPause} className="size-11 shrink-0 p-0">
           {isPlaying ? <Pause aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />}
-        </Button>
-        <Button variant="ghost" size="icon" aria-label={labels.next} disabled={!track || !onNext} onClick={onNext}>
-          <SkipForward aria-hidden="true" strokeWidth={1.5} />
         </Button>
       </div>
     </section>

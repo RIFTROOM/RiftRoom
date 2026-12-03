@@ -52,7 +52,7 @@ describe('Workspace at /', () => {
     expect(document.querySelector('canvas')).toBeNull();
     // Context panel: Now Playing (demo data), labelled as demo; the Chat is a section of its own.
     const dock = screen.getByRole('complementary', { name: 'Віджети' });
-    expect(await within(dock).findByRole('heading', { name: 'Музика' })).toBeTruthy();
+    expect(await within(dock).findByRole('heading', { name: 'Зараз грає' })).toBeTruthy();
     expect(within(dock).queryByRole('heading', { name: 'Чат' })).toBeNull();
     expect(screen.getByText('Демо-дані')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe('Робочий простір · RIFTROOM'));

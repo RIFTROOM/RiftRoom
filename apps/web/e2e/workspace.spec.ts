@@ -47,7 +47,7 @@ test.describe('Workspace', () => {
     await expect(stage(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuenow', '44');
     for (const title of ['Northern Lights', 'Тиша над Дніпром', 'Low Tide']) await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
     // Music is the open page: the context panel keeps Friends Activity only.
-    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toHaveCount(0);
+    await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toHaveCount(0);
     await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
 
     // Music → Chat → Music: the session is the same, still playing (Now Playing beside the Chat).
@@ -61,7 +61,7 @@ test.describe('Workspace', () => {
 
     await stage(page).getByRole('button', { name: 'Згорнути музику' }).click();
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeFocused();
+    await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toBeFocused();
     await expect(page.locator(`[data-playback-engine="${engine}"]`)).toHaveCount(1);
     await expectEachModuleOnce(page);
   });
@@ -121,7 +121,7 @@ test.describe('Workspace', () => {
 
     await page.goto('/chat/zzz');
     await waitForWorkspace(page, '/chat/zzz');
-    await expect(stage(page).getByText('Оберіть розмову ліворуч')).toBeVisible();
+    await expect(stage(page).getByText('Такої розмови немає. Оберіть іншу зі списку.')).toBeVisible();
     await expect(stage(page).getByRole('list', { name: 'Розмови' }).locator('[aria-current="true"]')).toHaveCount(0);
     await expectEachModuleOnce(page);
   });

@@ -1,8 +1,8 @@
-import type { MusicWidgetLabels } from '@riftroom/ui';
+import type { MusicPageLabels } from '@riftroom/ui';
 
 // Ukrainian interface copy of Music; the @riftroom/ui widgets receive every string via props.
 
-export const musicLabels: MusicWidgetLabels = {
+export const musicLabels: MusicPageLabels = {
   title: 'Музика',
   expand: 'Відкрити музику',
   // D-15 app shell: collapsing puts Music back into the context panel (Now Playing).
@@ -20,6 +20,13 @@ export const musicLabels: MusicWidgetLabels = {
   position: 'Позиція відтворення',
   positionValue: (position, duration) => `${position} з ${duration}`,
   upNext: 'Далі в черзі',
+  unavailable: 'незабаром',
+  page: 'Сторінка музики',
+  queueEmpty: 'Черга порожня.',
+  library: 'Бібліотека',
+  liked: 'Вподобане',
+  likedEmpty: 'Позначте трек сердечком — він з’явиться тут.',
+  libraryNote: 'Плейлисти, альбоми й пошук музики — незабаром.',
 };
 
 /** Accessible name of the mobile mini player region. */

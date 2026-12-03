@@ -29,6 +29,11 @@ export function useNowPlaying() {
   const liked = useStore(store, (state) => state.liked);
   const playback = useSyncExternalStore(useCases.subscribeToPlayback, useCases.readPlayback);
   const current = currentItem(queue);
+  // The library's first shelf: liked tracks among those the app knows of (the queue), each once.
+  const likedTracks = queue.items
+    .map((item) => item.track)
+    .filter((track, index, all) => liked[track.id] === true && all.findIndex((other) => other.id === track.id) === index)
+    .map(toItem);
   return {
     playbackSessionId,
     track: current ? toItem(current.track) : null,
@@ -38,6 +43,7 @@ export function useNowPlaying() {
     positionLabel: formatTime(playback.positionMs),
     durationLabel: current ? formatTime(current.track.durationMs) : undefined,
     liked: current ? liked[current.track.id] === true : false,
+    likedTracks,
     togglePlayback: useCases.togglePlayback,
     toggleLike: useCases.toggleLike,
   };

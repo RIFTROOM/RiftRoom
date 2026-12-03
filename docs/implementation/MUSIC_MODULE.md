@@ -8,6 +8,8 @@
 >
 > Справжній PlaybackEngine (модуль `playback`, Stage 8) не створювався. Stage 4 **не** завершено: Auth (4.6) і адаптивність за D-9 (4.7) лишаються. Stage 3 PR D не виконано.
 
+> **D-15, redesign 3/3:** Music у головній області — сторінка `MusicPage`, у контекстній панелі — компактний `NowPlaying`, на телефоні — `MusicMiniPlayer`; усі три читають одну playback session; ports, domain, application і `FakePlaybackEngine` не змінено — [CHAT_MUSIC_PAGES.md](CHAT_MUSIC_PAGES.md).
+
 ## 1. Що змінилося
 
 Тимчасова реалізація Music з `app/` перенесена в модуль за шаблоном Chat (PR D1).
