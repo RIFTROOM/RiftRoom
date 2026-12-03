@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * (and on which port it would listen) without opening a socket.
  */
 const nest = vi.hoisted(() => {
-  const app = { setGlobalPrefix: vi.fn(), enableShutdownHooks: vi.fn(), listen: vi.fn(async () => undefined) };
+  const app = { use: vi.fn(), setGlobalPrefix: vi.fn(), enableShutdownHooks: vi.fn(), listen: vi.fn(async () => undefined) };
   return { app, create: vi.fn(async () => app) };
 });
 
@@ -48,6 +48,9 @@ describe('API start-up (src/main.ts)', () => {
     await vi.waitFor(() => expect(nest.app.listen).toHaveBeenCalledWith(4321));
     expect(nest.create).toHaveBeenCalledTimes(1);
     expect(nest.app.setGlobalPrefix).toHaveBeenCalledWith('api');
+    // Structured logging (Stage 5.1b): Nest's own messages through Pino, plus the request middleware.
+    expect(nest.create).toHaveBeenCalledWith(expect.anything(), { logger: expect.objectContaining({ log: expect.any(Function) }) });
+    expect(nest.app.use).toHaveBeenCalledWith(expect.any(Function));
   });
 
   it('without RIFTROOM_API_PORT listens on the default 3000', async () => {

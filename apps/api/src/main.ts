@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
 import { loadApiConfig, type ApiConfig } from './platform/config/api-config.js';
+import { createApiLogger } from './platform/observability/logger.js';
+import { PinoNestLogger } from './platform/observability/nest-logger.js';
 
 // Fail fast: the environment is parsed once, before the Nest application is created. An invalid value
 // throws here (ApiConfigError names the key and its requirement, never the value) and the process exits
@@ -10,8 +12,10 @@ import { loadApiConfig, type ApiConfig } from './platform/config/api-config.js';
 const config = loadApiConfig(process.env);
 
 async function bootstrap({ port }: ApiConfig): Promise<void> {
-  const app = await NestFactory.create(AppModule);
-  configureApp(app);
+  // JSON logs on stdout: Nest's own messages and one record per completed request.
+  const logger = createApiLogger();
+  const app = await NestFactory.create(AppModule, { logger: new PinoNestLogger(logger) });
+  configureApp(app, { logger });
   app.enableShutdownHooks();
   await app.listen(port);
 }
