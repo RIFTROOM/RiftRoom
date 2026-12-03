@@ -13,7 +13,7 @@ import { cruise } from 'dependency-cruiser';
 const require = createRequire(import.meta.url);
 const config = require('../../.dependency-cruiser.cjs');
 
-const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg'];
+const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg', 'nestjs-cls', '@nestjs-cls/transactional'];
 const RULE = 'api-prisma-only-in-database-or-infrastructure';
 
 // realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
@@ -57,6 +57,18 @@ test('a driver adapter elsewhere in platform, or the pg driver in start-up code,
 
 test('the composition root importing DatabaseModule is rejected (B5)', () => {
   assert.deepEqual(rulesFrom(`${API}/app.module.ts`), [RULE]);
+});
+
+test('transaction machinery in application, domain or shared code is rejected (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-transaction-host.ts`), [RULE]);
+  // The domain also gets domain-no-npm (L1); B5 must fire on its own as well.
+  assert.ok(rulesFrom(`${API}/modules/rooms/domain/to-cls.ts`).includes(RULE));
+  assert.deepEqual(rulesFrom(`${API}/shared/to-transaction-host.ts`), [RULE]);
+});
+
+test('a use case may depend on the ORM-neutral UnitOfWork contract; a repository on the transaction machinery (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/uses-unit-of-work.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/persistence/transactional-room.repository.ts`), []);
 });
 
 test('platform/database and a module infrastructure adapter may use Prisma (B5)', () => {

@@ -70,7 +70,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встановлено в `@riftroom/api` у Stage 5.3a. TanStack Query, Redis, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встановлено в `@riftroom/api` у Stage 5.3a; `nestjs-cls` 7.0.2, `@nestjs-cls/transactional` 4.0.2, `@nestjs-cls/transactional-adapter-prisma` 2.0.2 — у Stage 5.3c (точні піни з §3, хоча registry вже має 7.1.0 / 4.0.4 / 2.0.4; install-скриптів немає, `allowScripts` не змінено). TanStack Query, Redis, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -239,7 +239,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | Vite 8 ↔ `@vitejs/plugin-react` 6.3, Vitest 5.1, Storybook 10.6 | ✓ за `peerDependencies` |
 | React 19.3 ↔ React Router 8.5, TanStack Query 5, Zustand 5.1, Storybook 10.6 | ✓ |
 | NestJS 12.6 ↔ `@nestjs/bullmq` 12.0, `@nestjs/throttler` 6.8, `nestjs-cls` 7 / transactional 4, `@sentry/nestjs` 11 | ✓ |
-| Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✓ (`> 4 < 9`) |
+| Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✅ перевірено (Stage 5.3c): interactive `$transaction` згенерованого клієнта `prisma-client` з `@prisma/adapter-pg` на PostgreSQL 18 у CI; адаптер імпортує `@prisma/client` лише як тип |
 | TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
 | Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | ✅ перевірено практично (S1, S2, S8 у [STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)) |
 | npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
