@@ -21,6 +21,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:db": "turbo run test:db --filter=@riftroom/api",
     "test:e2e": "npm run build --workspace @riftroom/web && npm run test:e2e --workspace @riftroom/web",
     "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
   },

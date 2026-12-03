@@ -23,6 +23,11 @@
       "dependsOn": ["^build", "db:generate"],
       "outputs": []
     },
+    "test:db": {
+      "dependsOn": ["^build", "db:generate"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
+    },
     "dev": {
       "dependsOn": ["^build", "db:generate"],
       "cache": false,

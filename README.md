@@ -139,7 +139,7 @@ CI (`.github/workflows/compose-dev.yml`) validates the file and the development-
 
 ### Database (Prisma)
 
-Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a). The API start-up and `/api/health` do **not** depend on the database yet: nothing in the running API opens a connection, and `DATABASE_URL` is read only by the Prisma CLI and by `loadDatabaseConfig()` (`apps/api/src/platform/config/database-config.ts`).
+Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The API start-up and `/api/health` do **not** depend on the database: `AppModule` does not activate it, so the API runs as before without `DATABASE_URL`. `DATABASE_URL` is read only by the Prisma CLI and by `loadDatabaseConfig()` (`apps/api/src/platform/config/database-config.ts`).
 
 | Path (`apps/api/`) | What |
 |---|---|
@@ -147,6 +147,7 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a). The API
 | `prisma/schema/base.prisma` | generator (`prisma-client`, ESM) and datasource; one PostgreSQL schema per backend module (`multiSchema`). Modules add `prisma/schema/<module>.prisma` |
 | `prisma/migrations/` | Prisma Migrate history. The initial migration only creates the empty module schemas: no tables yet |
 | `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
+| `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -155,10 +156,10 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a). The API
 export DATABASE_URL='postgresql://riftroom:riftroom_dev@127.0.0.1:5432/riftroom'
 npm run db:migrate:deploy --workspace @riftroom/api   # apply pending migrations
 npm run db:migrate:status --workspace @riftroom/api
-npm run test:db --workspace @riftroom/api             # queries through PrismaClient + adapter-pg; needs a migrated database
+npm run test:db                                       # needs a migrated database; Turbo builds @riftroom/contracts and generates the client first
 ~~~
 
-CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db`, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
+CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection), checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
 
 ### Quality checks
 
@@ -171,7 +172,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db --workspace @riftroom/api` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
+`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
 
 ## Explore the project
 
