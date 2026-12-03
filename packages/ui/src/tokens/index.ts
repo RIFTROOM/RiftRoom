@@ -32,10 +32,6 @@ export const semanticColorTokens: readonly ColorTokenInfo[] = [
   { name: '--danger', utility: 'danger', role: 'Помилки (приглушено, не неон)' },
   { name: '--success', utility: 'success', role: 'Успіх' },
   { name: '--warning', utility: 'warning', role: 'Попередження' },
-  { name: '--rift-core', utility: 'rift-core', role: 'Rift (legacy): ядро, монохром' },
-  { name: '--rift-glow', utility: 'rift-glow', role: 'Rift (legacy): світло, монохром' },
-  { name: '--rift-bloom', utility: 'rift-bloom', role: 'Rift (legacy): розсіювання, монохром' },
-  { name: '--rift-haze', utility: 'rift-haze', role: 'Rift (legacy): серпанок, монохром' },
 ];
 
 /** Foreground / background pairs that must meet WCAG 2.2 AA (mirrors tokens.test.ts). */

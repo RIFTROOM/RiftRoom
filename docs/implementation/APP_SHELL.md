@@ -84,6 +84,13 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 
 Перевірено геометрією в Playwright на 2560×1440, 1920×1080, 1440×900, 1280×720, 1024×768, 768×1024 і на mobile 320–430. Горизонтального overflow немає ніде.
 
+**Stage 4.7 — hardening ([RESPONSIVE_A11Y_HARDENING.md](RESPONSIVE_A11Y_HARDENING.md)):**
+
+- **Підказки рейки** портуються в `<nav>` (`TooltipContent container`), тобто всередину контейнера `workspace`. Раніше, портовані в `body`, вони не бачили container queries: на 1440+ підказка дублювала видимий підпис, на телефоні з'являлась над нижньою панеллю. Тепер — лише на рейці 72 px.
+- **Safe areas:** `viewport-fit=cover`; рамка відступає на `env(safe-area-inset-*)` зверху й з боків, на ≥ 48rem — і знизу; нижня панель телефона доходить до краю, а її пункти — над home indicator.
+- **Набір тексту на телефоні** (`pointer: coarse`, рамка < 48rem): поки поле має фокус, міні-плеєр і нижня панель ховаються (`:has(:focus)`), щоб композер лишався над клавіатурою; `interactive-widget=resizes-content` стискає layout під клавіатуру (Android). Після blur усе повертається; чернетка зберігається.
+- Комірки сітки мають `data-slot="workspace-navigation"` і `workspace-mini-player`.
+
 ## 4. Design System (D-15)
 
 | Токен | Значення | Роль |
@@ -96,7 +103,6 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 | `subtle-foreground` (новий) | `#707075` | третинне: іконки, disabled, великий текст (≥ 3:1, **не** для основного тексту) |
 | `primary` / `primary-foreground` | `#FFFFFF` / `#111111` | акцент лише для активних дій |
 | `signal` | `#F5F5F7` | фокус, активні стани — білий, не колір |
-| `rift-*` | монохром | лише для legacy Rift (Storybook, Auth-гліф) |
 
 - Хрома всіх UI-токенів ≤ 0.008 (ледь холодний графіт): **жодного cyan, blue чи purple**. `tokens.test.ts` вимагає ≤ 0.01, E2E перевіряє обчислені кольори всієї сторінки.
 - Glass-токени й утиліта `glass-surface` (PR D2.5) видалені.
@@ -127,27 +133,16 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 
 **PR 2 — виконано:** композер, пост «кімната прослуховування», Friends Activity у контекстній панелі, меню поста — [SOCIAL_MODULE.md](SOCIAL_MODULE.md).
 
-## 6. Infinite Rift
+## 6. Infinite Rift — видалено (Stage 4.6, D-16)
 
-- **Вимкнено через композицію:**
-  - `WorkspaceView` не рендерить ні `Rift`, ні фоновий шар;
-  - бренд-знак замінено wordmark.
-- **Перевірено:**
-  - у новому shell немає `canvas`;
-  - 3D-чанк і WebGL-проба (Worker) **не завантажуються** (Playwright стежить за мережевими запитами).
-- **Не видалено** — компонент лишається для сумісності:
-  - `@riftroom/ui` `Rift` (hero / compact / mark);
-  - `@riftroom/ui/rift-3d`;
-  - Three.js-залежності;
-  - Storybook-stories;
-  - `compact` на екранах Auth.
-
-  Збірка web ще створює lazy 3D-чанк (динамічний `import()` у `Rift.tsx`), але застосунок його ніколи не запитує.
-- **Технічний борг:** запропоновано окреме cleanup-завдання:
-  - прибрати hero / 3D, `rift-3d`, Three.js / R3F і їхні stories;
-  - зберегти або замінити гліф Auth;
-  - прибрати `WorkspaceFrame.background`;
-  - прибрати прапорець domain `layout.showRift` (він означає «у головній області немає модуля»).
+- Спершу (PR 1/3) розлом лише вимкнули через композицію: `WorkspaceView` не рендерив ні `Rift`, ні фоновий шар, а компонент лишався в коді.
+- **2026-12-03 власник вирішив прибрати його повністю** (D-16). Cleanup зроблено в PR #34 (Stage 4.6):
+  - `@riftroom/ui`: `Rift` (hero / compact / mark), вхід `rift-3d`, токени `rift-*`, утиліта `rift-vignette`, анімація `rift-breathe`, слот `WorkspaceFrame.background`;
+  - залежності `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three` і override `stats-gl`;
+  - Storybook-історії Rift і WebGL smoke test, SwiftShader у Vitest;
+  - правила `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` і скрипт `check-web-bundle.mjs`. Замість них фікстура `to-three.ts` доводить, що Three.js у `@riftroom/ui` тепер відхиляє `ui-npm-allowlist`;
+  - прапорець domain `layout.showRift` та його інваріант;
+  - гліф на екранах статусу (404, помилки) замінено wordmark RIFTROOM, як і на Auth.
 - PR #22 (blur для Rift) не включено: застарів зі зміною напряму.
 
 ## 7. Доступність
@@ -171,6 +166,10 @@ Domain і application Workspace, Chat і Music **не змінювались**.
   - смуга Friends Activity фокусована, тож гортається клавіатурою.
 - axe (WCAG 2.2 AA) чистий на `/`, `/chat/c1`, `/music` і в усіх Storybook-stories.
 - Reduced motion: у стані спокою на сторінці немає жодної анімації.
+- **Stage 4.7:**
+  - forced colors (Windows High Contrast) — фокус видно як `2px solid Highlight` outline на всіх `:focus-visible`: кільця `ring-*` (box-shadow) у цьому режимі зникають;
+  - поля вводу на touch — не менше 16px (iOS не масштабує сторінку при фокусі);
+  - axe чистий на всіх 11 маршрутах у 9 розмірах; 200 % zoom і text spacing — без втрати вмісту.
 
 ## 8. Продуктивність (production-збірка, Playwright, Apple M1 Pro)
 
@@ -217,4 +216,4 @@ Domain і application Workspace, Chat і Music **не змінювались**.
   - mobile-навігація;
   - розширення E2E.
 - Пошук, Друзі, Збережене, сповіщення, профіль — disabled до відповідних модулів і бекенду.
-- Legacy Rift лишається в коді (див. §6, cleanup).
+- ~~Legacy Rift лишається в коді~~ — видалено в Stage 4.6 (§6).

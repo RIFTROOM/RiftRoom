@@ -90,11 +90,9 @@ RiftRoom/
 │  │     ├─ styles/globals.css  єдиний CSS-вхід ("@riftroom/ui/styles.css"): Tailwind, шрифт, токени
 │  │     ├─ primitives/         компоненти на основі shadcn/ui (Button, Input, Dialog, Slider…)
 │  │     ├─ components/         navigation/ (NavigationSidebar) · workspace/ (WorkspaceFrame, Dock, Stage, Header, WidgetPanel) · chat/ (ChatWidget) · music/ (MusicWidget, MusicMiniPlayer) — PR B
-│  │     ├─ brand/rift/          Rift (hero / compact / mark), генератор форми, 2.5D-шари, mark — без Three.js (PR C)
-│  │     ├─ brand/              Rift, WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
+│  │     ├─ brand/              WorkspaceFrame, NowPlaying, TrackRow, MessageBubble, AvatarWithPresence
 │  │     ├─ tokens/index.ts     "@riftroom/ui/tokens": метадані семантичних токенів і WCAG-хелпери (для Storybook foundations)
 │  │     ├─ motion/             токени руху для JS, RiftMotionConfig ("@riftroom/ui/motion")
-│  │     ├─ rift/               ЄДИНЕ місце для three / @react-three/* ("@riftroom/ui/rift-3d", лише lazy)
 │  │     ├─ lib/                cn() та інші чисто презентаційні утиліти
 │  │     ├─ icons.ts            курований набір lucide-react
 │  │     └─ index.ts            публічні named exports
@@ -190,7 +188,7 @@ apps/api/src/modules/chat/
 | G2 | `apps/api/**` ↛ `apps/web/**`, `@riftroom/ui`, будь-які frontend-бібліотеки (react, vite…) | dependency-cruiser |
 | G3 | `apps/web/**` ↛ `apps/api/**`, `@nestjs/*`, `@prisma/*`, `ioredis`, `bullmq` | dependency-cruiser |
 | G4 | `@riftroom/contracts` залежить **лише** від `zod`; не імпортує React, NestJS, Prisma, DOM- чи Node-специфічні API | dependency-cruiser + `package.json` без інших dependencies |
-| G5 | `@riftroom/ui` ↛ `@riftroom/contracts`, `apps/**`; залежить лише від react, radix, tailwind-утиліт, lucide, motion і (лише в `src/rift/`) three / `@react-three/*`; без Node built-ins у браузерному коді | dependency-cruiser (allowlist) |
+| G5 | `@riftroom/ui` ↛ `@riftroom/contracts`, `apps/**`; залежить лише від react, radix, tailwind-утиліт, lucide і motion (Three.js видалено разом із розломом, Stage 4.6); без Node built-ins у браузерному коді | dependency-cruiser (allowlist) |
 | G6 | Пакети імпортуються лише через поле `exports` (без `@riftroom/ui/src/...`) | `exports` + dependency-cruiser |
 | G7 | Немає циклічних залежностей (між файлами, модулями, пакетами) | dependency-cruiser `no-circular` |
 | G8 | Будь-який імпортований пакет оголошено в `package.json` свого workspace (без phantom dependencies) | dependency-cruiser `no-non-package-json` (+ npm linked strategy, якщо підтвердить спайк) |
@@ -341,9 +339,9 @@ Unit-тест збирає use case з in-memory store, fake-годиннико�
 | F1, F3a, F4, F5, B1, B4 | ✅ перевіряється | `.dependency-cruiser.cjs` |
 | Навмисні порушення L1, L3, F1, F3a, F5, B1, G7 | ✅ тест доводить, що правило спрацьовує | `scripts/tests/architecture-rules.test.mjs` + `scripts/tests/fixtures/arch/` |
 | G5 (`ui-not-to-apps-or-contracts`, `ui-npm-allowlist`, `ui-no-node-builtins`), G9 (`no-storybook-in-production`) | ✅ перевіряється | `.dependency-cruiser.cjs` |
-| Ізоляція 3D: `ui-three-only-in-rift`, `ui-main-entry-not-to-rift` (з PR C статичний імпорт `rift/` з головного входу заборонено, `import()` — дозволено) | ✅ перевіряється + фікстури `entry-to-rift.ts` (порушення) / `dynamic-to-rift.ts` (дозволено); бандл web — `scripts/check-web-bundle.mjs` | `.dependency-cruiser.cjs`, `npm run build` (web) |
-| G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./rift-3d`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
-| Навмисні порушення G5, G9, ізоляції 3D (ui → apps / contracts / backend / не-allowlist npm / `node:fs` / three поза `rift/` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
+| ~~Ізоляція 3D~~ (`ui-three-only-in-rift`, `ui-main-entry-not-to-rift`, `check-web-bundle.mjs`) | видалено в Stage 4.6 разом із розломом і Three.js (D-16); Three.js у `ui` тепер відхиляє `ui-npm-allowlist` (фікстура `to-three.ts`) | — |
+| G6 для `ui` | ✅ фізично: `exports` без wildcard (`.`, `./motion`, `./styles.css`, `./tokens`) + unit-тест `packages/ui/src/exports.test.ts` | `package.json` пакета |
+| Навмисні порушення G5, G9, (ui → apps / contracts / backend / не-allowlist npm, зокрема three / `node:fs` / Storybook; web → `apps/storybook`) | ✅ тест доводить, що правило спрацьовує | `scripts/tests/ui-architecture-rules.test.mjs` + `scripts/tests/fixtures/ui-arch/` |
 | L8 (`web-react-only-in-app-and-presentation`: React, React Router, TanStack Query, React-хук Zustand лише в `app/**`, `main.tsx`, `modules/*/presentation/**`) | ✅ перевіряється + фікстури `scripts/tests/fixtures/web-arch/` (порушення в platform / shared / application / infrastructure, дозволене в presentation / app / `zustand/vanilla`) | `.dependency-cruiser.cjs`, `scripts/tests/web-architecture-rules.test.mjs` (Stage 4 PR A) |
 | L4 (`web-application-npm-allowlist`), L7 (typecheck присвоєння в composition root + контрактні набори портів для кожного адаптера) | ✅ перевіряється з першим модулем `workspace` (Stage 4 PR B) | `.dependency-cruiser.cjs`, `modules/workspace/infrastructure/adapters.test.ts` |
 | F2 (`web-module-allowlist-*` з таблиці §3.3, `web-unknown-module`), F3b (`web-module-factory-only-from-composition`, `web-module-factory-only-own-tests`), F7 (`workspace-not-to-modules`), F9a/b (`web-demo-adapters-*`), F9c (Vite-плагін `apps/web/tooling/forbid-demo-adapters.ts`) | ✅ перевіряється + фікстури порушень і дозволених імпортів у `scripts/tests/fixtures/web-arch/` (з PR D1 / D2 — також Chat → Workspace і Music → Workspace для F2) | `scripts/tests/web-architecture-rules.test.mjs`, `scripts/tests/forbid-demo-adapters.test.mjs` (Stage 4 PR B) |
@@ -364,6 +362,8 @@ Social Feed UI (D-15, PR 2/3): у `social` додано `domain/{composer,friend
 Chat & Music integration (D-15, PR 3/3): `@riftroom/ui` — `components/chat/ChatPage.tsx`, `components/music/{MusicPage,NowPlaying}.tsx`, оновлений `MusicMiniPlayer`; змінено лише presentation модулів (`ChatSurface`, `MusicSurface`, `now-playing.ts`, `copy.ts`) — domain / application без змін ([CHAT_MUSIC_PAGES.md](implementation/CHAT_MUSIC_PAGES.md)).
 
 Stage 4.6 (Auth): модуль `apps/web/src/modules/auth/{domain,application/{ports,state,use-cases},infrastructure/demo,presentation/{screens},tests}` + `auth.module.ts`, `index.ts` — `AuthApiPort`, `DemoAuthAdapter` (контрактний набір `tests/auth-api.contract.ts`), екрани — lazy-чанк `loadAuthScreens`; `AppAdapters.authApi`, `AppDependencies.auth`; `app/composition/viewer.ts` (Auth → `ViewerPort` модуля `social`, нове `application/ports/viewer.port.ts`), `app/workspace/account.ts` (Auth → слот `WorkspaceAccount` модуля `workspace`; F7 — workspace Auth не імпортує); `@riftroom/ui` — `components/auth/{AuthLayout,PasswordInput,AuthMessages}.tsx`; `app/screens/auth/` видалено; фікстура F2 `scripts/tests/fixtures/web-arch/apps/web/src/modules/auth/application/to-chat.ts` (`web-module-allowlist-auth`); E2E `apps/web/e2e/auth{,.mobile}.spec.ts` ([AUTH_MODULE.md](implementation/AUTH_MODULE.md)).
+
+Stage 4.6 (D-16, видалення розлому): `packages/ui/src/{rift,brand}/`, вхід `@riftroom/ui/rift-3d`, токени `rift-*`, слот `WorkspaceFrame.background`, Storybook `stories/rift/` і `RiftWebGL.stories.tsx`, `scripts/check-web-bundle.mjs`, правила `ui-three-only-in-rift` / `ui-main-entry-not-to-rift` і їхні фікстури, `layout.showRift` у `modules/workspace` — видалено; залежностей `three` / `@react-three/*` більше немає ([APP_SHELL.md §6](implementation/APP_SHELL.md#6-infinite-rift--видалено-stage-46-d-16)).
 
 Stage 4 PR D2: модуль `apps/web/src/modules/music/{domain,application/{ports,state,use-cases},infrastructure/demo,presentation,tests}` + `music.module.ts`, `index.ts`; `FakePlaybackEngine` — демо-реалізація `PlaybackSessionPort` у `infrastructure/demo` (не PlaybackEngine, звуку немає); `AppAdapters` = `{ chatApi, musicApi, playbackSession, dispose }`; `app/demo/` і `app/workspace/{MusicSurface.tsx,workspace-copy.ts}` видалено. Модуля `playback` ще немає — F6 / F8 поки без коду для перевірки ([MUSIC_MODULE.md](implementation/MUSIC_MODULE.md)).
 
@@ -390,7 +390,7 @@ Stage 4 PR A: `apps/web/src/{app/{composition,providers,router,errors,demo,scree
 | `type` | `"module"` (ESM) для всіх workspace-ів |
 | Збірка `contracts` | `tsc -b` → `dist/` (ESM + `.d.ts`), бо його виконує Node (API). Власна умова `exports` `"@riftroom/source"` віддає `src/` для Vite, Vitest і frontend-typecheck |
 | Збірка `ui` | без збірки: `exports` вказує на `src/` (споживачі — лише Vite-застосунки: web і Storybook). Коректність перевіряють `typecheck`, `test` пакета і production-збірки web і Storybook |
-| Peer-залежності `ui` | `react`, `react-dom`, `tailwindcss` — peers (один екземпляр у застосунку); `three`, `@react-three/fiber`, `@react-three/drei` — **опційні** peers лише для `@riftroom/ui/rift-3d`. Для тестів пакета ті самі версії продубльовано в `devDependencies` |
+| Peer-залежності `ui` | `react`, `react-dom`, `tailwindcss` — peers (один екземпляр у застосунку). Опційні peers Three.js видалено в Stage 4.6 |
 | Збірка `config` | JSON / JS-конфіги без збірки |
 | Версії зовнішніх залежностей | однакова версія спільної залежності в усіх workspace-ах (React, TypeScript, Zod, Vitest…); перевіряє `scripts/check-workspace-deps` (npm не має catalog) |
 | `overrides` | лише в кореневому `package.json`, лише для безпекових виправлень транзитивних залежностей або підтверджених конфліктів peer; кожен запис документується в [TECH_STACK.md](TECH_STACK.md#10-overrides) з датою перегляду |
@@ -405,5 +405,5 @@ Stage 4 PR A: `apps/web/src/{app/{composition,providers,router,errors,demo,scree
 | Адаптер | `<technology>-<name>.adapter.ts` / `*.repository.ts` | `prisma-message.repository.ts` |
 | React-компонент | `PascalCase.tsx` | `ChatSurface.tsx` |
 | Тест | поруч: `*.test.ts(x)`; інтеграційні BE — `*.int.test.ts` | `layout.test.ts` |
-| Story | `apps/storybook/src/stories/<Name>.stories.tsx` | `Rift.stories.tsx` |
+| Story | `apps/storybook/src/stories/<Name>.stories.tsx` | `Auth.stories.tsx` |
 | shadcn-примітив | kebab-case, як генерує CLI (щоб `shadcn add --diff` порівнював із реєстром) | `packages/ui/src/primitives/button.tsx` |

@@ -2,12 +2,6 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 export interface WorkspaceFrameProps {
-  /**
-   * Optional decorative full-frame background under every area: no pointer events, hidden from
-   * assistive technology, never remounted when the areas change. The app shell (D-15) uses none —
-   * the legacy Infinite Rift background of Stage 4 PR D2.5 is switched off.
-   */
-  background?: ReactNode;
   /** Top bar above the main content and the context panel: search, notifications. */
   header?: ReactNode;
   /** Global navigation (NavigationSidebar): sidebar, icon rail or bottom bar by width. */
@@ -33,25 +27,23 @@ export interface WorkspaceFrameProps {
  *   ≥ 64rem   72px rail · main · 300px context panel
  *   ≥ 80rem   248px sidebar with labels · main · 320–360px context panel
  * Without `dock` the context panel column is not there at all (the main area takes the width).
+ * On a touch phone the mini player and the bottom navigation step aside while a text field has focus
+ * (the software keyboard is up) — see `globals.css`.
  */
-export function WorkspaceFrame({ background, header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
+export function WorkspaceFrame({ header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
   const hasDock = dock !== undefined && dock !== null && dock !== false;
   return (
     <div
       data-slot="workspace-frame"
-      className={cn('@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground', className)}
-    >
-      {background && (
-        <div
-          aria-hidden="true"
-          data-slot="workspace-background"
-          // Its own compositing layer with strict containment: rasterised once, only blended under the
-          // interface — a click in a panel never repaints it.
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] will-change-transform"
-        >
-          {background}
-        </div>
+      // Safe areas (Stage 4.7; index.html has viewport-fit=cover): the frame keeps clear of the notch
+      // and rounded corners; at the bottom only from 48rem — below, the bottom navigation pads itself so
+      // its surface still reaches the screen edge under the home indicator.
+      className={cn(
+        '@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground',
+        'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] @3xl/workspace:pb-[env(safe-area-inset-bottom)]',
+        className,
       )}
+    >
       <div
         data-dock={hasDock ? 'true' : 'false'}
         className={cn(
@@ -66,12 +58,18 @@ export function WorkspaceFrame({ background, header, navigation, dock, stage, mi
         )}
       >
         {header && <div className="min-w-0 [grid-area:header]">{header}</div>}
-        <div className="min-h-0 min-w-0 [grid-area:nav]">{navigation}</div>
+        <div data-slot="workspace-navigation" className="min-h-0 min-w-0 [grid-area:nav]">
+          {navigation}
+        </div>
         {hasDock && (
           <div className="hidden min-h-0 min-w-0 border-l [grid-area:dock] @5xl/workspace:flex">{dock}</div>
         )}
         <div className="min-h-0 min-w-0 px-4 pb-4 [grid-area:stage] @3xl/workspace:px-6 @3xl/workspace:pb-6 @7xl/workspace:px-10">{stage}</div>
-        {miniPlayer && <div className="min-w-0 [grid-area:mini] @5xl/workspace:hidden">{miniPlayer}</div>}
+        {miniPlayer && (
+          <div data-slot="workspace-mini-player" className="min-w-0 [grid-area:mini] @5xl/workspace:hidden">
+            {miniPlayer}
+          </div>
+        )}
       </div>
     </div>
   );

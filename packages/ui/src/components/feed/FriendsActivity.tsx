@@ -55,10 +55,10 @@ export function FriendsActivity({ labels, friends, status = 'ready', variant = '
   return (
     <section aria-labelledby={titleId} data-slot="friends-activity" data-variant={variant} className={cn('flex min-w-0 flex-col gap-3', strip ? '[contain:inline-size]' : 'px-2', className)}>
       <div className={cn(strip && 'flex items-baseline gap-2')}>
-        <Heading id={titleId} className={cn('font-normal', strip ? 'text-body text-foreground' : 'text-title')}>
+        <Heading id={titleId} className={cn('font-normal', strip ? 'shrink-0 text-body whitespace-nowrap text-foreground' : 'text-title')}>
           {labels.title}
         </Heading>
-        <p className="truncate text-caption text-muted-foreground">{labels.note}</p>
+        <p className="min-w-0 truncate text-caption text-muted-foreground">{labels.note}</p>
       </div>
       {status === 'loading' && <p className="text-meta text-muted-foreground">{labels.loading}</p>}
       {status === 'error' && <p className="text-meta text-muted-foreground">{labels.error}</p>}

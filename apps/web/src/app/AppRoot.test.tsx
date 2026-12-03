@@ -40,7 +40,7 @@ describe('routes', () => {
 });
 
 describe('Workspace at /', () => {
-  it('opens the app shell (D-15): one top bar, one sidebar, Home with the Feed, Now Playing in the context panel; no Rift', async () => {
+  it('opens the app shell (D-15): one top bar, one sidebar, Home with the Feed, Now Playing in the context panel; no canvas', async () => {
     renderApp(['/']);
     const stage = await screen.findByRole('main', { name: 'Головна область' });
     expect(screen.getAllByRole('banner')).toHaveLength(1);
@@ -48,7 +48,6 @@ describe('Workspace at /', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'RIFTROOM' })).toBeTruthy();
     expect(stage.dataset.mode).toBe('home');
     expect(await within(stage).findByRole('heading', { level: 2, name: 'Головна' })).toBeTruthy();
-    expect(document.querySelector('[data-slot="rift"]')).toBeNull();
     expect(document.querySelector('canvas')).toBeNull();
     // Context panel: Now Playing (demo data), labelled as demo; the Chat is a section of its own.
     const dock = screen.getByRole('complementary', { name: 'Віджети' });

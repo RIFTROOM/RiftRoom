@@ -22,12 +22,12 @@
 |---|---|---|---|
 | `packages/ui` | `@radix-ui/react-slot` 1.5.0, `@radix-ui/react-avatar` 1.3.1, `@radix-ui/react-separator` 1.2.0, `@radix-ui/react-tooltip` 1.4.1, `class-variance-authority` 0.7.1, `clsx` 2.1.1, `tailwind-merge` 3.7.1, `lucide-react` 1.79.0, `motion` 14.14.0, `tw-animate-css` 1.4.0, `@fontsource-variable/inter` 5.3.0 | `react`, `react-dom` ^19.3.1; `tailwindcss` 4.3.5; **опційні** `three` ^0.187.0, `@react-three/fiber` ^9.8.2, `@react-three/drei` ^10.7.9 (лише для `@riftroom/ui/rift-3d`) | ті самі peers (для тестів і typecheck), `@types/three`, `@types/node`, `jsdom`, Testing Library |
 | `apps/web` | `@riftroom/ui` (`*`) | — | `@tailwindcss/vite` 4.3.5, `tailwindcss` 4.3.5 |
-| `apps/storybook` | `@riftroom/ui` (`*`), `react`, `react-dom`, `three`, `@react-three/fiber`, `@react-three/drei` | — | `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` 10.6.8; `@vitest/browser`, `@vitest/browser-playwright` 5.1.1; `playwright` 1.65.1; `@tailwindcss/vite`, `tailwindcss` 4.3.5; `vite` 8.3.8; `@vitejs/plugin-react` 6.3.0 |
+| `apps/storybook` | `@riftroom/ui` (`*`), `react`, `react-dom` (Three.js / R3F / drei — до Stage 4.6) | — | `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` 10.6.8; `@vitest/browser`, `@vitest/browser-playwright` 5.1.1; `playwright` 1.65.1; `@tailwindcss/vite`, `tailwindcss` 4.3.5; `vite` 8.3.8; `@vitejs/plugin-react` 6.3.0 |
 | корінь | нічого нового | — | — (лише `allowScripts`, `overrides`, скрипти) |
 
 Принципи:
 - **Один екземпляр** React, Three.js і Tailwind: це peers `@riftroom/ui`, які забезпечує застосунок. Перевірено: у `node_modules/.store` рівно один `react@19.3.1`, `react-dom@19.3.1`, `three@0.187.0`, `@react-three/fiber@9.8.2`, `tailwindcss@4.3.5`.
-- `apps/web` **не** має Three.js у залежностях і не імпортує `@riftroom/ui/rift-3d`.
+- Three.js у репозиторії більше немає: 3D-стек видалено разом із розломом (Stage 4.6, D-16).
 - Внутрішні залежності — `"*"`, G10 перевіряє `link: true` у lockfile.
 - `shadcn` — **не залежність**, а CLI, який запускається через `npx shadcn@4.23.0`.
 
@@ -37,7 +37,7 @@
 
 ```
 packages/ui/
-├─ package.json          exports: ".", "./motion", "./rift-3d", "./styles.css" (без wildcard, G6)
+├─ package.json          exports: ".", "./motion", "./styles.css", "./tokens" (без wildcard, G6; "./rift-3d" видалено в Stage 4.6)
 ├─ components.json       конфігурація shadcn CLI (style new-york, cssVariables, iconLibrary lucide)
 ├─ tsconfig.json         paths "@/*" — ЛИШЕ для shadcn CLI; у коді імпорти відносні
 ├─ vitest.config.ts      jsdom
@@ -49,8 +49,7 @@ packages/ui/
    ├─ primitives/        shadcn/ui: button, input, card, avatar, badge, separator, tooltip
    ├─ tokens/            tokens.css (примітиви + семантика + shadcn-контракт), theme.css (Tailwind @theme), contrast.ts
    ├─ styles/globals.css єдиний CSS-вхід: tailwindcss, tw-animate-css, Inter, токени, @source, base
-   ├─ motion/            токени руху для JS + RiftMotionConfig (MotionConfig reducedMotion="user")
-   └─ rift/              ЄДИНЕ місце для three / @react-three/*: detectWebGL, RiftWebGLProbe (smoke test)
+   └─ motion/            токени руху для JS + RiftMotionConfig (MotionConfig reducedMotion="user")
 ```
 
 - **Без збірки** (як вимагає [PROJECT_STRUCTURE.md §5](../PROJECT_STRUCTURE.md#5-правила-workspace-пакетів)): `exports` вказують на `src/`, споживачі — Vite-застосунки. «Збірка» `ui` перевіряється production-збірками `web` і `storybook`.
@@ -106,7 +105,10 @@ npx shadcn@4.23.0 add <component>
 - тести: story-тести запускаються з `reducedMotion: 'reduce'` (`apps/storybook/vitest.config.ts`) — детерміновано й перевіряє reduced-motion шлях;
 - звичайний рух перевірено окремо в Chrome без reduced motion: Toast демонтується після exit-анімації.
 
-## 6. Infinite Rift — 3D-стек
+## 6. Infinite Rift — 3D-стек (видалено)
+
+> **2026-12-03 (Stage 4.6, D-16):** розлом і весь 3D-стек видалено з репозиторію — див. [APP_SHELL.md §6](APP_SHELL.md#6-infinite-rift--видалено-stage-46-d-16). Нижче — історичний запис UI tooling і PR C.
+
 
 - `three` 0.187.0, `@react-three/fiber` 9.8.2 (peer `react >=19 <19.4` ✓ з React 19.3.1), `@react-three/drei` 10.7.9, `@types/three` 0.187.0. Postprocessing-бібліотек **немає**.
 - Увесь 3D-код — у `packages/ui/src/rift/`, вхід `@riftroom/ui/rift-3d`. Головний вхід `@riftroom/ui` його не реекспортує (правило `ui-main-entry-not-to-rift`), Three.js поза `rift/` заборонено (`ui-three-only-in-rift`).
@@ -119,7 +121,7 @@ npx shadcn@4.23.0 add <component>
 | # | Знахідка | Рішення |
 |---|---|---|
 | N1 | `esbuild@0.28.2` (транзитивно через Storybook) має `postinstall: node install.js`; строгий режим зупинив `npm install` (`ESTRICTALLOWSCRIPTS`) | скрипт лише перевіряє/оптимізує бінарник і **завантажує його з мережі**, якщо немає платформного пакета `@esbuild/<platform>`. Платформний пакет ставиться через optionalDependencies → `"allowScripts": { "esbuild": false }`. Storybook dev / build / tests працюють. `npm install-scripts deny` не працює для ще не встановлених пакетів — рішення внесено в `package.json` напряму |
-| N2 | `stats-gl@2.4.2` (через drei) має жорстку залежність `three ^0.170.0` → **друга копія Three.js** | `"overrides": { "stats-gl": { "three": "^0.187.0" } }` — підтверджений конфлікт, дозволений політикою overrides ([TECH_STACK.md §10](../TECH_STACK.md#10-overrides)) |
+| N2 | `stats-gl@2.4.2` (через drei) має жорстку залежність `three ^0.170.0` → **друга копія Three.js** | `"overrides": { "stats-gl": { "three": "^0.187.0" } }` — підтверджений конфлікт, дозволений політикою overrides ([TECH_STACK.md §10](../TECH_STACK.md#10-overrides)) | *(override видалено в Stage 4.6 разом із Three.js)*
 | N3 | JSX-аугментація `@react-three/fiber` (`<mesh>` …) не доходить до компіляції: у store поруч із fiber немає `@types/react` | аугментація `declare module 'react'` повторена в `RiftWebGLProbe.tsx`, де `react` резолвиться в `@types/react` workspace-а |
 | N4 | Storybook не знаходить `@storybook/react-vite` / addons: ядро в `.store` не бачить залежностей `apps/storybook` | `getAbsolutePath()` через `import.meta.resolve` у `.storybook/main.ts` — офіційний патерн для pnpm / ізольованих встановлень |
 | N5 | `tunnel-rat@0.1.2` (через drei) імпортує `react`, **не оголосивши** його (phantom-залежність upstream). Dev-режим це маскував, production-збірка Storybook впала | `resolve.dedupe: ['react', 'react-dom']` у Vite (Storybook і web) — заодно гарантує один React |
@@ -137,7 +139,7 @@ npx shadcn@4.23.0 add <component>
 | `ui-not-to-apps-or-contracts` (G5) | `packages/ui` → `apps/**`, `packages/contracts`, будь-які інші `@riftroom/*` |
 | `ui-npm-allowlist` (G5) | у `packages/ui/src` (крім тестів) — будь-який npm-пакет поза allowlist: react, react-dom, `@radix-ui/react-*`, cva, clsx, tailwind-merge, lucide-react, motion, three, `@react-three/{fiber,drei}`. Покриває й backend-бібліотеки (`@nestjs/*`, `@prisma/*` …) |
 | `ui-no-node-builtins` (G5) | Node built-ins у браузерному коді `ui` (у тестах дозволено) |
-| `ui-three-only-in-rift` | three / `@react-three/*` поза `packages/ui/src/rift/` |
+| ~~`ui-three-only-in-rift`~~ | видалено в Stage 4.6 разом із 3D-стеком; Three.js тепер відхиляє `ui-npm-allowlist` (фікстура `to-three.ts`) |
 | `ui-main-entry-not-to-rift` | імпорт `rift/` з решти `ui` |
 | `no-storybook-in-production` (G9) | `storybook`, `@storybook/*`, `apps/storybook` з `apps/web`, `apps/api`, `packages/**` |
 
@@ -197,7 +199,7 @@ npx shadcn@4.23.0 add <component>
 ## 10. Відомі проблеми
 
 1. ~~**4 moderate вразливості (dev-only)**~~ — **усунено в цьому PR** (зауваження review): `glob` 9–14.0.1 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)) і `minimatch` 7–11.0.0 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)) приходили через `@joshwooding/vite-plugin-react-docgen-typescript@0.7.0` ← `@storybook/react-vite@10.6.8` (пінить `^0.7.0`). Плагін 0.9.1 (2026-11-05) замінив `glob` на `tinyglobby`, а Storybook підключає його лише за `typescript.reactDocgen: 'react-docgen-typescript'` (у нас типовий `react-docgen`). Безпековий override `"@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"` → `npm audit`: **0 вразливостей**; Storybook dev / build / story-тести проходять. Відстеження: рядок у [TECH_STACK.md §10](../TECH_STACK.md#10-overrides) з умовою зняття, Dependabot (щотижня) і `npm audit` у CI. `npm audit fix --force` (даунгрейд Storybook до 8.5.3) не застосовувався.
-2. **WebGL у CI** — headless Chrome без GPU; `vitest.config.ts` за `CI=true` додає `--use-angle=swiftshader --enable-unsafe-swiftshader` (програмний WebGL лише для власних тестових сцен). Результат CI для цього кроку — у PR. Історії зі справжнім WebGL мають тег `webgl`, і `npm test` у Storybook запускає їх окремим другим проходом (`vitest run --mode webgl`) по одному файлу. Причина: паралельно з іншими файлами кілька програмних контекстів на 2-ядерному раннері іноді не створювались («Error creating WebGL context»), і тест `Cleanup` чекав кадру, якого не було (Stage 4.6, PR #34).
+2. **WebGL у CI** — до Stage 4.6 Storybook-тести Rift ішли через програмний WebGL (SwiftShader) і були нестабільні на спільному раннері («Error creating WebGL context», PR #34). Разом із розломом видалено й ці тести, і SwiftShader; WebGL у CI більше не використовується.
 3. **Розмір 3D-чанка** (~248 kB gzip) — переважно three + drei `Line` (three-stdlib). Для фінального `Rift` варто вирішити, чи потрібен drei, чи вистачить власного шейдера.
 4. **Попередження в консолі R3F:** `THREE.Clock: This module has been deprecated` — R3F 9.8.2 ще використовує `Clock` з three 0.187; функціонально не впливає.
 5. **Дубль `zustand`** (4.5.7 через `tunnel-rat`, 5.1.0 через drei) — у 3D-чанку; наш код Zustand ще не використовує.

@@ -21,11 +21,37 @@
 /* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Vignette of the legacy Rift hero (Storybook / standalone; not part of the app shell, D-15). */
-@utility rift-vignette {
-  background:
-    linear-gradient(to bottom, oklch(0 0 0 / 0.55), transparent 16%),
-    radial-gradient(130% 115% at calc(var(--rift-focus-x, 0.5) * 100%) calc(var(--rift-focus-y, 0.5) * 100%), transparent 52%, oklch(0 0 0 / 0.62) 100%);
+/*
+ * Stage 4.7 — responsive and accessibility hardening. Deliberately unlayered: these rules must win over
+ * the utilities of any component (e.g. `outline-none`, `text-chat`), whatever their specificity.
+ */
+
+/* Forced colours (Windows High Contrast): the browser drops box-shadow, so the `ring-*` focus rings
+   vanish and `outline-none` leaves no indicator at all (WCAG 2.4.7). Give every focus-visible element
+   a real outline in the system highlight colour. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Touch screens: iOS Safari zooms the page into any text field under 16px on focus, and the zoomed
+   app shell (h-dvh, overflow hidden) stays shifted. Text fields are at least 16px there. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='reset']),
+  textarea,
+  select {
+    font-size: max(1rem, 16px);
+  }
+
+  /* Phone layout while typing (the software keyboard is up): the mini player and the bottom navigation
+     would sit right above the keyboard and leave the composer no room. They come back on blur. */
+  @container workspace (width < 48rem) {
+    [data-slot='workspace-frame']:has(:is(input, textarea):focus) :is([data-slot='workspace-mini-player'], [data-slot='workspace-navigation']) {
+      display: none;
+    }
+  }
 }
 
 @layer base {

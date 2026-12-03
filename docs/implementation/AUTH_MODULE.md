@@ -168,6 +168,8 @@ E2E проходить 9 розмірів: 2560×1440, 1920×1080, 1440×900, 12
 
 Окремо `auth.mobile.spec.ts` (touch, 320 / 390 / 430) проходить повний сценарій через аватар у верхній панелі.
 
+**Stage 4.7 ([RESPONSIVE_A11Y_HARDENING.md](RESPONSIVE_A11Y_HARDENING.md)):** `AuthLayout` враховує safe areas — відступи `max(дизайн-відступ, env(safe-area-inset-*))` з усіх боків, тож форма не заходить під виріз і home indicator (H-6). Правила `DemoAuthAdapter` не змінювались.
+
 ## 9. Тести
 
 | Рівень | Де | Що |

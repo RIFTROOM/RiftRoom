@@ -109,6 +109,19 @@ describe('NavigationSidebar', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Профіль: Тарас/ }));
   });
 
+  it('portals the rail tooltip into the navigation, inside the frame container (Stage 4.7)', async () => {
+    // Portalled to <body> the tooltip's `@…/workspace:hidden` classes never matched: it duplicated the
+    // visible labels in the wide sidebar and covered the neighbouring item on the phone bar.
+    render(
+      <WorkspaceFrame navigation={<NavigationSidebar label="Навігація" items={navItems} />} stage={<WorkspaceStage label="Головна область" />} />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Навігація' });
+    within(nav).getByRole('button', { name: 'Музика' }).focus();
+    const tooltip = await screen.findByRole('tooltip');
+    expect(nav.contains(tooltip)).toBe(true);
+    expect(tooltip.closest('[data-slot="workspace-frame"]')).not.toBeNull();
+  });
+
   it('renders router-agnostic links through renderLink', () => {
     render(
       <NavigationSidebar
@@ -133,7 +146,6 @@ describe('WorkspaceFrame, Dock and Stage', () => {
   it('composes the slots into landmarks without deciding their content', () => {
     render(
       <WorkspaceFrame
-        background={<div data-testid="rift" />}
         navigation={<NavigationSidebar label="Навігація" items={navItems} />}
         dock={
           <WorkspaceDock label="Віджети">
@@ -147,22 +159,19 @@ describe('WorkspaceFrame, Dock and Stage', () => {
     expect(screen.getByRole('navigation', { name: 'Навігація' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Віджети' }).dataset.layout).toBe('shared');
     expect(screen.getByRole('main', { name: 'Головна область' }).dataset.mode).toBe('empty');
-    // The background is a decorative layer under every area: hidden from assistive technology,
-    // never a pointer target, outside the landmarks.
-    const layer = screen.getByTestId('rift').closest<HTMLElement>('[data-slot="workspace-background"]');
-    expect(layer?.getAttribute('aria-hidden')).toBe('true');
-    expect(layer?.className).toContain('pointer-events-none');
-    expect(layer?.closest('main, nav, aside, header')).toBeNull();
-    expect(layer?.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
   });
 
-  it('the background stays the same element while the areas change', () => {
-    const background = <div data-testid="rift" />;
-    const nav = <NavigationSidebar label="Навігація" items={navItems} />;
-    const { rerender } = render(<WorkspaceFrame background={background} navigation={nav} stage={<WorkspaceStage label="Головна область" />} />);
-    const before = screen.getByTestId('rift');
-    rerender(<WorkspaceFrame background={background} navigation={nav} stage={<WorkspaceStage label="Головна область"><p>Чат</p></WorkspaceStage>} />);
-    expect(screen.getByTestId('rift')).toBe(before);
+  it('names the navigation and mini-player cells (the phone hides them while a text field has focus)', () => {
+    render(
+      <WorkspaceFrame
+        navigation={<NavigationSidebar label="Навігація" items={navItems} />}
+        stage={<WorkspaceStage label="Головна область" />}
+        miniPlayer={<MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={track} />}
+      />,
+    );
+    const frame = document.querySelector('[data-slot="workspace-frame"]');
+    expect(frame?.querySelector('[data-slot="workspace-navigation"]')?.contains(screen.getByRole('navigation'))).toBe(true);
+    expect(frame?.querySelector('[data-slot="workspace-mini-player"]')?.textContent).toContain('Midnight Echo');
   });
 
   it('switches the Dock to the full layout with a single widget', () => {
