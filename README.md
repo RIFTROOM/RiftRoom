@@ -113,6 +113,23 @@ The API writes structured JSON logs to stdout with Pino (`apps/api/src/platform/
 
 Nest's own log calls carry free-form text (error messages, stacks, causes, objects), which `redact` cannot see into, so none of it is forwarded. Only two start-up messages are kept, matched exactly (`nest.starting`, `nest.started`); warnings and errors become fixed records (`nest.warning`, `nest.error`, `nest.fatal`) with the level and, when it is a known Nest class, the context — never the message or stack. Other Nest messages are dropped. Error details therefore do not appear in the logs yet; adding them needs explicitly safe fields.
 
+### Local infrastructure (Docker Compose, development only)
+
+`infrastructure/docker/compose.dev.yml` runs the local services. It is **not** a production configuration: ports are published on `127.0.0.1` only, credentials are throw-away local values, images are pinned by digest. The API does not use these services yet (Prisma / clients come in Stage 5.3–5.4).
+
+| Service | Image | Host address | Data |
+|---|---|---|---|
+| PostgreSQL | `postgres:18.7-trixie` | `127.0.0.1:5432` — db / user `riftroom`, password `riftroom_dev` | named volume `postgres-data` at `/var/lib/postgresql` (PostgreSQL 18 layout) |
+
+~~~bash
+docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
+docker compose -f infrastructure/docker/compose.dev.yml exec postgres pg_isready -h 127.0.0.1 -U riftroom -d riftroom
+docker compose -f infrastructure/docker/compose.dev.yml exec -e PGPASSWORD=riftroom_dev postgres psql -h 127.0.0.1 -U riftroom -d riftroom -tAc 'SELECT 1'
+docker compose -f infrastructure/docker/compose.dev.yml down             # keep data; add --volumes to drop it
+~~~
+
+CI (`.github/workflows/compose-dev.yml`) validates the file and the development-only policy, starts the services in a temporary compose project on a GitHub-hosted Linux runner, runs the same checks and removes that project.
+
 ### Quality checks
 
 ~~~bash
