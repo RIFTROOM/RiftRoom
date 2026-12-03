@@ -7,6 +7,7 @@ export type { FriendActivity, FriendStatus, Presence } from './domain/friends';
 export type { FeedPort } from './application/ports/feed.port';
 export type { FriendsActivityPort } from './application/ports/friends-activity.port';
 export type { NowPlayingPort } from './application/ports/now-playing.port';
+export type { ViewerPort } from './application/ports/viewer.port';
 export type { SocialModuleApi } from './application/social-api';
 export type { FeedState } from './application/state/feed-store';
 export { SocialProvider } from './presentation/SocialProvider';

@@ -7,6 +7,8 @@ const RiftWebGLProbe = lazy(() => import('@riftroom/ui/rift-3d').then((m) => ({ 
 
 const meta = {
   title: 'Rift/WebGL smoke test',
+  // Real WebGL: runs in the `--mode webgl` pass (vitest.config.ts), one file at a time.
+  tags: ['webgl'],
   parameters: {
     docs: { description: { component: 'Proof of concept only. The real Infinite Rift is built in the Design System stage.' } },
   },

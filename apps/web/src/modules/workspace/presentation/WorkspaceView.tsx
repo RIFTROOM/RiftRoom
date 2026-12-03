@@ -1,7 +1,9 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useStore } from 'zustand';
 import {
+  Avatar,
+  AvatarFallback,
   Badge,
   Bell,
   Bookmark,
@@ -18,7 +20,7 @@ import {
   type NavigationItem,
   type NavigationLinkRenderProps,
 } from '@riftroom/ui';
-import { useWorkspaceContext, type DockableSurface } from './context';
+import { useWorkspaceContext, type DockableSurface, type WorkspaceAccount } from './context';
 import { SurfaceFrame } from './SurfaceFrame';
 
 const HOME_ID = 'home';
@@ -31,16 +33,37 @@ const SOON: Record<'search' | 'friends' | 'saved', NavigationItem> = {
   saved: { id: 'saved', label: 'Збережене', note: 'незабаром', icon: Bookmark, disabled: true },
 };
 
-/** Without an account (Auth is a later step) the profile leads to sign-in. */
-const GUEST = { name: 'Гість', initials: 'Г', label: 'Увійти', caption: 'Увійти', href: '/login' };
+/** Without an account slot the profile leads to sign-in, coming back to the open page. */
+const GUEST: WorkspaceAccount = { name: 'Гість', initials: 'Г', label: 'Увійти', caption: 'Увійти', href: '/login', returnHere: true };
+const PROFILE_ITEM_ID = 'profile';
+
+/**
+ * A link that, for sign-in, carries the open page as `?returnTo=` (sign-in brings the user back).
+ * Only this link follows the location, so navigating never re-renders the whole shell for it.
+ */
+function AccountLink({ account, ...props }: { account: WorkspaceAccount } & Omit<ComponentProps<typeof Link>, 'to'>) {
+  const location = useLocation();
+  const here = `${location.pathname}${location.search}`;
+  const to = account.returnHere && here !== '/' ? `${account.href}?${new URLSearchParams({ returnTo: here }).toString()}` : account.href;
+  return <Link to={to} {...props} />;
+}
 
 /** The rail is router-agnostic: it renders our router's <Link> through `renderLink`. */
-function renderNavLink({ item, children, ...props }: NavigationLinkRenderProps) {
-  return (
-    <Link to={item.href ?? '/'} {...props}>
-      {children}
-    </Link>
-  );
+function navLinkRenderer(account: WorkspaceAccount) {
+  return function renderNavLink({ item, children, ...props }: NavigationLinkRenderProps) {
+    if (item.id === PROFILE_ITEM_ID) {
+      return (
+        <AccountLink account={account} {...props}>
+          {children}
+        </AccountLink>
+      );
+    }
+    return (
+      <Link to={item.href ?? '/'} {...props}>
+        {children}
+      </Link>
+    );
+  };
 }
 
 /** Wordmark; on the compact icon rail (48–80rem) a monogram that fits 72px. */
@@ -83,7 +106,22 @@ function HeaderSearch() {
   );
 }
 
-function HeaderActions({ notice }: { notice?: { label: string; description: string } }) {
+/** Phones have no sidebar profile (the bottom bar has no room): the account sits in the top bar. */
+function HeaderAccount({ account }: { account: WorkspaceAccount }) {
+  return (
+    <AccountLink
+      account={account}
+      aria-label={account.label}
+      className="ml-1 inline-flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background @3xl/workspace:hidden"
+    >
+      <Avatar aria-hidden="true" className="size-8">
+        <AvatarFallback className="bg-surface-2 text-caption text-foreground">{account.initials}</AvatarFallback>
+      </Avatar>
+    </AccountLink>
+  );
+}
+
+function HeaderActions({ notice, account }: { notice?: { label: string; description: string }; account: WorkspaceAccount }) {
   return (
     <>
       {notice && (
@@ -97,6 +135,7 @@ function HeaderActions({ notice }: { notice?: { label: string; description: stri
       <Button variant="ghost" size="icon-lg" disabled aria-label="Сповіщення (незабаром)" className="text-muted-foreground">
         <Bell strokeWidth={1.75} />
       </Button>
+      <HeaderAccount account={account} />
     </>
   );
 }
@@ -114,7 +153,8 @@ function HeaderActions({ notice }: { notice?: { label: string; description: stri
  * place and the move is announced (DESIGN §6).
  */
 export function WorkspaceView() {
-  const { workspace, surfaces, home: Home, panel: Panel, notice } = useWorkspaceContext();
+  const { workspace, surfaces, home: Home, panel: Panel, notice, account = GUEST } = useWorkspaceContext();
+  const renderNavLink = useMemo(() => navLinkRenderer(account), [account]);
   const layout = useStore(workspace.store, (state) => state.layout);
   // Subscribed so the rail links follow the remembered reopen targets (e.g. the last conversation).
   useStore(workspace.store, (state) => state.preferences);
@@ -190,7 +230,7 @@ export function WorkspaceView() {
     </output>
     <WorkspaceFrame
       header={
-        <WorkspaceHeader brand={<Brand />} actions={<HeaderActions notice={notice} />}>
+        <WorkspaceHeader brand={<Brand />} actions={<HeaderActions notice={notice} account={account} />}>
           <h1 className="sr-only">RIFTROOM</h1>
           <HeaderSearch />
         </WorkspaceHeader>
@@ -202,7 +242,7 @@ export function WorkspaceView() {
           activeId={stageId ?? HOME_ID}
           renderLink={renderNavLink}
           brand={<Brand rail />}
-          profile={GUEST}
+          profile={{ name: account.name, initials: account.initials, label: account.label, caption: account.caption, href: account.href }}
         />
       }
       dock={

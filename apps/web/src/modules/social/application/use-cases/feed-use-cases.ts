@@ -2,13 +2,14 @@ import { composePost, validateComposition, type ComposerAttachment, type Viewer 
 import { postId, type Post, type PostId } from '../../domain/post';
 import type { FeedPort } from '../ports/feed.port';
 import type { NowPlayingPort } from '../ports/now-playing.port';
+import type { ViewerPort } from '../ports/viewer.port';
 import type { FeedStore } from '../state/feed-store';
 
 export interface FeedUseCaseDeps {
   readonly api: FeedPort;
   readonly store: FeedStore;
-  /** Author of posts made here (no account yet: the guest). */
-  readonly viewer: Viewer;
+  /** Who posts here: the signed-in demo profile or the guest (read at the moment of publishing). */
+  readonly viewer: ViewerPort;
   /** What is playing now, to attach it; optional (no Music → no track to share). */
   readonly nowPlaying?: NowPlayingPort;
   /** Injectable clock (tests). */
@@ -131,7 +132,7 @@ export function createFeedUseCases({ api, store, viewer, nowPlaying, now = () =>
     sequence += 1;
     const id = postId(`local-${sequence}`);
     if (!id.ok) throw new Error('RIFTROOM: invalid local post id');
-    const post = composePost(id.value, viewer, now(), valid.value);
+    const post = composePost(id.value, viewer.current(), now(), valid.value);
     store.setState(({ localPosts }) => ({ localPosts: [post, ...localPosts], composer: { text: '', attachment: null, error: null } }));
     return { ok: true, post };
   }
@@ -144,6 +145,15 @@ export function createFeedUseCases({ api, store, viewer, nowPlaying, now = () =>
   /** Change notifications for `canAttachNowPlaying` (useSyncExternalStore-shaped); a no-op without Music. */
   function subscribeNowPlaying(listener: () => void): () => void {
     return nowPlaying?.subscribe(listener) ?? (() => {});
+  }
+
+  /** The composer's author (useSyncExternalStore-shaped, with `subscribeViewer`). */
+  function currentViewer(): Viewer {
+    return viewer.current();
+  }
+
+  function subscribeViewer(listener: () => void): () => void {
+    return viewer.subscribe(listener);
   }
 
   function dispose(): void {
@@ -164,6 +174,8 @@ export function createFeedUseCases({ api, store, viewer, nowPlaying, now = () =>
     publishLocally,
     canAttachNowPlaying,
     subscribeNowPlaying,
+    currentViewer,
+    subscribeViewer,
     dispose,
   };
 }

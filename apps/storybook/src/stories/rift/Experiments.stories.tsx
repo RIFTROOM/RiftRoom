@@ -9,6 +9,8 @@ import { expect, waitFor } from 'storybook/test';
  */
 const meta = {
   title: 'Rift/Visual experiments',
+  // Real WebGL: runs in the `--mode webgl` pass (vitest.config.ts), one file at a time.
+  tags: ['webgl'],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 

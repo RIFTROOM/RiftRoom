@@ -20,3 +20,5 @@ Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
 afterEach(cleanup);
+// The demo session lives in sessionStorage (MVP.md): every test starts without one.
+afterEach(() => sessionStorage.clear());

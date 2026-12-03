@@ -1,6 +1,7 @@
 import type { HealthResponse } from '@riftroom/contracts';
 import type { HttpClient } from '../../platform/http/http-client';
 import type { KeyValueStorage } from '../../platform/storage/key-value-storage';
+import type { AuthModuleApi } from '../../modules/auth';
 import type { ChatModuleApi } from '../../modules/chat';
 import type { MusicModuleApi } from '../../modules/music';
 import type { SocialModuleApi } from '../../modules/social';
@@ -12,8 +13,8 @@ import type { WorkspaceApi } from '../../modules/workspace';
  * compile-time contract, not a runtime lookup — there is no DI container (ADR-0001).
  *
  * Modules join the platform services here (`workspace` since Stage 4 PR B, `chat` since PR D1,
- * `music` since PR D2,
- * `social` (the Feed) since the D-15 app shell; `auth` … later); screens read them through the same provider.
+ * `music` since PR D2, `social` (the Feed) since the D-15 app shell, `auth` since Stage 4.6); screens
+ * read them through the same provider.
  */
 export interface AppDependencies {
   readonly http: HttpClient;
@@ -22,6 +23,8 @@ export interface AppDependencies {
   readonly api: {
     readonly health: () => Promise<HealthResponse>;
   };
+  /** The Auth module: the one source of truth about the session (demo profile or guest) and its use cases. */
+  readonly auth: AuthModuleApi;
   /** The Workspace module: layout state and move / navigation use cases. */
   readonly workspace: WorkspaceApi;
   /** The Chat module: conversations, messages, drafts and search outside React (ADR-0006). */

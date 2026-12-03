@@ -1,7 +1,7 @@
-import type { Viewer } from './domain/composer';
 import type { FeedPort } from './application/ports/feed.port';
 import type { FriendsActivityPort } from './application/ports/friends-activity.port';
 import type { NowPlayingPort } from './application/ports/now-playing.port';
+import type { ViewerPort } from './application/ports/viewer.port';
 import type { SocialModuleApi } from './application/social-api';
 import { createFeedStore } from './application/state/feed-store';
 import { createFriendsStore } from './application/state/friends-store';
@@ -11,7 +11,8 @@ import { createFriendsUseCases } from './application/use-cases/friends-use-cases
 export interface SocialModuleDeps {
   readonly feed: FeedPort;
   readonly friends: FriendsActivityPort;
-  readonly viewer: Viewer;
+  /** Who posts: built by the composition root over Auth (Social does not know Auth's internals). */
+  readonly viewer: ViewerPort;
   readonly nowPlaying?: NowPlayingPort;
   readonly now?: () => Date;
 }

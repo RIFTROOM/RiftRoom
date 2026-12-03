@@ -30,13 +30,13 @@ apps/web/src/modules/social/
 ```
 
 **Межі:**
-- F2: Social залежить лише від `auth` (поки не використовується). Music він не імпортує.
+- F2: Social може залежати лише від `auth`, але не імпортує й його: автор — через `ViewerPort`. Music він не імпортує.
 - «Поточний трек» для композера приходить через `NowPlayingPort`. Порт реалізує composition root: `app/composition/now-playing.ts` над store модуля Music, лише читання.
 - Бізнес-логіки в React немає. Компоненти викликають use cases і читають store через `useStore` / `useSyncExternalStore`. Валідація, id, порядок і правила видалення — у domain / application.
 
 **Composition root** (`create-app.ts`) підключає:
 - `AppAdapters.feedApi` і `AppAdapters.friendsApi` (демо — `adapters.demo.ts`);
-- `viewer` = гість (`Гість`, `@guest`) — доки немає Auth;
+- `viewer` — `ViewerPort` (`app/composition/viewer.ts`): гість (`Гість`, `@guest`) або демопрофіль Auth (Stage 4.6, [AUTH_MODULE.md](AUTH_MODULE.md)); Social Auth не імпортує;
 - `nowPlaying` = адаптер над Music.
 
 ## 2. Локальний стан і майбутнє збереження на сервері

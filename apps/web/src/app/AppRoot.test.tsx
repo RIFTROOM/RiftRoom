@@ -15,7 +15,7 @@ const routesConfig = {
 };
 
 function renderApp(initialEntries: string[] = ['/']) {
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters({ authLatencyMs: 0 }), history: { kind: 'memory', initialEntries } });
   const view = render(<AppRoot app={app} />);
   return { app, ...view };
 }
@@ -28,7 +28,7 @@ describe('routes', () => {
 
   it('every screen is a lazy route (no screen code in the initial chunk)', () => {
     const children = createAppRoutes(routesConfig)[0]?.children ?? [];
-    expect(children.map((route) => route.path ?? route.id)).toEqual(['workspace', 'login', 'register', '*']);
+    expect(children.map((route) => route.path ?? route.id)).toEqual(['workspace', 'login', 'register', 'verify', 'forgot-password', 'reset-password', 'account', '*']);
     // Workspace surfaces: one lazy layout route, its children only carry the URL.
     expect(children[0]?.children?.map((route) => route.path ?? '(index)')).toEqual(['(index)', 'chat', 'chat/:conversationId', 'music']);
     for (const route of children) {
@@ -73,24 +73,23 @@ describe('Workspace at /', () => {
 describe('navigation', () => {
   it('deep links straight into /login and /register (refresh lands on the same screen)', async () => {
     renderApp(['/register']);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Реєстрація' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Створення облікового запису' })).toBeTruthy();
     expect(screen.getByLabelText('Пароль')).toBeTruthy();
-    await waitFor(() => expect(document.title).toBe('Реєстрація · RIFTROOM'));
+    await waitFor(() => expect(document.title).toBe('Створення облікового запису · RIFTROOM'));
   });
 
-  it('client navigation moves focus to the new main landmark and announces it; Back / Forward work', async () => {
+  it('client navigation focuses the new screen (an Auth form: its first field) and announces it; Back / Forward work', async () => {
     const user = userEvent.setup();
     const { app } = renderApp(['/']);
-    // The profile in the sidebar leads to sign-in while there is no account.
+    // The profile in the sidebar leads to sign-in while there is no session.
     await user.click(await within(await screen.findByRole('navigation', { name: 'Основна навігація' })).findByRole('link', { name: /Увійти/ }));
     // Wait for the lazy screen itself; the previous <main> stays on screen until it has loaded.
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Вхід' });
-    const main = heading.closest('main');
-    await waitFor(() => expect(document.activeElement).toBe(main));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
     expect(screen.getByTestId('route-announcer').textContent).toBe('Сторінка: Вхід');
 
-    await user.click(screen.getByRole('link', { name: 'Зареєструватися' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Реєстрація' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Створити обліковий запис' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Створення облікового запису' })).toBeTruthy();
 
     await act(() => app.router.navigate(-1));
     expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
@@ -100,14 +99,16 @@ describe('navigation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
   });
 
-  it('auth screens are presentation only: submitting says so and signs nobody in', async () => {
+  it('a sign-in the demo cannot match stays on /login with a form error and signs nobody in', async () => {
     const user = userEvent.setup();
     const { app } = renderApp(['/login']);
-    await user.type(await screen.findByLabelText('Email'), 'demo@example.com');
+    await user.type(await screen.findByLabelText('Email'), 'nobody@example.com');
     await user.type(screen.getByLabelText('Пароль'), 'not-a-real-password');
     await user.click(screen.getByRole('button', { name: 'Увійти' }));
-    expect(await screen.findByText(/обліковий запис ще не підключено/)).toBeTruthy();
+    expect(await screen.findByText(/Не вдалося увійти з цими даними/)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/Не вдалося увійти з цими даними/);
     expect(app.router.state.location.pathname).toBe('/login');
+    expect(app.dependencies.auth.store.getState().status).toBe('guest');
   });
 
   it('unknown addresses show Not Found with a way home', async () => {

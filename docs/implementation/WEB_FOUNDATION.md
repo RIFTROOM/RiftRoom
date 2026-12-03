@@ -56,7 +56,7 @@ test/setup.ts                 jsdom: ResizeObserver, WebGL = null (Rift → 2.5D
 | Шлях | Екран | Примітка |
 |---|---|---|
 | `/` | `WorkspaceScreen` | Workspace: Header A, рейка, Dock (Chat + Music, демо-дані), порожній Stage з Infinite Rift, мініплеєр на mobile |
-| `/login` | `LoginScreen` | presentation-only: відправлення лише повідомляє, що обліковий запис ще не підключено |
+| `/login` | `LoginScreen` | presentation-only: відправлення лише повідомляє, що обліковий запис ще не підключено. **Stage 4.6:** замінено модулем `auth` — `/login`, `/register`, `/verify`, `/forgot-password`, `/reset-password`, `/account` ([AUTH_MODULE.md](AUTH_MODULE.md)) |
 | `/register` | `RegisterScreen` | так само |
 | `*` | `NotFoundScreen` | показує адресу й посилання до Workspace |
 
