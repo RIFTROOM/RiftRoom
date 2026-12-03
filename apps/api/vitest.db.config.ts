@@ -6,6 +6,10 @@ import { defineConfig } from 'vitest/config';
  * DATABASE_URL fails the run — these tests are never skipped.
  */
 export default defineConfig({
+  // Same decorator handling as vitest.config.ts: the Nest tests need it.
+  oxc: {
+    decorator: { legacy: true, emitDecoratorMetadata: true },
+  },
   test: {
     environment: 'node',
     include: ['test/db/**/*.test.ts'],

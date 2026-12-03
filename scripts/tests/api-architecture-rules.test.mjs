@@ -55,7 +55,13 @@ test('a driver adapter elsewhere in platform, or the pg driver in start-up code,
   assert.deepEqual(rulesFrom(`${API}/main-to-pg.ts`), [RULE]);
 });
 
+test('the composition root importing DatabaseModule is rejected (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/app.module.ts`), [RULE]);
+});
+
 test('platform/database and a module infrastructure adapter may use Prisma (B5)', () => {
   assert.deepEqual(rulesFrom(`${API}/platform/database/prisma-client.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/platform/database/database.module.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/rooms-persistence.module.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/persistence/prisma-room.repository.ts`), []);
 });

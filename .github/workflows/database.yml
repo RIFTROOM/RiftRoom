@@ -127,7 +127,7 @@ jobs:
           grep -q 'Database schema is up to date' "$RUNNER_TEMP/status.log"
           npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code 2>&1 | tee "$RUNNER_TEMP/diff.log"
 
-      - name: Queries through PrismaClient and @prisma/adapter-pg (npm run test:db)
+      - name: Queries through PrismaClient / @prisma/adapter-pg and the Nest-managed PrismaService, pool closed on shutdown (npm run test:db)
         run: npm run test:db --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/test-db.log"
 
       - name: No command output contains the database password or URL
