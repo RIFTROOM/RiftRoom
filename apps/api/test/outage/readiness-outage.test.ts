@@ -33,8 +33,29 @@ const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const run = promisify(execFile);
 
 /** `docker compose …` in the repository root, where COMPOSE_FILE is relative to. */
-async function compose(...args: string[]): Promise<void> {
-  await run('docker', ['compose', ...args], { cwd: REPO_ROOT });
+async function compose(...args: string[]): Promise<string> {
+  const { stdout } = await run('docker', ['compose', ...args], { cwd: REPO_ROOT });
+  return stdout;
+}
+
+/**
+ * Unpauses / starts the services and waits until their healthchecks pass again. Not `up --wait`: a
+ * container that was paused reports `unhealthy` for a moment after `unpause`, and `up --wait` fails on
+ * that at once instead of waiting for the next successful check.
+ */
+async function restore(...services: string[]): Promise<void> {
+  for (const service of services) await compose('unpause', service).catch(() => undefined);
+  await compose('up', '--detach', ...services);
+  const until = performance.now() + 120_000;
+  for (const service of services) {
+    const id = (await compose('ps', '--quiet', service)).trim();
+    for (;;) {
+      const { stdout } = await run('docker', ['inspect', '--format', '{{.State.Health.Status}}', id]);
+      if (stdout.trim() === 'healthy') break;
+      if (performance.now() > until) throw new Error(`${service} did not become healthy again`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
 }
 
 /** Deadline of one readiness check (READINESS_CHECK_TIMEOUT_MS) plus scheduling slack. */
@@ -90,10 +111,8 @@ describe('readiness through PostgreSQL and Redis outages (one running API)', () 
   });
 
   afterAll(async () => {
-    // Whatever happened above, leave both services running for the workflow's later steps.
-    await compose('unpause', 'postgres').catch(() => undefined);
-    await compose('unpause', 'redis').catch(() => undefined);
-    await compose('up', '--detach', '--wait', '--wait-timeout', '120', 'postgres', 'redis');
+    // Whatever happened above, leave both services running and healthy for the workflow's later steps.
+    await restore('postgres', 'redis');
     await api?.app.close();
   });
 
@@ -103,7 +122,7 @@ describe('readiness through PostgreSQL and Redis outages (one running API)', () 
     expect(down.code).toBe(503);
     expect(down.body.status).toBe('not_ready');
 
-    await compose('up', '--detach', '--wait', '--wait-timeout', '120', 'postgres');
+    await restore('postgres');
     expect((await waitForChecks(api.baseUrl, ALL_UP)).code).toBe(200);
   });
 
@@ -118,7 +137,7 @@ describe('readiness through PostgreSQL and Redis outages (one running API)', () 
       expect(answer.ms).toBeLessThan(RESPONSE_BOUND_MS);
     }
 
-    await compose('unpause', 'postgres');
+    await restore('postgres');
     expect((await waitForChecks(api.baseUrl, ALL_UP)).code).toBe(200);
   });
 
@@ -134,7 +153,7 @@ describe('readiness through PostgreSQL and Redis outages (one running API)', () 
     expect(performance.now() - started).toBeLessThan(200);
     expect((api.redis.client as unknown as { offlineQueue: { length: number } }).offlineQueue.length).toBe(0);
 
-    await compose('up', '--detach', '--wait', '--wait-timeout', '120', 'redis');
+    await restore('redis');
     expect((await waitForChecks(api.baseUrl, ALL_UP)).code).toBe(200);
     expect(await api.redis.client.exists(key)).toBe(0);
   });
@@ -144,15 +163,14 @@ describe('readiness through PostgreSQL and Redis outages (one running API)', () 
     const down = await waitForChecks(api.baseUrl, { postgres: 'up', redis: 'down' });
     expect(down.code).toBe(503);
 
-    await compose('unpause', 'redis');
+    await restore('redis');
     expect((await waitForChecks(api.baseUrl, ALL_UP)).code).toBe(200);
   });
 });
 
 describe('Redis unavailable at start-up, and shutdown while Redis is frozen', () => {
   afterAll(async () => {
-    await compose('unpause', 'redis').catch(() => undefined);
-    await compose('up', '--detach', '--wait', '--wait-timeout', '120', 'redis');
+    await restore('postgres', 'redis');
   });
 
   it('the API starts without Redis, reports it down, and becomes ready once Redis starts', async () => {
@@ -160,7 +178,7 @@ describe('Redis unavailable at start-up, and shutdown while Redis is frozen', ()
     const api = await startApi();
     try {
       expect((await waitForChecks(api.baseUrl, { postgres: 'up', redis: 'down' })).code).toBe(503);
-      await compose('up', '--detach', '--wait', '--wait-timeout', '120', 'redis');
+      await restore('redis');
       expect((await waitForChecks(api.baseUrl, ALL_UP)).code).toBe(200);
     } finally {
       await api.app.close();
@@ -178,7 +196,7 @@ describe('Redis unavailable at start-up, and shutdown while Redis is frozen', ()
       expect(performance.now() - started).toBeLessThan(5_000);
       expect(api.redis.client.status).toBe('end');
     } finally {
-      await compose('unpause', 'redis');
+      await restore('redis');
     }
   });
 });
