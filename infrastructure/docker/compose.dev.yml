@@ -52,6 +52,20 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  # SMTP trap for development: nothing is delivered; messages are kept by Mailpit and shown in its UI.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - 127.0.0.1:1025:1025 # SMTP
+      - 127.0.0.1:8025:8025 # web UI and HTTP API
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   redis-data:
