@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { loadAuthScreens } from '../../modules/auth';
 import { loadWorkspaceView, type WorkspaceRoutePattern } from '../../modules/workspace';
 import { RootRoute } from './RootRoute';
 import { RouteErrorScreen } from './RouteErrorScreen';
@@ -21,6 +22,17 @@ const HOME_HANDLE: RouteHandle = { title: 'Робочий простір', annou
 
 function notFound(): never {
   throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
+}
+
+type AuthScreenName = keyof Awaited<ReturnType<typeof loadAuthScreens>>;
+
+/** An Auth screen: its own title, focus moved to its first field by the screen itself. */
+function authRoute(path: string, title: string, screen: AuthScreenName): RouteObject {
+  return {
+    path,
+    handle: { title } satisfies RouteHandle,
+    lazy: { Component: async () => (await loadAuthScreens())[screen] },
+  };
 }
 
 /**
@@ -55,16 +67,14 @@ export const createAppRoutes = (workspace: WorkspaceRoutesConfig): RouteObject[]
           return pattern.path === null ? { index: true, handle } : { path: pattern.path, handle, loader };
         }),
       },
-      {
-        path: 'login',
-        handle: { title: 'Вхід' } satisfies RouteHandle,
-        lazy: { Component: async () => (await import('../screens/auth/LoginScreen')).LoginScreen },
-      },
-      {
-        path: 'register',
-        handle: { title: 'Реєстрація' } satisfies RouteHandle,
-        lazy: { Component: async () => (await import('../screens/auth/RegisterScreen')).RegisterScreen },
-      },
+      // Auth (Stage 4.6): one lazy chunk for all its screens. Signing in is never required for the
+      // Workspace; the forms send a signed-in user on to `?returnTo=` (validated — no open redirect).
+      authRoute('login', 'Вхід', 'LoginScreen'),
+      authRoute('register', 'Створення облікового запису', 'RegisterScreen'),
+      authRoute('verify', 'Підтвердження email', 'VerifyScreen'),
+      authRoute('forgot-password', 'Відновлення пароля', 'ForgotPasswordScreen'),
+      authRoute('reset-password', 'Новий пароль', 'ResetPasswordScreen'),
+      authRoute('account', 'Профіль', 'AccountScreen'),
       {
         path: '*',
         handle: { title: 'Сторінку не знайдено' } satisfies RouteHandle,

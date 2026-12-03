@@ -10,7 +10,7 @@ export type { DockPlacement, DockSlot, StageContent, WorkspaceLayout } from './d
 export type { LayoutPreferences } from './domain/preferences';
 export type { WorkspaceApi } from './application/workspace-api';
 export type { WorkspaceState } from './application/state/workspace-store';
-export type { DockableSurface, DockableSurfaceProps, WorkspaceContextValue } from './presentation/context';
+export type { DockableSurface, DockableSurfaceProps, WorkspaceAccount, WorkspaceContextValue } from './presentation/context';
 export { WorkspaceProvider } from './presentation/WorkspaceProvider';
 
 /** The view is a lazy chunk: the Auth screens never load the Workspace UI. */

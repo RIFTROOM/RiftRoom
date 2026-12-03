@@ -61,7 +61,7 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 - профіль унизу.
 - Розділів без бекенду ще немає: Пошук, Друзі й Збережене стоять **disabled** з видимою позначкою «незабаром», яка входить і в доступну назву.
 - Active — світліша поверхня; hover — м'якша.
-- Без auth профіль — «Гість · Увійти» (веде на `/login`).
+- Без auth профіль — «Гість · Увійти» (веде на `/login?returnTo=<відкрита сторінка>`). З демосесією (Stage 4.6) — аватар з ініціалами, ім'я, «Деморежим» → `/account`; слот `WorkspaceAccount` заповнює `app/workspace/account.ts` ([AUTH_MODULE.md](AUTH_MODULE.md)).
 - Пункти в Header не дублюються.
 
 **Верхня смуга** (`WorkspaceHeader`):
@@ -105,7 +105,7 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 
 ## 5. Головна — соціальна стрічка (фундамент)
 
-Модуль `apps/web/src/modules/social/`. Він уже був у FE-модулях PROJECT_STRUCTURE §3.3; дозволена залежність F2 — `auth`.
+Модуль `apps/web/src/modules/social/`. Він уже був у FE-модулях PROJECT_STRUCTURE §3.3; дозволена залежність F2 — `auth` (не використовується: автор публікацій приходить через `ViewerPort` із composition root, Stage 4.6).
 
 - **domain:**
   - `Post`, `PostId`, `PostAttachment` (трек, зображення, рекомендація), `PostOrigin`;

@@ -62,6 +62,8 @@ test('zustand/vanilla in application, React and the router in presentation and a
 
 test('F2: only the allowed module dependencies (through index.ts)', () => {
   assert.ok(hitsRule('web-module-allowlist-social', 'modules/social/application/to-rooms.ts'));
+  // Auth (Stage 4.6) is a leaf: it imports no other module.
+  assert.ok(hitsRule('web-module-allowlist-auth', 'modules/auth/application/to-chat.ts'));
   assert.ok(hitsRule('web-unknown-module', 'modules/radio/to-music.ts'));
   assert.deepEqual(rulesFrom('modules/chat/to-allowed-modules.ts'), []);
   // Chat → Workspace is forbidden too: the dependency runs only through the composition root.

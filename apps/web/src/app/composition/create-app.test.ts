@@ -12,7 +12,7 @@ const memory = { kind: 'memory' } as const;
 describe('createApp — composition root', () => {
   it('assembles typed dependencies and a router once', () => {
     const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: memory });
-    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'chat', 'http', 'music', 'social', 'storage', 'workspace']);
+    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'auth', 'chat', 'http', 'music', 'social', 'storage', 'workspace']);
     expect(app.router.state.location.pathname).toBe('/');
     app.dispose();
   });

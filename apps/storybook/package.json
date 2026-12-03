@@ -9,7 +9,7 @@
     "build": "storybook build --output-dir storybook-static --quiet",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings .storybook src",
-    "test": "vitest run"
+    "test": "vitest run && vitest run --mode webgl"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

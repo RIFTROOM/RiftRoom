@@ -6,7 +6,8 @@ import { isRouteHandle } from './route-handle';
  * Shell of every route. Keeps routing accessible in a single-page app:
  * - the document title follows the route;
  * - when the focus scope changes after a client-side navigation (not on first load), the new
- *   `<main>` receives focus and the change is announced. Inside the Workspace scope the Workspace
+ *   `<main>` receives focus — unless the screen focused something inside it itself (the Auth forms
+ *   focus their first field, DESIGN §4) — and the change is announced. Inside the Workspace scope the Workspace
  *   moves focus and announces moves itself (ADR-0006), so nothing is announced twice.
  */
 export function RootRoute() {
@@ -30,6 +31,8 @@ export function RootRoute() {
     previousScope.current = focusScope;
     const main = document.querySelector<HTMLElement>('main');
     if (!main) return;
+    // The new screen already placed focus inside itself (an Auth form focuses its first field).
+    if (main.contains(document.activeElement) && document.activeElement !== document.body) return;
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
     main.focus({ preventScroll: true });
   }, [focusScope]);

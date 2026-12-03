@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FeedPort } from '../application/ports/feed.port';
 import type { FriendsActivityPort } from '../application/ports/friends-activity.port';
 import type { NowPlayingPort } from '../application/ports/now-playing.port';
+import { fixedViewer } from '../application/ports/viewer.port';
 import { createFeedStore } from '../application/state/feed-store';
 import { createFriendsStore } from '../application/state/friends-store';
 import { createFeedUseCases, DEMO_IMAGE } from '../application/use-cases/feed-use-cases';
@@ -18,6 +19,7 @@ const post = (id: string): Post => {
 };
 
 const VIEWER = { name: 'Гість', handle: '@guest' };
+const viewer = fixedViewer(VIEWER);
 const NOW = new Date('2026-11-26T12:00:00Z');
 type Track = Extract<ComposerAttachment, { kind: 'track' }>;
 const TRACK: Track = { kind: 'track', title: 'Midnight Echo', artist: 'Ambient Session', durationMs: 381_000 };
@@ -52,7 +54,7 @@ function setup({ fail = false, playing = null as Track | null } = {}) {
   const api: FeedPort = { listPosts };
   const store = createFeedStore();
   const nowPlaying = nowPlayingStub(playing);
-  const useCases = createFeedUseCases({ api, store, viewer: VIEWER, nowPlaying: nowPlaying.port, now: () => NOW });
+  const useCases = createFeedUseCases({ api, store, viewer, nowPlaying: nowPlaying.port, now: () => NOW });
   return { store, useCases, listPosts, nowPlaying, recover: () => (failing = false) };
 }
 
@@ -190,7 +192,7 @@ describe('composer', () => {
   });
 
   it('without a NowPlaying port nothing can be attached (and subscribing is a no-op)', () => {
-    const useCases = createFeedUseCases({ api: { listPosts: async () => [] }, store: createFeedStore(), viewer: VIEWER });
+    const useCases = createFeedUseCases({ api: { listPosts: async () => [] }, store: createFeedStore(), viewer });
     expect(useCases.canAttachNowPlaying()).toBe(false);
     expect(useCases.attachNowPlaying()).toBe(false);
     expect(() => useCases.subscribeNowPlaying(() => {})()).not.toThrow();
@@ -268,7 +270,7 @@ describe('Friends Activity', () => {
 
 describe('createSocialModule', () => {
   it('starts loading the Feed and Friends Activity at once; dispose stops both', async () => {
-    const social = createSocialModule({ feed: { listPosts: async () => [post('p1')] }, friends: { listActivity: async () => [] }, viewer: VIEWER });
+    const social = createSocialModule({ feed: { listPosts: async () => [post('p1')] }, friends: { listActivity: async () => [] }, viewer });
     await vi.waitFor(() => {
       expect(social.feed.store.getState().status).toBe('ready');
       expect(social.friends.store.getState().status).toBe('ready');

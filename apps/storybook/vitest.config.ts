@@ -19,26 +19,44 @@ const chromeArgs = process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe
 // above that on CI. Locally the default (15 s) stays.
 const testTimeout = process.env.CI ? 30_000 : undefined;
 
-export default defineConfig({
-  test: {
-    projects: [
-      {
-        extends: true,
-        plugins: [storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) })],
-        test: {
-          name: 'storybook',
-          ...(testTimeout ? { testTimeout } : {}),
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright({
-              launchOptions: { channel: 'chrome', args: chromeArgs },
-              contextOptions: { reducedMotion: 'reduce' },
+// Real WebGL lives in the stories tagged `webgl` (Rift, WebGL smoke test). Run in parallel with the
+// other story files, several software (SwiftShader) contexts competed on a shared 2-core CI runner and
+// context creation sometimes failed ("Error creating WebGL context"): the Rift then fell back to its
+// static layer and the WebGL tests (Cleanup, Renders On Gpu) waited for a frame that never came. So
+// `npm test` runs two passes: every other story in parallel, then (`--mode webgl`) the WebGL stories
+// one file at a time. Two processes, not two projects: the Storybook plugin filters tags while
+// transforming a story file, and projects of one process shared that result.
+const WEBGL_TAG = 'webgl';
+
+export default defineConfig(({ mode }) => {
+  const webgl = mode === WEBGL_TAG;
+  return {
+    test: {
+      projects: [
+        {
+          extends: true,
+          plugins: [
+            storybookTest({
+              configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
+              tags: webgl ? { include: [WEBGL_TAG] } : { exclude: [WEBGL_TAG] },
             }),
-            instances: [{ browser: 'chromium' }],
+          ],
+          test: {
+            name: webgl ? 'storybook-webgl' : 'storybook',
+            ...(testTimeout ? { testTimeout } : {}),
+            ...(webgl ? { fileParallelism: false } : {}),
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright({
+                launchOptions: { channel: 'chrome', args: chromeArgs },
+                contextOptions: { reducedMotion: 'reduce' },
+              }),
+              instances: [{ browser: 'chromium' }],
+            },
           },
         },
-      },
-    ],
-  },
+      ],
+    },
+  };
 });

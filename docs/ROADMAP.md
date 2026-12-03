@@ -192,7 +192,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 4.6 | Модуль `auth` (presentation + application) з fake `AuthApiPort`: Login, Register, Verify, Reset — повний UX без backend |
 | 4.7 | Адаптивний Workspace за затвердженим мобільним сценарієм (D-9 / P-4) |
 
-**Стан (2026-11-25):**
+**Стан (2026-12-03):**
 
 | Задача | Стан |
 |---|---|
@@ -205,7 +205,8 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 4.x (D-15, PR 1/3) | **реалізовано (`feat/mvp-apple-inspired-redesign`), очікує review:** Apple-inspired App Shell — токени D-15, Sidebar · головна · контекстна панель, Головна = соціальна стрічка (модуль `social`, демо), Chat — окремий розділ, «Зараз грає» в панелі, Infinite Rift знято з інтерфейсу — [APP_SHELL.md](implementation/APP_SHELL.md). Далі: PR 2 (Social Feed UI), PR 3 (Chat / Music integration) |
 | 4.x (D-15, PR 2/3) | **реалізовано (`feat/mvp-social-feed-ui`), очікує review:** Social Feed UI — композер (локальна публікація «лише на цьому пристрої», валідація, поточний трек / демо-зображення), п'ять типів постів (зокрема кімната прослуховування без фальшивого «Приєднатися»), меню поста (сховати / повернути / видалити свій), Friends Activity у контекстній панелі (демо-знімок, не realtime; смуга на tablet / mobile) — [SOCIAL_MODULE.md](implementation/SOCIAL_MODULE.md). Далі: PR 3 (Chat / Music integration) |
 | 4.x (D-15, PR 3/3) | **реалізовано (`feat/mvp-chat-music-integration`), очікує review — Apple-inspired redesign завершено (3/3):** Chat — сторінка з двома колонками (розмови · розмова; на телефоні по одній із «До розмов»), чесне «Надіслати — незабаром»; Music — сторінка (зараз грає, черга, бібліотека «Вподобане»); компактний «Зараз грає» в контекстній панелі; міні-плеєр 44 px над нижньою навігацією; одна playback session і одна видима play / pause на будь-якій ширині; domain / application не змінено — [CHAT_MUSIC_PAGES.md](implementation/CHAT_MUSIC_PAGES.md) |
-| 4.6–4.7 | не почато (Auth на fake `AuthApiPort`; адаптивність за D-9 — частково покрито App Shell) |
+| 4.6 | **реалізовано (`feat/mvp-auth-demo-module`), очікує review:** модуль `auth` (domain, `AuthApiPort`, use cases, `DemoAuthAdapter` із контрактними тестами, presentation) — Login, Register → Verify, Forgot → Reset, демосесія з відновленням після reload, профіль `/account` і «Вийти»; профіль у Sidebar / верхній панелі; автор публікацій — через `ViewerPort`; коди підтвердження й відновлення — **демокод на екрані, листи не надсилаються**, пароль ніде не зберігається; захист `returnTo` від open redirect; unit, інтеграційні, Storybook і Playwright E2E (9 розмірів) — [AUTH_MODULE.md](implementation/AUTH_MODULE.md) |
+| 4.7 | не почато (адаптивність за D-9 — частково покрито App Shell) |
 
 Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не закрито; PR A від нього не залежить (CSP у web не змінювався).
 
