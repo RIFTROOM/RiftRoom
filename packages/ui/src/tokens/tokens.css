@@ -66,7 +66,7 @@
   --background: var(--rr-color-neutral-0);
   /* App sidebar (D-15): one step above the background, flush to the window edge. */
   --sidebar: var(--rr-color-neutral-50);
-  /* Empty Stage space around the Infinite Rift (D-2 C: same pure black as the app — no seam). */
+  /* The Stage background (D-2 C: same pure black as the app — no seam). */
   --stage: var(--rr-color-neutral-0);
   --foreground: var(--rr-color-neutral-900);
   --surface-1: var(--rr-color-neutral-100);
@@ -90,11 +90,6 @@
   --danger-foreground: var(--rr-color-neutral-0);
   --success: var(--rr-color-green-500);
   --warning: var(--rr-color-amber-500);
-  /* The legacy Infinite Rift (D-15: off the app; kept for Storybook and the Auth glyph), monochrome. */
-  --rift-core: var(--rr-color-white);
-  --rift-glow: var(--rr-color-neutral-700);
-  --rift-bloom: var(--rr-color-neutral-500);
-  --rift-haze: var(--rr-color-neutral-300);
 
   /* ---- shadcn/ui contract: names the generated components expect ---- */
   --card: var(--surface-1);

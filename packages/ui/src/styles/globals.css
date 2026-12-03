@@ -21,13 +21,6 @@
 /* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Vignette of the legacy Rift hero (Storybook / standalone; not part of the app shell, D-15). */
-@utility rift-vignette {
-  background:
-    linear-gradient(to bottom, oklch(0 0 0 / 0.55), transparent 16%),
-    radial-gradient(130% 115% at calc(var(--rift-focus-x, 0.5) * 100%) calc(var(--rift-focus-y, 0.5) * 100%), transparent 52%, oklch(0 0 0 / 0.62) 100%);
-}
-
 /*
  * Stage 4.7 — responsive and accessibility hardening. Deliberately unlayered: these rules must win over
  * the utilities of any component (e.g. `outline-none`, `text-chat`), whatever their specificity.

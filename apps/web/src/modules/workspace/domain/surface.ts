@@ -5,7 +5,7 @@ import { PARAM_VALUE, type DockableId, type DockableRegistry } from './dockable'
  * from a path and turned back into one, never stored independently of it.
  */
 export type ActiveSurface =
-  /** `/` — empty Stage with the Infinite Rift. */
+  /** `/` — empty Stage (Home: the Feed). */
   | { readonly kind: 'empty' }
   /** A dockable module in the Stage, with its optional route parameter (e.g. a conversation id). */
   | { readonly kind: 'dockable'; readonly id: DockableId; readonly param: string | null };

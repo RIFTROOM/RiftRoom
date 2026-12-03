@@ -27,8 +27,7 @@ const config: StorybookConfig = {
       plugins: [react(), tailwindcss()],
       resolve: {
         conditions: ['@riftroom/source', ...defaultClientConditions],
-        // One React for the whole graph. Also required because tunnel-rat (via @react-three/drei)
-        // imports react without declaring it, which an isolated (linked) install cannot resolve.
+        // One React for the whole graph (workspace packages are linked from source).
         dedupe: ['react', 'react-dom'],
       },
     }),

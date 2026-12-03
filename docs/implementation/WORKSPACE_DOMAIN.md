@@ -51,9 +51,9 @@ modules/workspace/
 
 - **`DockableDefinition`** — `{ id, dockOrder, basePath, param? }`, наприклад `{ id: 'chat', dockOrder: 0, basePath: '/chat', param: 'conversationId' }`. Workspace бачить лише id, порядок і маршрут; що таке «чат», він не знає (F7). `createDockableRegistry` відкидає помилкову конфігурацію (дубль id чи шляху, зарезервовані `/login`, `/register`, неприпустимі імена) ще під час композиції.
 - **`ActiveSurface`** (discriminated union):
-  - `{ kind: 'empty' }` — `/`, порожній Stage з розломом;
+  - `{ kind: 'empty' }` — `/`, порожній Stage (з D-15 — Головна, стрічка);
   - `{ kind: 'dockable', id, param }` — модуль у Stage з необов'язковим параметром маршруту (id розмови).
-- **`WorkspaceLayout`** — серіалізовані дані без React: `{ stage, dock: DockSlot[], showRift }`. `DockSlot = { id, placement: 'dock-shared' | 'dock-full' }`.
+- **`WorkspaceLayout`** — серіалізовані дані без React: `{ stage, dock: DockSlot[] }` (прапорець `showRift` видалено разом із розломом, Stage 4.6). `DockSlot = { id, placement: 'dock-shared' | 'dock-full' }`.
 - **`LayoutPreferences` v1** — `{ version: 1, lastParams: { [dockableId]: id } }`: лише останній параметр модуля, наприклад остання розмова. Жодних персональних даних, текстів чи секретів, лише непрозорі id формату `[A-Za-z0-9_-]{1,64}`.
 
 ## 4. `computeLayout` та інваріанти
@@ -65,7 +65,7 @@ modules/workspace/
 1. Chat не може бути одночасно в Dock і Stage.
 2. Music так само.
 3. У Stage не більше одного модуля.
-4. Розлом (`showRift`) — рівно тоді, коли Stage порожній.
+4. ~~Розлом (`showRift`) — рівно тоді, коли Stage порожній~~ — інваріант видалено разом із розломом (Stage 4.6, D-16).
 5. Повернення в Dock не створює дубліката: у Dock завжди всі модулі, крім модуля зі Stage, у фіксованому порядку (Chat зверху).
 6. Некоректні preferences не руйнують застосунок (§7).
 7. URL, layout і active surface узгоджені: layout змінюється **лише** в `syncWithNavigation`, тобто як наслідок URL. Невалідний URL (`/chat/bad id`, `/chat/c1/x`, `/music/x`) → Not Found (loader маршруту), а не «застарілий» layout.
@@ -117,7 +117,7 @@ Composition root (`app/composition/create-app.ts`) присвоює адапте
 
 | Шлях | Stage | Dock | Рейка (`aria-current`) |
 |---|---|---|---|
-| `/` | порожній, розлом | Chat + Music (`dock-shared`) | Головна |
+| `/` | порожній (Головна) | Chat + Music (`dock-shared`) | Головна |
 | `/chat` | Chat (без розмови) | Music (`dock-full`) | Чат |
 | `/chat/:conversationId` | Chat з розмовою | Music (`dock-full`) | Чат |
 | `/music` | Music | Chat (`dock-full`) | Музика |

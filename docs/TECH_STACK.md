@@ -65,8 +65,6 @@
 | `motion` | 14.14.0 | ui (вхід `@riftroom/ui/motion`) |
 | `tw-animate-css` | 1.4.0 | ui (анімації shadcn Tooltip) |
 | `@fontsource-variable/inter` | 5.3.0 | ui (self-hosted, з кирилицею) |
-| `three` / `@types/three` | 0.187.0 / 0.187.0 | ui (опційний peer + dev), storybook |
-| `@react-three/fiber` / `@react-three/drei` | 9.8.2 / 10.7.9 | ui (опційні peers + dev), storybook |
 | `storybook`, `@storybook/react-vite`, `@storybook/addon-a11y`, `@storybook/addon-vitest` | 10.6.8 | storybook (10.6.9 вийшла в день встановлення — свідомо не взята) |
 | `@vitest/browser`, `@vitest/browser-playwright` | 5.1.1 | storybook |
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
@@ -94,10 +92,10 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | `motion` | 14.14.0 | ✅ встановлено в `ui` (окремий вхід `@riftroom/ui/motion`, `MotionConfig` з токенами й reduced-motion). Вибір FLIP vs View Transitions для Workspace — усе ще спайк Stage 4 |
 | `tw-animate-css` | 1.4.0 | ✅ CSS-анімації shadcn (`animate-in`, `fade-in` …) |
 | `@fontsource-variable/inter` | 5.3.0 | ✅ self-hosted Inter Variable з кирилицею. З PR A Stage 3 — файли з осями `wght` + `opsz` і `font-optical-sizing: auto` (**D-3 = B**, затверджено 2026-11-25): Display-зріз на великих розмірах, +36 kB (latin + cyrillic). Mono — за потреби пізніше |
-| `three` | 0.187.0 | ✅ Infinite Rift (PR C): 3D-hero у `packages/ui/src/rift`, лише через `import()`; lazy-чанк 242.6 kB gzip; нових залежностей PR C не додав; з drei використано лише `PerformanceMonitor` |
-| `@react-three/fiber` | 9.8.2 | ✅ peer `react >=19 <19.4` (React 19.3.1 ✓) — **оновлення React до 19.4 заблоковане**, доки fiber не розширить діапазон |
-| `@react-three/drei` | 10.7.9 | ✅ peer fiber ^9, three >=0.159. Тягне `stats-gl` (override, §10) і `tunnel-rat` (phantom `react`, обхід — `resolve.dedupe`) |
-| `@types/three` | 0.187.0 | ✅ |
+| `three` | 0.187.0 | ~~видалено~~ Stage 4.6 (D-16, розлом знято); історично: Infinite Rift (PR C): 3D-hero у `packages/ui/src/rift`, лише через `import()`; lazy-чанк 242.6 kB gzip; нових залежностей PR C не додав; з drei використано лише `PerformanceMonitor` |
+| `@react-three/fiber` | 9.8.2 | ~~видалено~~ Stage 4.6; peer `react >=19 <19.4` (React 19.3.1 ✓) — **оновлення React до 19.4 заблоковане**, доки fiber не розширить діапазон |
+| `@react-three/drei` | 10.7.9 | ~~видалено~~ Stage 4.6; peer fiber ^9, three >=0.159. Тягне `stats-gl` (override, §10) і `tunnel-rat` (phantom `react`, обхід — `resolve.dedupe`) |
+| `@types/three` | 0.187.0 | ~~видалено~~ Stage 4.6; |
 | `@sentry/react` | 11.17.0 | |
 
 ## 3. Backend (`apps/api`)
@@ -230,7 +228,7 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | Пакет | Override | Чому | Додано | Зняти, коли |
 |---|---|---|---|---|
 | `@joshwooding/vite-plugin-react-docgen-typescript` (через `@storybook/react-vite` 10.6.8, який пінить `^0.7.0`) | `0.9.1` | **безпека (dev):** 0.7.0 тягне `glob` 13 / `minimatch` 10 — GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 (moderate). 0.9.1 перейшов на `tinyglobby`. Плагін активний лише за `reactDocgen: 'react-docgen-typescript'`; у нас типовий `react-docgen` | 2026-11-25 | `@storybook/react-vite` залежатиме від плагіна ≥ 0.9 (перевіряти при кожному оновленні Storybook / PR Dependabot) |
-| `stats-gl` (через `@react-three/drei`) | `{ "three": "^0.187.0" }` | `stats-gl@2.4.2` має жорстку залежність `three ^0.170.0` → друга копія Three.js у дереві (підтверджений конфлікт) | 2026-11-25 | drei перейде на `stats-gl` з `three` лише як peer, або drei прибрано з `ui` |
+| `stats-gl` (через `@react-three/drei`) | ~~`{ \"three\": \"^0.187.0\" }`~~ — **видалено в Stage 4.6** разом із drei | `stats-gl@2.4.2` має жорстку залежність `three ^0.170.0` → друга копія Three.js у дереві (підтверджений конфлікт) | 2026-11-25 | drei перейде на `stats-gl` з `three` лише як peer, або drei прибрано з `ui` |
 
 ## 11. Сумісність: зведення
 
@@ -248,7 +246,7 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `msw` | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
 | npm 12 `allowScripts` / linked ↔ `@playwright/test` (e2e) | ✓ Stage 4 PR C: install-скриптів немає, `npm ci` зі строгою політикою проходить |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
-| React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | ✅ один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |
+| React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | неактуально з Stage 4.6 (R3F видалено); оновлення React до 19.4 більше не блокується; один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |
 | Prisma 7.10 ↔ PostgreSQL 19 | **не перевірено** → використовуємо 18.x |
 | View Transitions API ↔ React 19.3 і цільові браузери | **перевірити** в Stage 4 |
 

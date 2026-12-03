@@ -30,10 +30,6 @@
   --color-danger-foreground: var(--danger-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --color-rift-core: var(--rift-core);
-  --color-rift-glow: var(--rift-glow);
-  --color-rift-bloom: var(--rift-bloom);
-  --color-rift-haze: var(--rift-haze);
 
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -84,16 +80,5 @@
   --tracking-wordmark: var(--rr-tracking-wordmark);
 
   --ease-out: var(--rr-ease-out);
-  /* Rift breathing (2.5D): slow, low-amplitude; disabled by prefers-reduced-motion. */
-  --animate-rift-breathe: rift-breathe 9s var(--rr-ease-in-out) infinite;
-  @keyframes rift-breathe {
-    0%,
-    100% {
-      opacity: 0.82;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
   --ease-in-out: var(--rr-ease-in-out);
 }

@@ -38,13 +38,12 @@ function placements() {
 }
 
 describe('Workspace routes', () => {
-  it('/ — WS-1: Home (the Feed) in the main area, Now Playing in the context panel, "Головна" current; no Rift, no canvas', async () => {
+  it('/ — WS-1: Home (the Feed) in the main area, Now Playing in the context panel, "Головна" current; no canvas', async () => {
     await renderApp('/');
     await waitForWorkspace({ dock: ['Музика'] });
     expect(stage().dataset.mode).toBe('home');
     expect(within(stage()).getByRole('feed', { name: 'Стрічка' })).toBeTruthy();
     expect(placements()).toEqual({ stage: [], panel: ['Музика'] });
-    expect(document.querySelector('[data-slot="rift"]')).toBeNull();
     expect(document.querySelector('canvas')).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Головна' }).getAttribute('aria-current')).toBe('page');
   });
@@ -103,7 +102,7 @@ describe('moving modules', () => {
     await waitFor(() => expect(path()).toBe('/'));
     await waitForWorkspace({ dock: ['Музика'] });
     expect(placements()).toEqual({ stage: [], panel: ['Музика'] });
-    expect(app.dependencies.workspace.store.getState().layout.showRift).toBe(true);
+    expect(app.dependencies.workspace.store.getState().layout.stage.kind).toBe('empty');
   });
 
   it('picking a conversation opens it in the Stage; switching conversations keeps focus where the user is', async () => {

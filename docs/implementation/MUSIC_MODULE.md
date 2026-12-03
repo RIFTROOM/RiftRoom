@@ -194,7 +194,7 @@ main.tsx ──▶ createApp(config, { adapters: createDemoAdapters() })
   - desktop: позиція (44), черга один раз, Chat → Music → Chat з тією самою сесією;
   - mobile: мініплеєр керує тією самою сесією, а Stage показує «Пауза».
 
-  CI-режим — `--disable-gpu` (програмний WebGL → Rift 2.5D).
+  CI-режим — `--disable-gpu`.
 - **Архітектура:** dependency-cruiser — 0 порушень; додано фікстуру F2 (Music → Workspace).
 
 ## 9. Обмеження

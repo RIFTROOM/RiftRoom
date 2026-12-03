@@ -17,8 +17,6 @@ export default defineConfig({
     // A single React instance even when workspace packages (e.g. @riftroom/ui) are linked from source.
     dedupe: ['react', 'react-dom'],
   },
-  // The manifest lets scripts/check-web-bundle.mjs prove that Three.js is not in the initial chunks.
-  build: { manifest: true },
   server: {
     proxy: {
       '/api': { target: apiProxyTarget, changeOrigin: false },

@@ -146,7 +146,6 @@ describe('WorkspaceFrame, Dock and Stage', () => {
   it('composes the slots into landmarks without deciding their content', () => {
     render(
       <WorkspaceFrame
-        background={<div data-testid="rift" />}
         navigation={<NavigationSidebar label="Навігація" items={navItems} />}
         dock={
           <WorkspaceDock label="Віджети">
@@ -160,13 +159,6 @@ describe('WorkspaceFrame, Dock and Stage', () => {
     expect(screen.getByRole('navigation', { name: 'Навігація' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Віджети' }).dataset.layout).toBe('shared');
     expect(screen.getByRole('main', { name: 'Головна область' }).dataset.mode).toBe('empty');
-    // The background is a decorative layer under every area: hidden from assistive technology,
-    // never a pointer target, outside the landmarks.
-    const layer = screen.getByTestId('rift').closest<HTMLElement>('[data-slot="workspace-background"]');
-    expect(layer?.getAttribute('aria-hidden')).toBe('true');
-    expect(layer?.className).toContain('pointer-events-none');
-    expect(layer?.closest('main, nav, aside, header')).toBeNull();
-    expect(layer?.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
   });
 
   it('names the navigation and mini-player cells (the phone hides them while a text field has focus)', () => {
@@ -180,15 +172,6 @@ describe('WorkspaceFrame, Dock and Stage', () => {
     const frame = document.querySelector('[data-slot="workspace-frame"]');
     expect(frame?.querySelector('[data-slot="workspace-navigation"]')?.contains(screen.getByRole('navigation'))).toBe(true);
     expect(frame?.querySelector('[data-slot="workspace-mini-player"]')?.textContent).toContain('Midnight Echo');
-  });
-
-  it('the background stays the same element while the areas change', () => {
-    const background = <div data-testid="rift" />;
-    const nav = <NavigationSidebar label="Навігація" items={navItems} />;
-    const { rerender } = render(<WorkspaceFrame background={background} navigation={nav} stage={<WorkspaceStage label="Головна область" />} />);
-    const before = screen.getByTestId('rift');
-    rerender(<WorkspaceFrame background={background} navigation={nav} stage={<WorkspaceStage label="Головна область"><p>Чат</p></WorkspaceStage>} />);
-    expect(screen.getByTestId('rift')).toBe(before);
   });
 
   it('switches the Dock to the full layout with a single widget', () => {

@@ -120,7 +120,8 @@ describe('restoreSession', () => {
 
   it('the module factory restores at once', async () => {
     const session = sessionFor();
-    const module = createAuthModule({ api: fakeApi({ restoreSession: async () => ({ kind: 'restored', session }) }), timers: manualTimers().timers });
+    // The fixture session lives from the fixed NOW: the factory must read the same clock, not the system time.
+    const module = createAuthModule({ api: fakeApi({ restoreSession: async () => ({ kind: 'restored', session }) }), now: () => NOW, timers: manualTimers().timers });
     expect(module.store.getState().operation).toBe('restore');
     await vi.waitFor(() => expect(module.store.getState().status).toBe('authenticated'));
     module.dispose();

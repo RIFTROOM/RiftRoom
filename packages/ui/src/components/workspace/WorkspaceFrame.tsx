@@ -2,12 +2,6 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 export interface WorkspaceFrameProps {
-  /**
-   * Optional decorative full-frame background under every area: no pointer events, hidden from
-   * assistive technology, never remounted when the areas change. The app shell (D-15) uses none —
-   * the legacy Infinite Rift background of Stage 4 PR D2.5 is switched off.
-   */
-  background?: ReactNode;
   /** Top bar above the main content and the context panel: search, notifications. */
   header?: ReactNode;
   /** Global navigation (NavigationSidebar): sidebar, icon rail or bottom bar by width. */
@@ -36,7 +30,7 @@ export interface WorkspaceFrameProps {
  * On a touch phone the mini player and the bottom navigation step aside while a text field has focus
  * (the software keyboard is up) — see `globals.css`.
  */
-export function WorkspaceFrame({ background, header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
+export function WorkspaceFrame({ header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
   const hasDock = dock !== undefined && dock !== null && dock !== false;
   return (
     <div
@@ -50,17 +44,6 @@ export function WorkspaceFrame({ background, header, navigation, dock, stage, mi
         className,
       )}
     >
-      {background && (
-        <div
-          aria-hidden="true"
-          data-slot="workspace-background"
-          // Its own compositing layer with strict containment: rasterised once, only blended under the
-          // interface — a click in a panel never repaints it.
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] will-change-transform"
-        >
-          {background}
-        </div>
-      )}
       <div
         data-dock={hasDock ? 'true' : 'false'}
         className={cn(
