@@ -80,6 +80,19 @@ jobs:
           docker inspect "$(docker compose ps -q redis)" --format '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{"\n"}}{{end}}' \
             | grep -qx "volume ${COMPOSE_PROJECT_NAME}_redis-data /data"
 
+      - name: Mailpit — SMTP delivery from the runner, message visible over HTTP
+        run: |
+          test "$(docker compose port mailpit 1025)" = "127.0.0.1:1025"
+          test "$(docker compose port mailpit 8025)" = "127.0.0.1:8025"
+          curl --fail --silent --show-error http://127.0.0.1:8025/readyz
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8025/
+          subject="compose-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf 'From: ci@riftroom.test\r\nTo: dev@riftroom.test\r\nSubject: %s\r\n\r\nCompose smoke test.\r\n' "$subject" > "$RUNNER_TEMP/mail.eml"
+          curl --fail --silent --show-error --url smtp://127.0.0.1:1025 \
+            --mail-from ci@riftroom.test --mail-rcpt dev@riftroom.test --upload-file "$RUNNER_TEMP/mail.eml"
+          curl --fail --silent --show-error http://127.0.0.1:8025/api/v1/messages \
+            | jq -e --arg subject "$subject" '[.messages[] | select(.Subject == $subject)] | length == 1'
+
       - name: Service logs (on failure)
         if: failure()
         run: docker compose logs --no-color

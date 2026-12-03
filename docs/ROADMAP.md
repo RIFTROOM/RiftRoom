@@ -259,6 +259,7 @@ Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не з
 | 5.1 (решта) | не почато: health live / ready — після інтеграції реальних залежностей (5.3 / 5.4) |
 | 5.2 (1/3) | **реалізовано (`feat/mvp-compose-postgres`), очікує review:** `infrastructure/docker/compose.dev.yml` — PostgreSQL 18.7 (digest), named volume за схемою образу 18 (`/var/lib/postgresql`), healthcheck `pg_isready`, порт лише `127.0.0.1`; CI `compose-dev.yml` — політика dev-only, реальний smoke (`SELECT 1`) у тимчасовому compose-проєкті на GitHub-hosted Linux — [README](../README.md#local-infrastructure-docker-compose-development-only). Далі: кеш (2/3), Mailpit (3/3) |
 | 5.2 (2/3) | **реалізовано (`feat/mvp-compose-cache`, stacked на 1/3), очікує review:** Redis 8.12.0 (digest) як dev-дефолт — **A-5 (Redis чи Valkey) лишається відкритим**; `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction`, named volume `/data`, healthcheck `PING`, порт лише `127.0.0.1`; smoke у CI (PING, конфігурація, AOF) |
+| 5.2 (3/3) | **реалізовано (`feat/mvp-compose-mailpit`, stacked на 2/3), очікує review:** Mailpit v1.34.1 (digest) — SMTP `127.0.0.1:1025`, UI / API `127.0.0.1:8025`, healthcheck `readyz`; smoke у CI: лист через SMTP з runner видно в HTTP API. Разом 1/3–3/3 — один `compose.dev.yml` |
 | 5.2–5.6 | не почато |
 
 **Критерії приймання:** `GET /api/health/ready` перевіряє БД і Redis; некоректний env не дає стартувати (для наявних змінних — 5.1a); інтеграційний тест репозиторію на Testcontainers проходить у CI; міграції застосовуються з нуля.

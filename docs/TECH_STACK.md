@@ -158,7 +158,7 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | Redis | 8.12 | `appendonly yes`, `noeviction`. **Ліцензія** Redis 8 — RSALv2 / SSPLv1 / AGPLv3 (на вибір): для самостійного хостингу без модифікацій зазвичай прийнятно, але це рішення власника |
 | Valkey (альтернатива Redis) | 9.2 | BSD-ліцензія, сумісний протокол; код RIFTROOM працює з обома (лише `REDIS_URL`) |
 | Nginx | 1.30.x (stable) | reverse proxy, TLS, CSP |
-| Mailpit | перевірити в Stage 6 | SMTP-пастка для dev |
+| Mailpit | 1.34.1 (Docker Hub, 2026-12-03) | SMTP-пастка для dev; `infrastructure/docker/compose.dev.yml` (Stage 5.2) |
 | Docker / Docker Compose | актуальні на хості | dev-інфраструктура з Stage 5 |
 | GitHub Actions | — | CI з Stage 1 |
 | S3-compatible storage | вендор не обрано | аватари, аудіо `local-audio`, бекапи |
