@@ -25,6 +25,15 @@ export function errorCodeFor(status: number): ErrorCode {
   return CODE_BY_STATUS.get(status) ?? (status >= 400 && status < 500 ? 'BAD_REQUEST' : 'INTERNAL');
 }
 
+/**
+ * The log record of an error answered with 500, and its only variable field: a finite, static category
+ * decided by `instanceof` alone. Nothing of the exception itself is read — no name, message, stack, cause
+ * or own fields: all of them are free-form strings that may carry data (policy of platform/observability).
+ */
+export const UNHANDLED_ERROR_EVENT = 'http.unhandled_error';
+export const UNHANDLED_ERROR_MESSAGE = 'Request failed with an unhandled error';
+export type UnhandledErrorCategory = 'http_exception' | 'unexpected';
+
 /** The part of the HTTP response the filter writes (the Express response, structurally). */
 interface JsonResponse {
   readonly headersSent: boolean;
@@ -40,8 +49,9 @@ interface JsonResponse {
  * or an unexpected error — becomes `{ error: { code, message } }` (ApiError in @riftroom/contracts).
  *
  * The client never sees the exception's own message, stack, cause, path or input: the message is fixed
- * per code. Unknown errors become 500 INTERNAL; they are logged with their type only (the message may hold
- * secrets or data), and the request record of platform/observability carries the status.
+ * per code. Unknown errors become 500 INTERNAL and are logged as one fixed record — event, code and a
+ * static category, nothing read from the exception; the request record of platform/observability
+ * carries the status.
  */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -52,7 +62,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const code = errorCodeFor(status);
     if (code === 'INTERNAL') {
-      this.logger.error({ error: { type: exception instanceof Error ? exception.name : typeof exception } }, 'request failed');
+      const category: UnhandledErrorCategory = exception instanceof HttpException ? 'http_exception' : 'unexpected';
+      this.logger.error({ event: UNHANDLED_ERROR_EVENT, code, category }, UNHANDLED_ERROR_MESSAGE);
     }
     if (response.headersSent) {
       // A streamed response broke half-way: nothing valid can be sent any more.
