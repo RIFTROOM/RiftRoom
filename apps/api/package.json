@@ -12,6 +12,7 @@
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src test",
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.ts",
+    "test:outage": "vitest run --config vitest.outage.config.ts",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status"
@@ -25,6 +26,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@riftroom/contracts": "*",
+    "ioredis": "6.1.0",
     "nestjs-cls": "7.0.2",
     "pino": "^10.4.0",
     "prisma": "7.10.1",

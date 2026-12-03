@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
 /*
- * Database tests against a real, migrated PostgreSQL (DATABASE_URL). Run by the "Database (Prisma)"
- * workflow on a throw-away PostgreSQL; locally only with a database of your own. A missing or invalid
- * DATABASE_URL fails the run — these tests are never skipped.
+ * Tests against a real, migrated PostgreSQL (DATABASE_URL) and a real Redis (REDIS_URL). Run by the
+ * "Database (Prisma) and Redis" workflow on throw-away services; locally only with services of your own.
+ * A missing or invalid DATABASE_URL / REDIS_URL fails the run — these tests are never skipped.
  */
 export default defineConfig({
   // Same decorator handling as vitest.config.ts: the Nest tests need it.

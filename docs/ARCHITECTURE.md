@@ -309,7 +309,8 @@ music ──▶ —
 | `queue` | BullMQ-з'єднання й реєстрація черг |
 | `realtime` | Socket.IO-сервер, Redis-adapter, автентифікація handshake через порт `SessionValidator` (реалізує модуль auth), приєднання до `user:{id}` і `session:{id}` |
 | `http` | префікс `/api`, Helmet, ліміти тіла, Origin-guard, глобальний фільтр помилок |
-| `observability` | pino (redact), Sentry, health `/api/health/live` і `/api/health/ready` |
+| `observability` | pino (redact), Sentry |
+| `health` | liveness `/api/health` і readiness `/api/health/ready` (PostgreSQL і Redis через проби, які реєструють `platform/database` і `platform/redis` при активації; 200 / 503, лише стани `up` / `down` / `inactive`) |
 
 `platform` залежить лише від бібліотек і `contracts`; модулі реєструють у ньому свої обробники (gateway-и, черги) через стандартні механізми Nest.
 
