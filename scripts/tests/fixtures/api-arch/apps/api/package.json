@@ -1,0 +1,9 @@
+{
+  "name": "@riftroom/api-arch-fixture",
+  "private": true,
+  "dependencies": {
+    "@prisma/adapter-pg": "1.0.0",
+    "@prisma/client": "1.0.0",
+    "pg": "1.0.0"
+  }
+}

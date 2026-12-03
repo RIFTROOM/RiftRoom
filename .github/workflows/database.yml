@@ -1,0 +1,145 @@
+name: Database (Prisma)
+
+# Prisma Migrate and the Prisma Client (@prisma/adapter-pg) against a real PostgreSQL 18 on a GitHub-hosted
+# Linux runner: a fresh, throw-away compose project per run (the postgres service of
+# infrastructure/docker/compose.dev.yml, the same pinned image as Stage 5.2), removed at the end.
+# No `branches` filter on pull_request, so stacked PRs are covered too (ci.yml only runs for PRs into
+# main / dev / mvp).
+on:
+  pull_request:
+    paths:
+      - apps/api/**
+      - package.json
+      - package-lock.json
+      - .npmrc
+      - .nvmrc
+      - infrastructure/docker/compose.dev.yml
+      - .github/workflows/database.yml
+  push:
+    branches: [main, dev, mvp]
+    paths:
+      - apps/api/**
+      - package.json
+      - package-lock.json
+      - .npmrc
+      - .nvmrc
+      - infrastructure/docker/compose.dev.yml
+      - .github/workflows/database.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Must match "packageManager" in package.json (as in ci.yml).
+  NPM_VERSION: 12.2.3
+  TURBO_TELEMETRY_DISABLED: 1
+  # Prisma CLI: no usage telemetry / update check (prisma generate runs in several jobs).
+  CHECKPOINT_DISABLE: 1
+
+defaults:
+  run:
+    # Explicit bash: -e and -o pipefail, so `cmd | tee` fails when cmd fails.
+    shell: bash
+
+jobs:
+  prisma:
+    name: Prisma migrate + client (PostgreSQL 18)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: infrastructure/docker/compose.dev.yml
+      # A throw-away project for this run only: `down --volumes` at the end removes exactly its container,
+      # network and data volume, nothing else on the runner.
+      COMPOSE_PROJECT_NAME: riftroom-db-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install npm ${{ env.NPM_VERSION }}
+        run: npm install --global npm@${{ env.NPM_VERSION }}
+
+      - name: Install from lockfile (linked, strict install-script policy from .npmrc)
+        run: npm ci
+
+      - name: Generate the Prisma Client
+        run: npm run db:generate --workspace @riftroom/api
+
+      - name: Start a fresh PostgreSQL (postgres service only) and wait for its healthcheck
+        run: |
+          test "$(docker compose config --format json | jq -r .name)" = "$COMPOSE_PROJECT_NAME"
+          docker compose up --detach --wait --wait-timeout 180 postgres
+          test "$(docker compose port postgres 5432)" = "127.0.0.1:5432"
+
+      - name: DATABASE_URL for this run (masked, never printed)
+        run: |
+          # The throw-away development credentials come from compose.dev.yml itself, not from this file.
+          password="$(docker compose config --format json | jq -er .services.postgres.environment.POSTGRES_PASSWORD)"
+          url="postgresql://riftroom:${password}@127.0.0.1:5432/riftroom"
+          echo "::add-mask::${password}"
+          echo "::add-mask::${url}"
+          echo "DATABASE_URL=${url}" >> "$GITHUB_ENV"
+          # Kept only to prove below that no command output contains it.
+          echo "DB_PASSWORD_FOR_LOG_CHECK=${password}" >> "$GITHUB_ENV"
+
+      - name: The database starts empty (no migrations table, no module schemas)
+        run: |
+          sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
+          [[ "$(sql 'SHOW server_version_num')" == 18* ]]
+          test "$(sql "SELECT to_regclass('public._prisma_migrations') IS NULL")" = "t"
+          test "$(sql "SELECT count(*) FROM information_schema.schemata WHERE schema_name IN ('auth','users','social','chat','music','playlists','rooms','notifications')")" = "0"
+
+      - name: prisma migrate deploy — from zero
+        run: |
+          npm run db:migrate:deploy --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/deploy-1.log"
+          grep -q '20261203000000_platform_module_schemas' "$RUNNER_TEMP/deploy-1.log"
+          grep -q 'All migrations have been successfully applied' "$RUNNER_TEMP/deploy-1.log"
+          sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "1"
+          sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-1.txt"
+
+      - name: prisma migrate deploy — again, nothing is re-applied
+        run: |
+          npm run db:migrate:deploy --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/deploy-2.log"
+          grep -q 'No pending migrations to apply' "$RUNNER_TEMP/deploy-2.log"
+          sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
+          sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-2.txt"
+          # Same single row, same timestamps: the migration was not applied a second time.
+          diff "$RUNNER_TEMP/migrations-1.txt" "$RUNNER_TEMP/migrations-2.txt"
+          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 1
+
+      - name: prisma migrate status, and no drift between the database and prisma/schema
+        working-directory: apps/api
+        run: |
+          npm run db:migrate:status 2>&1 | tee "$RUNNER_TEMP/status.log"
+          grep -q 'Database schema is up to date' "$RUNNER_TEMP/status.log"
+          npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code 2>&1 | tee "$RUNNER_TEMP/diff.log"
+
+      - name: Queries through PrismaClient and @prisma/adapter-pg (npm run test:db)
+        run: npm run test:db --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/test-db.log"
+
+      - name: No command output contains the database password or URL
+        run: |
+          for log in "$RUNNER_TEMP"/*.log; do
+            if grep -qF "$DB_PASSWORD_FOR_LOG_CHECK" "$log"; then echo "credential found in $(basename "$log")"; exit 1; fi
+          done
+
+      - name: PostgreSQL logs (on failure)
+        if: failure()
+        run: docker compose logs --no-color postgres
+
+      - name: Remove the temporary compose project
+        if: always()
+        run: docker compose down --volumes --remove-orphans

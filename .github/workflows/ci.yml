@@ -18,6 +18,8 @@ env:
   # Must match "packageManager" in package.json. Node comes from .nvmrc; its bundled npm is older.
   NPM_VERSION: 12.2.3
   TURBO_TELEMETRY_DISABLED: 1
+  # Prisma CLI: no usage telemetry / update check (prisma generate runs in several jobs).
+  CHECKPOINT_DISABLE: 1
 
 jobs:
   repository:

@@ -279,9 +279,19 @@ module.exports = {
       from: { path: '^apps/api/src/(platform|shared)/' },
       to: { path: '^apps/api/src/modules/' },
     },
+    {
+      name: 'api-prisma-only-in-database-or-infrastructure',
+      comment:
+        'B5: Prisma (CLI, client, driver adapter), the node-postgres driver, the generated client and platform/database itself are used only by platform/database and modules/*/infrastructure.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/database|modules/[^/]+/infrastructure)/' },
+      to: { path: ['(^|/)node_modules/(@prisma/[^/]+|prisma|pg)/', '^apps/api/src/platform/database/'] },
+    },
   ],
   options: {
-    doNotFollow: { path: 'node_modules' },
+    // The generated Prisma Client (prisma generate, gitignored) is Prisma's code, with its own internal
+    // cycles: it stays in the graph, so imports *of* it are checked (B5), but its own imports are not followed.
+    doNotFollow: { path: ['node_modules', '^apps/api/src/platform/database/generated/'] },
     // Only our own build output. A broad '(^|/)dist/' would also drop npm packages that
     // resolve into node_modules/<pkg>/dist and silently blind the npm rules (G8, G2, G3).
     exclude: { path: '^(apps|packages)/[^/]+/(dist|coverage|storybook-static|\\.turbo)/' },

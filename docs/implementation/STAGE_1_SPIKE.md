@@ -61,7 +61,7 @@
 
 | Пункт ADR-0002 §4 | Статус | Коли |
 |---|---|---|
-| S4 `prisma generate` і шлях згенерованого клієнта під linked | **не перевірено** — Prisma не входить у Stage 1 | разом із першою Prisma-моделлю (backend foundation) |
+| S4 `prisma generate` і шлях згенерованого клієнта під linked | **перевірено в Stage 5.3a**: генератор `prisma-client` пише в `apps/api/src/platform/database/generated/` (gitignored), Turbo запускає `db:generate` перед `build` / `typecheck` / `test` | — |
 | S3 Storybook build під linked | **не перевірено** — Storybook не входить у Stage 1 | етап дизайн-системи |
 | S3 Playwright під linked | **не перевірено** — e2e не входить у Stage 1 | разом із першим e2e-тестом |
 | Install-скрипти Prisma, `argon2`, `esbuild`, `msw` | **не перевірено** — пакети ще не встановлені | при їх додаванні; строгий режим змусить ухвалити рішення |
