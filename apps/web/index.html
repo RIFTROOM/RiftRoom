@@ -2,8 +2,13 @@
 <html lang="uk" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the app pads itself with env(safe-area-inset-*) (Stage 4.7).
+         interactive-widget=resizes-content: on Android the software keyboard shrinks the layout (100dvh),
+         so the composer sits above it instead of under it (iOS ignores it and pans the visual viewport). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark" />
+    <!-- No favicon yet (a brand decision): an empty icon instead of a /favicon.ico 404 on every load. -->
+    <link rel="icon" href="data:," />
     <title>RIFTROOM</title>
   </head>
   <body>

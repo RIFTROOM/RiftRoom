@@ -190,7 +190,7 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 4.4 | **Спайк A-2 і D-8:** «стабільні екземпляри» (portal host) vs лише винесений стан; View Transitions vs FLIP → ADR-0006 |
 | 4.5 | Переміщення: кнопки, клавіатурні скорочення (якщо D-4 затверджено), фокус і `aria-live`, «Назад» |
 | 4.6 | Модуль `auth` (presentation + application) з fake `AuthApiPort`: Login, Register, Verify, Reset — повний UX без backend |
-| 4.7 | Адаптивний Workspace за затвердженим мобільним сценарієм (D-9 / P-4) |
+| 4.7 | Адаптивний Workspace за затвердженим мобільним сценарієм (D-9 / P-4); виконано як responsive, accessibility & UX hardening усіх екранів |
 
 **Стан (2026-12-03):**
 
@@ -205,14 +205,35 @@ MVP-first: етапи 1–4 + частини 8 і 10 на demo-адаптера�
 | 4.x (D-15, PR 1/3) | **реалізовано (`feat/mvp-apple-inspired-redesign`), очікує review:** Apple-inspired App Shell — токени D-15, Sidebar · головна · контекстна панель, Головна = соціальна стрічка (модуль `social`, демо), Chat — окремий розділ, «Зараз грає» в панелі, Infinite Rift знято з інтерфейсу — [APP_SHELL.md](implementation/APP_SHELL.md). Далі: PR 2 (Social Feed UI), PR 3 (Chat / Music integration) |
 | 4.x (D-15, PR 2/3) | **реалізовано (`feat/mvp-social-feed-ui`), очікує review:** Social Feed UI — композер (локальна публікація «лише на цьому пристрої», валідація, поточний трек / демо-зображення), п'ять типів постів (зокрема кімната прослуховування без фальшивого «Приєднатися»), меню поста (сховати / повернути / видалити свій), Friends Activity у контекстній панелі (демо-знімок, не realtime; смуга на tablet / mobile) — [SOCIAL_MODULE.md](implementation/SOCIAL_MODULE.md). Далі: PR 3 (Chat / Music integration) |
 | 4.x (D-15, PR 3/3) | **реалізовано (`feat/mvp-chat-music-integration`), очікує review — Apple-inspired redesign завершено (3/3):** Chat — сторінка з двома колонками (розмови · розмова; на телефоні по одній із «До розмов»), чесне «Надіслати — незабаром»; Music — сторінка (зараз грає, черга, бібліотека «Вподобане»); компактний «Зараз грає» в контекстній панелі; міні-плеєр 44 px над нижньою навігацією; одна playback session і одна видима play / pause на будь-якій ширині; domain / application не змінено — [CHAT_MUSIC_PAGES.md](implementation/CHAT_MUSIC_PAGES.md) |
-| 4.6 | **реалізовано (`feat/mvp-auth-demo-module`), очікує review:** модуль `auth` (domain, `AuthApiPort`, use cases, `DemoAuthAdapter` із контрактними тестами, presentation) — Login, Register → Verify, Forgot → Reset, демосесія з відновленням після reload, профіль `/account` і «Вийти»; профіль у Sidebar / верхній панелі; автор публікацій — через `ViewerPort`; коди підтвердження й відновлення — **демокод на екрані, листи не надсилаються**, пароль ніде не зберігається; захист `returnTo` від open redirect; unit, інтеграційні, Storybook і Playwright E2E (9 розмірів); **розлом (Infinite Rift) видалено повністю за рішенням власника (D-16)** — компонент, 3D-стек Three.js, токени `rift-*`, WebGL-тести — [AUTH_MODULE.md](implementation/AUTH_MODULE.md) |
-| 4.7 | не почато (адаптивність за D-9 — частково покрито App Shell) |
+| 4.6 | **реалізовано (`feat/mvp-auth-demo-module`), злито в `mvp` (PR #34; видалення розлому D-16 — PR #36):** модуль `auth` (domain, `AuthApiPort`, use cases, `DemoAuthAdapter` із контрактними тестами, presentation) — Login, Register → Verify, Forgot → Reset, демосесія з відновленням після reload, профіль `/account` і «Вийти»; профіль у Sidebar / верхній панелі; автор публікацій — через `ViewerPort`; коди підтвердження й відновлення — **демокод на екрані, листи не надсилаються**, пароль ніде не зберігається; захист `returnTo` від open redirect; unit, інтеграційні, Storybook і Playwright E2E (9 розмірів); **розлом (Infinite Rift) видалено повністю за рішенням власника (D-16)** — компонент, 3D-стек Three.js, токени `rift-*`, WebGL-тести — [AUTH_MODULE.md](implementation/AUTH_MODULE.md) |
+| 4.7 | **реалізовано (`feat/mvp-responsive-a11y-hardening`), очікує review:** responsive, accessibility & UX hardening усіх екранів (11 маршрутів × 9 обов'язкових розмірів + проміжні ширини, 200 % zoom, text spacing, live resize) — 12 підтверджених дефектів виправлено без зміни композиції D-15 і domain / application: підказки навігації поза контейнером, фокус у forced colors, фокус composer-а, reflow розмови Chat (0 px повідомлень при 200 %), 16 px поля на touch (iOS zoom), safe areas, клавіатура на телефоні, переповнення й обрізання на 320 px, favicon 404, ціль пошуку; регресійні unit / Storybook / Playwright тести, виміри до / після — [RESPONSIVE_A11Y_HARDENING.md](implementation/RESPONSIVE_A11Y_HARDENING.md). Мобільний сценарій D-9 / P-4 реалізовано як пропозицію — формальне затвердження за власником |
 
 Stage 3 PR D (3.7, CSP hardening) ще не виконано — Stage 3 не закрито; PR A від нього не залежить (CSP у web не змінювався).
 
 **Критерії приймання:** WS-1…WS-8 виконуються на fake-даних; модуль ніколи не в двох місцях (unit + e2e); переміщення не перемонтовує фіктивний «engine-лічильник» поза React (доказ інваріанту ще до справжнього плеєра); повна клавіатурна навігація; axe чисто.
 **Тести й CI:** unit `computeLayout` (усі переходи), use cases з in-memory навігатором; Playwright: три стани, перемикання, повернення, deep link, back/forward, reduced-motion.
 **Ризики:** складність анімації з React-перемонтуванням → рішення спайку 4.4 до 4.5.
+
+#### Звіт про готовність Stage 4 (2026-12-03, після 4.7) — **не затверджено**
+
+Задачі 4.1–4.7 реалізовано; 4.1–4.6 злито в `mvp`, 4.7 — у PR на review. Перевірено кожен критерій приймання — чесно, без позначки «завершено». **Stage 4 не закрито: остаточне затвердження — за власником проєкту.**
+
+| Критерій | Стан | Доказ / що відкрито |
+|---|---|---|
+| WS-1…WS-5 (Dock-сценарії) | замінено рішенням D-15 | Композиція Dock · Stage історична; її еквівалент — Sidebar · головна · контекстна панель, Chat і Music — сторінки головної області, «Зараз грає» — у панелі / міні-плеєрі ([APP_SHELL.md](implementation/APP_SHELL.md)). Формулювання WS-1…WS-5 у PRODUCT.md не оновлено під D-15 — потрібне рішення власника |
+| WS-6 модуль ніколи не в двох місцях | виконано | unit + Playwright (одна видима play / pause на будь-якій ширині, зокрема при live resize — 4.7) |
+| WS-7 інші розділи в головній області | **не виконано** | Кімнати, друзі, налаштування — пізніше (кнопки «незабаром»); `/account` — окремий екран модуля `auth` поза Workspace |
+| WS-8 відновлення після reload | виконано | URL + налаштування, Playwright (reload зберігає розмову й чернетку) |
+| «Engine-лічильник» поза React не перемонтовується | виконано | `FakePlaybackEngine`, `stable-docking.test.tsx`, [ADR-0006](decisions/0006-stable-docking.md) |
+| Повна клавіатурна навігація | виконано в Chromium | Playwright (Tab-порядок, фокус-кільця, forced colors — 4.7); D-4 (скорочення) **не затверджено** |
+| axe чисто | виконано в Chromium | 0 порушень: 11 маршрутів × 9 розмірів (143 перевірки, 4.7) + Storybook a11y |
+| Playwright: стани, deep link, back / forward, reduced motion | виконано | `workspace`, `shell`, `pages`, `auth`, `hardening` (104 тести, 3 стабільні прогони в 4.7) |
+| Анімація переходу (D-8) | **не вирішено** | Анімації немає до рішення D-8 |
+| Мобільний сценарій (D-9 / P-4) | реалізовано як пропозицію | Нижня навігація + міні-плеєр + «До розмов»; формально **не затверджено** |
+| Залежність від Stage 3 | **відкрито** | Stage 3 PR D (3.7, CSP; `<style>` від Radix ScrollArea) не виконано |
+| Кросбраузерність, реальні пристрої, екранні читачі | **не перевірено** | Лише Chromium (Chrome); Firefox / WebKit — крок 7 backlog; iOS / Android і VoiceOver / NVDA / TalkBack — вручну, не виконувалось |
+
+**Що потрібно для затвердження Stage 4:** рішення власника щодо WS-1…WS-5 / WS-7 після D-15, D-4, D-8, D-9 / P-4; review і merge PR 4.7; або явне перенесення відкритих пунктів (WS-7, CSP, кросбраузерність) у наступні етапи.
 
 ---
 

@@ -123,8 +123,16 @@ function DemoImage({ alt, seed }: { alt: string; seed: number }) {
 function UnavailableAction({ label, unavailable, icon, children }: { label: string; unavailable: string; icon: ReactNode; children?: ReactNode }) {
   // Not wired yet: disabled and named so ("— незабаром"), never a fake success.
   return (
-    // With visible text the name comes from it; an icon-only button gets an aria-label.
-    <Button variant="ghost" size={children ? 'sm' : 'icon-sm'} disabled aria-label={children ? undefined : `${label} — ${unavailable}`} title={unavailable} className="shrink-0 text-muted-foreground">
+    // With visible text the name comes from it; an icon-only button gets an aria-label. A text button may
+    // wrap (Stage 4.7): on a 320px phone "Переглянути кімнату · незабаром" spilled out of the card.
+    <Button
+      variant="ghost"
+      size={children ? 'sm' : 'icon-sm'}
+      disabled
+      aria-label={children ? undefined : `${label} — ${unavailable}`}
+      title={unavailable}
+      className={cn('shrink-0 text-muted-foreground', children ? 'h-auto min-h-8 max-w-full flex-wrap justify-start py-1.5 text-left whitespace-normal' : undefined)}
+    >
       {icon}
       {children}
     </Button>

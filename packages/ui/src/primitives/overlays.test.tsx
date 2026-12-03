@@ -23,6 +23,10 @@ import {
   ToastProvider,
   ToastTitle,
   ToastViewport,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '../index';
 
 describe('Dialog', () => {
@@ -130,5 +134,34 @@ describe('Toast', () => {
 
     await user.click(screen.getByRole('button', { name: 'Закрити' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+function TooltipHost({ container }: { container?: HTMLElement | null }) {
+  return (
+    <TooltipProvider>
+      <Tooltip open>
+        <TooltipTrigger asChild>
+          <Button>Музика</Button>
+        </TooltipTrigger>
+        <TooltipContent container={container}>Підказка</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+describe('Tooltip', () => {
+  it('portals to the body by default', () => {
+    render(<TooltipHost />);
+    expect(screen.getByRole('tooltip').closest('[data-testid="host"]')).toBeNull();
+  });
+
+  it('portals into the given container (so container queries can reach it)', () => {
+    const host = document.createElement('div');
+    host.dataset.testid = 'host';
+    document.body.append(host);
+    render(<TooltipHost container={host} />);
+    expect(host.contains(screen.getByRole('tooltip'))).toBe(true);
+    host.remove();
   });
 });

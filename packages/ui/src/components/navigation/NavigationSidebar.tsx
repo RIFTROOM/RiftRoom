@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '../../primitives/avatar';
@@ -131,11 +131,13 @@ function NavItem({
   active,
   onNavigate,
   renderLink,
+  tooltipContainer,
 }: {
   item: NavigationItem;
   active: boolean;
   onNavigate?: (id: string) => void;
   renderLink?: NavigationSidebarProps['renderLink'];
+  tooltipContainer: HTMLElement | null;
 }) {
   const current = active ? ('page' as const) : undefined;
   // With a note the visible text names the control ("Пошук незабаром"); an aria-label would hide the
@@ -188,7 +190,11 @@ function NavItem({
     <li className={cn('flex @7xl/workspace:w-full', item.disabled && '@max-3xl/workspace:hidden')}>
       <Tooltip>
         <TooltipTrigger asChild>{control}</TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8} className="@max-3xl/workspace:hidden @7xl/workspace:hidden">
+        {/* Only the compact rail needs it (the label is visible on the wide sidebar and the mobile bar).
+            Portalled into the <nav>, not <body>: the container queries below match only inside the
+            WorkspaceFrame (Stage 4.7 — from <body> the tooltip duplicated visible labels and, on a
+            phone, covered the neighbouring item). */}
+        <TooltipContent container={tooltipContainer} side="right" sideOffset={8} className="@max-3xl/workspace:hidden @7xl/workspace:hidden">
           {name}
         </TooltipContent>
       </Tooltip>
@@ -234,28 +240,32 @@ export function NavigationSidebar({
   profile,
   className,
 }: NavigationSidebarProps) {
+  const [navElement, setNavElement] = useState<HTMLElement | null>(null);
   return (
     <TooltipProvider delayDuration={300}>
       <nav
+        ref={setNavElement}
         aria-label={label}
         data-slot="navigation-sidebar"
         className={cn(
           'flex h-full w-full flex-col items-center gap-1 border-r bg-sidebar px-3 py-5',
           '@7xl/workspace:items-stretch @7xl/workspace:px-4',
           '@max-3xl/workspace:h-auto @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around @max-3xl/workspace:border-t @max-3xl/workspace:border-r-0 @max-3xl/workspace:px-2 @max-3xl/workspace:py-1',
+          // The mobile bar reaches the bottom edge; its items stay above the home indicator (Stage 4.7).
+          '@max-3xl/workspace:pb-[max(0.25rem,env(safe-area-inset-bottom))]',
           className,
         )}
       >
         {brand && <div className="mb-6 flex h-10 items-center justify-center @7xl/workspace:justify-start @7xl/workspace:px-3.5 @max-3xl/workspace:hidden">{brand}</div>}
         <ul className="flex flex-col items-center gap-1 @7xl/workspace:items-stretch @max-3xl/workspace:flex-1 @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around">
           {items.map((item) => (
-            <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} />
+            <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
           ))}
         </ul>
         {footerItems.length > 0 && (
           <ul className="mt-auto flex flex-col items-center gap-1 @7xl/workspace:items-stretch @max-3xl/workspace:hidden">
             {footerItems.map((item) => (
-              <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} />
+              <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
             ))}
           </ul>
         )}
