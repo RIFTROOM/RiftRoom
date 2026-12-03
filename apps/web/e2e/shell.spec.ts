@@ -53,7 +53,7 @@ for (const viewport of [
         expect(Math.abs(panel.y - main.y)).toBeLessThanOrEqual(1);
         expect(panel.width).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 319 : 299);
         // Now Playing on top, Friends Activity under it — one panel, no cards inside cards.
-        const music = await dock(page).getByRole('heading', { name: 'Музика', exact: true }).boundingBox();
+        const music = await dock(page).getByRole('heading', { name: 'Зараз грає', exact: true }).boundingBox();
         const friends = await dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' }).boundingBox();
         expect((friends?.y ?? 0) > (music?.y ?? 0)).toBe(true);
         await expect(stage(page).getByRole('heading', { name: 'Друзі зараз' })).toBeHidden();
@@ -80,7 +80,7 @@ test.describe('Feed and module pages', () => {
     await stage(page).getByRole('button', { name: /Олексій Коваль/ }).click();
     await stage(page).getByRole('textbox', { name: 'Повідомлення' }).fill('чернетка');
     // The Chat page takes exactly the Feed's column.
-    const chatBox = await stage(page).locator('[data-slot="widget"]').boundingBox();
+    const chatBox = await stage(page).locator('[data-slot="chat-page"]').boundingBox();
     expect(Math.abs((chatBox?.x ?? 0) - feedBox.x)).toBeLessThanOrEqual(1);
     expect(Math.abs((chatBox?.width ?? 0) - feedBox.width)).toBeLessThanOrEqual(1);
     await expect(page.locator('[data-slot="feed"]')).toHaveCount(0);

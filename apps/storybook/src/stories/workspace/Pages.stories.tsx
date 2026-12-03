@@ -1,0 +1,123 @@
+import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
+import { MusicMiniPlayer, MusicPage, NowPlaying } from '@riftroom/ui';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ChatPageDemo, musicLabels, musicPageLabels, tracks, useMusicDemo } from '../../mocks/workspace';
+
+/**
+ * The Chat and Music sections and the compact player (D-15, redesign 3/3) on the real components,
+ * with story-local state. Sizes exercise the pages' own container queries.
+ */
+const meta = {
+  title: 'Workspace/Pages',
+  parameters: { layout: 'padded' },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const box =
+  (width: number, height: number): Decorator =>
+  (Story) => (
+    <div className="flex flex-col" style={{ width, height, maxWidth: '100%' }}>
+      <Story />
+    </div>
+  );
+
+const noOverflow = async (root: HTMLElement) => {
+  await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
+};
+
+/** Wide: conversations and the open conversation side by side, split by a hairline. */
+export const ChatDesktop: Story = {
+  name: 'Chat · desktop',
+  decorators: [box(1040, 720)],
+  render: () => <ChatPageDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvas.getByRole('region', { name: 'Чат' });
+    await expect(within(page).getByRole('region', { name: 'Розмови' })).toBeVisible();
+    await expect(within(page).getByRole('log', { name: 'Повідомлення' })).toBeVisible();
+    // "Back" exists only on a narrow page (display: none here, so not in the accessibility tree).
+    await expect(within(page).queryByRole('button', { name: 'До розмов' })).toBeNull();
+    await expect(within(page).getByRole('button', { name: 'Надіслати — незабаром' })).toBeDisabled();
+    await noOverflow(canvasElement);
+  },
+};
+
+/** Narrow: one at a time — the conversation with "back", then the list; focus follows. */
+export const ChatNarrow: Story = {
+  name: 'Chat · narrow',
+  decorators: [box(360, 700)],
+  render: () => <ChatPageDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvas.getByRole('region', { name: 'Чат' });
+    await expect(within(page).queryByRole('region', { name: 'Розмови' })).toBeNull();
+    await userEvent.click(within(page).getByRole('button', { name: 'До розмов' }));
+    await waitFor(() => expect(within(page).getByRole('region', { name: 'Розмови' })).toBeVisible());
+    await expect(within(page).getByRole('button', { name: /Олексій Коваль/ })).toHaveFocus();
+    await userEvent.click(within(page).getByRole('button', { name: /Марія Шевчук/ }));
+    await waitFor(() => expect(within(page).getByRole('heading', { level: 3, name: 'Марія Шевчук' })).toHaveFocus());
+    await noOverflow(canvasElement);
+  },
+};
+
+function MusicPageStory() {
+  const music = useMusicDemo();
+  return <MusicPage {...music} queue={tracks.slice(1)} likedTracks={music.liked && music.track ? [music.track] : []} onCollapse={() => {}} />;
+}
+
+export const MusicDesktop: Story = {
+  name: 'Music · desktop',
+  decorators: [box(1040, 760)],
+  render: () => <MusicPageStory />,
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvas.getByRole('region', { name: 'Музика' });
+    await userEvent.click(within(page).getByRole('button', { name: 'Додати до вподобаного' }));
+    await expect(within(page).getByRole('list', { name: 'Вподобане' })).toHaveTextContent('Midnight Echo');
+    await expect(within(page).getByRole('button', { name: 'Наступний трек — незабаром' })).toBeDisabled();
+    await noOverflow(canvasElement);
+  },
+};
+
+export const MusicNarrow: Story = {
+  name: 'Music · narrow',
+  decorators: [box(360, 760)],
+  render: () => <MusicPageStory />,
+  play: async ({ canvasElement }) => {
+    await noOverflow(canvasElement);
+  },
+};
+
+function NowPlayingStory() {
+  const music = useMusicDemo();
+  return <NowPlaying {...music} onOpen={() => {}} />;
+}
+
+/** Compact Now Playing as in the context panel. */
+export const CompactNowPlaying: Story = {
+  name: 'Now Playing · compact',
+  decorators: [box(340, 260)],
+  render: () => <NowPlayingStory />,
+  play: async ({ canvas }) => {
+    const region = canvas.getByRole('region', { name: 'Зараз грає' });
+    await userEvent.click(within(region).getByRole('button', { name: 'Пауза' }));
+    await expect(within(region).getByRole('button', { name: 'Відтворити' })).toBeInTheDocument();
+    await expect(within(region).getByRole('progressbar', { name: 'Позиція відтворення' })).toHaveProperty('value', 44);
+  },
+};
+
+export const CompactNowPlayingEmpty: Story = {
+  name: 'Now Playing · nothing playing',
+  decorators: [box(340, 200)],
+  render: () => <NowPlaying labels={musicPageLabels} track={null} onPlayPause={() => {}} onOpen={() => {}} />,
+};
+
+/** Mobile mini player: track (opens Music) and play / pause on 44 px targets. */
+export const MiniPlayer: Story = {
+  name: 'Mini player · mobile',
+  decorators: [box(375, 80)],
+  render: () => <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={tracks[0] ?? null} isPlaying progress={44} onPlayPause={() => {}} onOpen={() => {}} />,
+  play: async ({ canvas }) => {
+    const region = canvas.getByRole('region', { name: 'Міні-плеєр' });
+    for (const button of within(region).getAllByRole('button')) await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
+};

@@ -72,7 +72,7 @@ export interface ChatWidgetProps {
   className?: string;
 }
 
-function PersonAvatar({ name, initials, url, className }: { name: string; initials: string; url?: string; className?: string }) {
+export function PersonAvatar({ name, initials, url, className }: { name: string; initials: string; url?: string; className?: string }) {
   return (
     <Avatar className={cn('size-11', className)}>
       {url && <AvatarImage src={url} alt={name} />}
@@ -81,7 +81,7 @@ function PersonAvatar({ name, initials, url, className }: { name: string; initia
   );
 }
 
-function SearchField({ id, placeholder, value, onChange }: { id: string; placeholder: string; value?: string; onChange?: (v: string) => void }) {
+export function SearchField({ id, placeholder, value, onChange }: { id: string; placeholder: string; value?: string; onChange?: (v: string) => void }) {
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 rounded-full bg-surface-2 px-4 text-muted-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
       <Search aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
@@ -101,7 +101,7 @@ function SearchField({ id, placeholder, value, onChange }: { id: string; placeho
   );
 }
 
-function ConversationList({
+export function ConversationList({
   conversations,
   activeId,
   labels,
@@ -131,6 +131,7 @@ function ConversationList({
               <button
                 type="button"
                 aria-current={active ? 'true' : undefined}
+                data-conversation-id={conversation.id}
                 onClick={() => onSelect?.(conversation.id)}
                 className="flex w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-surface-3"
               >
@@ -159,17 +160,23 @@ function ConversationList({
   );
 }
 
-function Composer({
+/**
+ * The message composer. Without `onSend` sending is not available (no Chat backend yet): the button is
+ * disabled and says so, and `sendUnavailable` explains it under the field — the draft still works.
+ */
+export function Composer({
   labels,
   draft,
   onDraftChange,
   onSend,
-}: Pick<ChatWidgetProps, 'labels' | 'draft' | 'onDraftChange' | 'onSend'>) {
+  sendUnavailable,
+}: Pick<ChatWidgetProps, 'labels' | 'draft' | 'onDraftChange' | 'onSend'> & { sendUnavailable?: { label: string; note: string } }) {
   const id = useId();
+  const noteId = useId();
   const [localDraft, setLocalDraft] = useState('');
   const value = draft ?? localDraft;
   const setValue = (next: string) => (onDraftChange ? onDraftChange(next) : setLocalDraft(next));
-  const canSend = value.trim().length > 0;
+  const canSend = value.trim().length > 0 && Boolean(onSend);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -181,24 +188,40 @@ function Composer({
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
   };
 
+  const unavailable = !onSend && sendUnavailable;
   return (
-    <form onSubmit={submit} className="flex shrink-0 items-end gap-2 rounded-xl border bg-surface-2 p-2 focus-within:border-border-strong">
-      <label htmlFor={id} className="sr-only">
-        {labels.composer}
-      </label>
-      <Textarea
-        id={id}
-        rows={1}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={labels.composerPlaceholder}
-        className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent text-chat focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent"
-      />
-      <Button type="submit" size="icon-lg" aria-label={labels.send} disabled={!canSend} className="shrink-0 rounded-lg">
-        <SendHorizontal aria-hidden="true" strokeWidth={1.5} />
-      </Button>
-    </form>
+    <div className="flex shrink-0 flex-col gap-1.5">
+      <form onSubmit={submit} className="flex items-end gap-2 rounded-xl border bg-surface-2 p-2 focus-within:border-border-strong">
+        <label htmlFor={id} className="sr-only">
+          {labels.composer}
+        </label>
+        <Textarea
+          id={id}
+          rows={1}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={labels.composerPlaceholder}
+          aria-describedby={unavailable ? noteId : undefined}
+          className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent text-chat focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent"
+        />
+        <Button
+          type="submit"
+          size="icon-lg"
+          aria-label={unavailable ? `${labels.send} — ${unavailable.label}` : labels.send}
+          title={unavailable ? unavailable.label : undefined}
+          disabled={!canSend}
+          className="shrink-0 rounded-lg"
+        >
+          <SendHorizontal aria-hidden="true" strokeWidth={1.5} />
+        </Button>
+      </form>
+      {unavailable && (
+        <p id={noteId} className="px-1 text-caption text-muted-foreground">
+          {unavailable.note}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -59,7 +59,7 @@ describe('Chat module in the Workspace', () => {
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
     expect(path()).toBe('/chat');
-    expect(await within(stage()).findByText('Оберіть розмову ліворуч')).toBeTruthy();
+    expect(await within(stage()).findByText('Оберіть розмову, щоб побачити повідомлення.')).toBeTruthy();
     expect(conversationList(stage())).toHaveLength(4);
 
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
@@ -107,11 +107,12 @@ describe('Chat module in the Workspace', () => {
     app.dispose();
   });
 
-  it('an unknown conversation (/chat/zzz) opens the Chat without a selection and without a fetch', async () => {
+  it('an unknown conversation (/chat/zzz) opens the Chat without a selection and without a fetch, saying it is not found', async () => {
     const adapters = spiedAdapters();
     const { app } = await renderApp('/chat/zzz', { adapters });
     await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
-    expect(await within(stage()).findByText('Оберіть розмову ліворуч')).toBeTruthy();
+    // The page says the conversation does not exist (not a silent empty pane).
+    expect(await within(stage()).findByText('Такої розмови немає. Оберіть іншу зі списку.')).toBeTruthy();
     for (const button of within(within(stage()).getByRole('list', { name: 'Розмови' })).getAllByRole('button')) {
       expect(button.getAttribute('aria-current')).toBeNull();
     }
@@ -179,5 +180,24 @@ describe('Chat module in the Workspace', () => {
     await act(() => app.router.navigate('/'));
     expect(app.dependencies.chat.store.getState()).toBe(chatState);
     app.dispose();
+  });
+
+  it('the Chat page: list and conversation side by side; sending is honestly unavailable, drafts stay per conversation', async () => {
+    const user = userEvent.setup();
+    await renderApp('/chat/c1');
+    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    const page = within(stage()).getByRole('region', { name: 'Чат' });
+    expect(within(page).getByRole('region', { name: 'Розмови' })).toBeTruthy();
+    expect(within(page).getByRole('heading', { level: 3, name: 'Олексій Коваль' })).toBeTruthy();
+    const send = within(page).getByRole('button', { name: 'Надіслати — незабаром' }) as HTMLButtonElement;
+    await user.type(await composer(), 'чернетка c1');
+    expect(send.disabled).toBe(true);
+    expect(within(page).getByText(/надсилання з’явиться разом із сервером чату/)).toBeTruthy();
+
+    await user.click(within(page).getByRole('button', { name: /Марія Шевчук/ }));
+    await waitFor(() => expect(within(page).getByRole('heading', { level: 3, name: 'Марія Шевчук' })).toBeTruthy());
+    expect((await composer()).value).toBe('');
+    await user.click(within(page).getByRole('button', { name: /Олексій Коваль/ }));
+    await waitFor(async () => expect((await composer()).value).toBe('чернетка c1'));
   });
 });

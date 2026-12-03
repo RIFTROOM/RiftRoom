@@ -1,4 +1,4 @@
-import { MusicWidget, type WorkspacePlacement } from '@riftroom/ui';
+import { MusicPage, NowPlaying, type WorkspacePlacement } from '@riftroom/ui';
 import { musicLabels } from './copy';
 import { useNowPlaying } from './now-playing';
 
@@ -15,30 +15,44 @@ export interface MusicSurfaceProps {
 }
 
 /**
- * Music wherever the Workspace puts it (all three placements). It remounts when it moves (ADR-0006);
- * play / pause lives in the playback session, the queue and "liked" in the Music store — all outside
- * React, so a move changes none of it. Demo session: nothing is audible.
+ * Music wherever the Workspace puts it: the Music page in the main area, compact Now Playing in the
+ * context panel (D-15, redesign 3/3). It remounts when it moves (ADR-0006); play / pause lives in the
+ * playback session, the queue and "liked" in the Music store — all outside React, so a move changes
+ * none of it. Previous / next / seek are not use cases yet: shown as "незабаром". Nothing is audible.
  */
 export function MusicSurface({ placement, onOpenInStage, onReturnToDock }: MusicSurfaceProps) {
   const music = useNowPlaying();
-  const inStage = placement === 'stage';
   return (
     <div data-playback-engine={music.playbackSessionId} className="contents">
-      <MusicWidget
-        placement={placement}
-        labels={musicLabels}
-        track={music.track}
-        isPlaying={music.isPlaying}
-        progress={music.progress}
-        positionLabel={music.positionLabel}
-        durationLabel={music.durationLabel}
-        queue={music.queue}
-        liked={music.liked}
-        onPlayPause={music.togglePlayback}
-        onToggleLike={music.toggleLike}
-        onExpand={inStage ? undefined : () => onOpenInStage()}
-        onCollapse={inStage ? onReturnToDock : undefined}
-      />
+      {placement === 'stage' ? (
+        <MusicPage
+          labels={musicLabels}
+          track={music.track}
+          isPlaying={music.isPlaying}
+          progress={music.progress}
+          positionLabel={music.positionLabel}
+          durationLabel={music.durationLabel}
+          liked={music.liked}
+          queue={music.queue}
+          likedTracks={music.likedTracks}
+          onPlayPause={music.togglePlayback}
+          onToggleLike={music.toggleLike}
+          onCollapse={onReturnToDock}
+        />
+      ) : (
+        <NowPlaying
+          labels={musicLabels}
+          track={music.track}
+          isPlaying={music.isPlaying}
+          progress={music.progress}
+          positionLabel={music.positionLabel}
+          durationLabel={music.durationLabel}
+          liked={music.liked}
+          onPlayPause={music.togglePlayback}
+          onToggleLike={music.toggleLike}
+          onOpen={() => onOpenInStage()}
+        />
+      )}
     </div>
   );
 }

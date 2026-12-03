@@ -309,13 +309,19 @@ describe('MusicWidget', () => {
     expect(onToggleShuffle).toHaveBeenCalledOnce();
   });
 
-  it('mini player: labelled region with play / next', async () => {
+  it('mini player: a labelled region with the track (opens Music) and play / pause only, on 44 px targets', async () => {
     const user = userEvent.setup();
     const onPlayPause = vi.fn();
-    render(
-      <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={track} onPlayPause={onPlayPause} onNext={vi.fn()} />,
-    );
-    await user.click(within(screen.getByRole('region', { name: 'Міні-плеєр' })).getByRole('button', { name: 'Відтворити' }));
+    const onOpen = vi.fn();
+    render(<MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={track} onPlayPause={onPlayPause} onOpen={onOpen} />);
+    const region = screen.getByRole('region', { name: 'Міні-плеєр' });
+    const play = within(region).getByRole('button', { name: 'Відтворити' });
+    await user.click(play);
     expect(onPlayPause).toHaveBeenCalledOnce();
+    // The name of the open control is the action plus the visible track (WCAG 2.5.3).
+    await user.click(within(region).getByRole('button', { name: 'Відкрити музику в головній області: Midnight Echo Ambient Session' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(within(region).getAllByRole('button')).toHaveLength(2);
+    expect(play.className).toContain('size-11');
   });
 });

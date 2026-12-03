@@ -169,7 +169,7 @@
 
 ## 5. Dynamic Workspace
 
-> **D-15 (2026-12-02):** Workspace показано як App Shell — Sidebar · головна область (Stage: Головна-стрічка або сторінка модуля) · контекстна панель (Dock: «Зараз грає»; з PR 2/3 під ним Friends Activity — [SOCIAL_MODULE.md](implementation/SOCIAL_MODULE.md)). Нижче 64rem Friends Activity — горизонтальна смуга над стрічкою. Логіка розділу (Stage / Dock, URL, переміщення, стан) чинна; вигляд і розміщення — [APP_SHELL.md](implementation/APP_SHELL.md).
+> **D-15 (2026-12-02):** Workspace показано як App Shell — Sidebar · головна область (Stage: Головна-стрічка або сторінка модуля) · контекстна панель (Dock: «Зараз грає»; з PR 2/3 під ним Friends Activity — [SOCIAL_MODULE.md](implementation/SOCIAL_MODULE.md)). Нижче 64rem Friends Activity — горизонтальна смуга над стрічкою. **Redesign 3/3 (завершено):** Chat і Music — окремі сторінки (Chat — дві колонки з тонкими лініями, на телефоні по одній), «Зараз грає» в панелі — компактний компонент, на телефоні — міні-плеєр над нижньою навігацією — [CHAT_MUSIC_PAGES.md](implementation/CHAT_MUSIC_PAGES.md). Логіка розділу (Stage / Dock, URL, переміщення, стан) чинна; вигляд і розміщення — [APP_SHELL.md](implementation/APP_SHELL.md).
 
 Головний екран після входу. Дві області:
 

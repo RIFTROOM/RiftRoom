@@ -204,7 +204,7 @@ describe('focus and announcements', () => {
     await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Музика' })));
     await user.click(within(stage()).getByRole('button', { name: 'Згорнути музику' }));
-    await waitFor(() => expect(document.activeElement).toBe(within(dock()).getByRole('heading', { name: 'Музика' })));
+    await waitFor(() => expect(document.activeElement).toBe(within(dock()).getByRole('heading', { name: 'Зараз грає' })));
     expect(announcer().textContent).toBe('Музику згорнуто в панель «Зараз грає»');
   });
 

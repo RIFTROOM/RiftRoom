@@ -9,12 +9,10 @@ import {
   AvatarFallback,
   Bell,
   Button,
-  ChatWidget,
   House,
   MessageCircle,
   Music,
   MusicMiniPlayer,
-  MusicWidget,
   NavigationSidebar,
   Search,
   Bookmark,
@@ -34,9 +32,14 @@ import {
   WorkspaceFrame,
   WorkspaceHeader,
   WorkspaceStage,
+  ChatPage,
+  MusicPage,
+  NowPlaying,
   type ChatConversationItem,
   type ChatMessageItem,
+  type ChatPageLabels,
   type ChatWidgetLabels,
+  type MusicPageLabels,
   type MusicTrackItem,
   type MusicWidgetLabels,
   type NavigationItem,
@@ -76,6 +79,33 @@ export const musicLabels: MusicWidgetLabels = {
   position: 'Позиція відтворення',
   positionValue: (position, duration) => `${position} з ${duration}`,
   upNext: 'Далі в черзі',
+};
+
+/** The Chat page (D-15, redesign 3/3) adds states, "back" and honest sending to the widget copy. */
+export const chatPageLabels: ChatPageLabels = {
+  ...chatLabels,
+  collapse: 'Закрити чат',
+  selectConversation: 'Оберіть розмову, щоб побачити повідомлення.',
+  back: 'До розмов',
+  loadingConversations: 'Завантаження розмов…',
+  conversationsError: 'Не вдалося завантажити розмови.',
+  loadingMessages: 'Завантаження повідомлень…',
+  messagesError: 'Не вдалося завантажити повідомлення.',
+  retry: 'Спробувати ще раз',
+  conversationNotFound: 'Такої розмови немає. Оберіть іншу зі списку.',
+  sendUnavailable: 'незабаром',
+  sendUnavailableNote: 'Демо: надсилання з’явиться разом із сервером чату. Чернетка зберігається.',
+};
+
+export const musicPageLabels: MusicPageLabels = {
+  ...musicLabels,
+  unavailable: 'незабаром',
+  page: 'Сторінка музики',
+  queueEmpty: 'Черга порожня.',
+  library: 'Бібліотека',
+  liked: 'Вподобане',
+  likedEmpty: 'Позначте трек сердечком — він з’явиться тут.',
+  libraryNote: 'Плейлисти, альбоми й пошук музики — незабаром.',
 };
 
 export const conversations: ChatConversationItem[] = [
@@ -329,6 +359,44 @@ export function FeedDemo({ withFriendsStrip = true }: { withFriendsStrip?: boole
   );
 }
 
+/** The Chat page with story-local selection and drafts (the app keeps them in the Chat module). */
+export function ChatPageDemo({ initial = 'c1', onClose }: { initial?: string | undefined; onClose?: () => void }) {
+  const [active, setActive] = useState<string | undefined>(initial);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const key = active ?? '';
+  return (
+    <ChatPage
+      labels={chatPageLabels}
+      conversations={conversations}
+      activeConversationId={active}
+      activeConversationSubtitle={active === 'c1' ? 'Слухає Midnight Echo' : undefined}
+      messages={active === 'c1' ? messages : []}
+      onSelectConversation={setActive}
+      onBack={() => setActive(undefined)}
+      onClose={onClose ?? fn()}
+      draft={drafts[key] ?? ''}
+      onDraftChange={(text) => setDrafts((all) => ({ ...all, [key]: text }))}
+    />
+  );
+}
+
+/** The Music page and Now Playing with story-local play / like (the app: the one playback session). */
+export function useMusicDemo() {
+  const [isPlaying, setPlaying] = useState(true);
+  const [liked, setLiked] = useState(false);
+  return {
+    labels: musicPageLabels,
+    track: tracks[0] ?? null,
+    isPlaying,
+    progress: 44,
+    positionLabel: '2:48',
+    durationLabel: '6:21',
+    liked,
+    onPlayPause: () => setPlaying((value) => !value),
+    onToggleLike: () => setLiked((value) => !value),
+  };
+}
+
 export type Surface = 'empty' | 'chat' | 'music';
 export type HeaderVariant = 'A' | 'B';
 
@@ -379,36 +447,14 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
   const go = (next: Surface) => (interactive ? () => setSurface(next) : fn());
   const activeNav = surface === 'empty' ? 'home' : surface;
 
-  const chat = (placement: 'dock-shared' | 'dock-full' | 'stage') => (
-    <ChatWidget
-      placement={placement}
-      labels={chatLabels}
-      conversations={conversations}
-      activeConversationId={placement === 'stage' ? 'c1' : undefined}
-      messages={messages}
-      activeConversationSubtitle="Слухає Midnight Echo"
-      onSelectConversation={fn()}
-      onExpand={go('chat')}
-      onCollapse={go('empty')}
-      onSend={fn()}
-    />
-  );
-  const music = (placement: 'dock-shared' | 'dock-full' | 'stage') => (
-    <MusicWidget
-      placement={placement}
-      labels={musicLabels}
-      {...musicState}
-      onPlayPause={fn()}
-      onNext={fn()}
-      onPrevious={fn()}
-      onSeek={fn()}
-      onToggleLike={fn()}
-      onToggleShuffle={placement === 'stage' ? fn() : undefined}
-      onToggleRepeat={placement === 'stage' ? fn() : undefined}
-      onExpand={go('music')}
-      onCollapse={go('empty')}
-    />
-  );
+  const musicDemo = useMusicDemo();
+  const chat = () => <ChatPageDemo onClose={go('empty')} />;
+  const music = (placement: 'dock-shared' | 'stage') =>
+    placement === 'stage' ? (
+      <MusicPage {...musicDemo} queue={musicState.queue} likedTracks={musicDemo.liked && musicDemo.track ? [musicDemo.track] : []} onCollapse={go('empty')} />
+    ) : (
+      <NowPlaying {...musicDemo} onOpen={go('music')} />
+    );
 
   // The context panel (D-15): Now Playing while Music is not the open page, and Friends Activity
   // under it; the Chat is a section of its own.
@@ -443,12 +489,12 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
       dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
       stage={
         <WorkspaceStage label="Головна область" home={<FeedDemo />}>
-          {surface === 'chat' ? chat('stage') : surface === 'music' ? music('stage') : undefined}
+          {surface === 'chat' ? chat() : surface === 'music' ? music('stage') : undefined}
         </WorkspaceStage>
       }
       miniPlayer={
         surface === 'music' ? undefined : (
-          <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={musicState.track} isPlaying progress={44} onPlayPause={fn()} onNext={fn()} onOpen={go('music')} />
+          <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={musicDemo.track} isPlaying={musicDemo.isPlaying} progress={44} onPlayPause={musicDemo.onPlayPause} onOpen={go('music')} />
         )
       }
     />

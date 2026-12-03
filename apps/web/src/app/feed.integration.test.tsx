@@ -167,7 +167,7 @@ describe('Home — the social Feed', () => {
     expect(within(items[0] as HTMLElement).getByText('У кімнаті прослуховування')).toBeTruthy();
     expect(within(friends).queryAllByRole('button')).toHaveLength(0);
     // Now Playing comes first in the panel, Friends Activity under it.
-    const nowPlaying = within(panel).getByRole('heading', { name: 'Музика' });
+    const nowPlaying = within(panel).getByRole('heading', { name: 'Зараз грає' });
     expect(nowPlaying.compareDocumentPosition(friends) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

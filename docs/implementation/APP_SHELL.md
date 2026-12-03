@@ -2,6 +2,7 @@
 
 > **Дата:** 2026-12-02 · **Гілка:** `feat/mvp-apple-inspired-redesign` → `mvp` · рішення **D-15** (DESIGN §9) · ADR-0003, [ADR-0006](../decisions/0006-stable-docking.md) · [WORKSPACE_DOMAIN.md](WORKSPACE_DOMAIN.md), [STABLE_DOCKING.md](STABLE_DOCKING.md), [CHAT_MODULE.md](CHAT_MODULE.md), [MUSIC_MODULE.md](MUSIC_MODULE.md)
 > **Статус:** перший із трьох PR редизайну — дизайн-токени й App Shell. Stage 4 **не** завершено.
+> **PR 3/3 (`feat/mvp-chat-music-integration`) — редизайн завершено:** сторінки Chat і Music, компактний «Зараз грає», міні-плеєр — [CHAT_MUSIC_PAGES.md](CHAT_MUSIC_PAGES.md).
 > **PR 2/3 (`feat/mvp-social-feed-ui`):** Social Feed UI — композер, типи постів, меню поста, Friends Activity у контекстній панелі — [SOCIAL_MODULE.md](SOCIAL_MODULE.md). Зміни App Shell позначено нижче «PR 2».
 >
 > Що працює в цьому PR:
@@ -70,7 +71,7 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 
 **Головна область:** Головна = `FeedWidget` — заголовок сторінки, підзаголовок і стрічка; уся сторінка прокручується як одне ціле. Сторінки модулів лежать на м'якій картці `surface-1`.
 
-**Контекстна панель:** «Зараз грає» (Music, з чергою, коли поруч відкрита інша сторінка). **PR 2:** під «Зараз грає» — Friends Activity («Друзі зараз») через слот `WorkspaceContextValue.panel`. На `/music` у панелі лише Friends Activity (у PR 1 панелі там не було). Модель `computeLayout` не змінювалась.
+**Контекстна панель:** «Зараз грає» (Music; **PR 3:** компактний компонент без черги — [CHAT_MUSIC_PAGES.md §4](CHAT_MUSIC_PAGES.md#4-compact-now-playing-контекстна-панель)). **PR 2:** під «Зараз грає» — Friends Activity («Друзі зараз») через слот `WorkspaceContextValue.panel`. На `/music` у панелі лише Friends Activity (у PR 1 панелі там не було). Модель `computeLayout` не змінювалась.
 
 ### Адаптивність (container queries `WorkspaceFrame`)
 
@@ -210,7 +211,7 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 ## 10. Обмеження й наступні PR
 
 - **PR 2 — Social Feed UI:** виконано — [SOCIAL_MODULE.md](SOCIAL_MODULE.md) (там і його обмеження).
-- **PR 3 — Chat / Music integration:**
+- **PR 3 — Chat / Music integration — виконано** ([CHAT_MUSIC_PAGES.md](CHAT_MUSIC_PAGES.md)); початковий план:
   - компактний плеєр за макетом (чесні «попередній / наступний», доступ до черги, назва «Зараз грає»);
   - сторінки Chat / Music в App Shell;
   - mobile-навігація;
