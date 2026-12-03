@@ -40,8 +40,8 @@ describe('loadDatabaseConfig', () => {
 
 describe('the API start-up configuration stays independent of the database', () => {
   it('loadApiConfig neither requires nor returns DATABASE_URL', () => {
-    expect(loadApiConfig({})).toEqual({ port: 3000 });
-    expect(loadApiConfig({ DATABASE_URL: `postgresql://riftroom:${SECRET}@127.0.0.1/riftroom` })).toEqual({ port: 3000 });
-    expect(loadApiConfig({ DATABASE_URL: 'not a url' })).toEqual({ port: 3000 });
+    expect(loadApiConfig({})).toEqual({ port: 3000, allowedOrigins: [] });
+    expect(loadApiConfig({ DATABASE_URL: `postgresql://riftroom:${SECRET}@127.0.0.1/riftroom` })).toEqual({ port: 3000, allowedOrigins: [] });
+    expect(loadApiConfig({ DATABASE_URL: 'not a url' })).toEqual({ port: 3000, allowedOrigins: [] });
   });
 });

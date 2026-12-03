@@ -38,7 +38,7 @@ describe('loadRedisConfig', () => {
   });
 
   it('is not part of the API start-up configuration: loadApiConfig neither needs nor reads REDIS_URL', () => {
-    expect(loadApiConfig({})).toEqual({ port: 3000 });
-    expect(loadApiConfig({ REDIS_URL: 'not a url' })).toEqual({ port: 3000 });
+    expect(loadApiConfig({})).toEqual({ port: 3000, allowedOrigins: [] });
+    expect(loadApiConfig({ REDIS_URL: 'not a url' })).toEqual({ port: 3000, allowedOrigins: [] });
   });
 });

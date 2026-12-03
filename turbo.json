@@ -32,7 +32,7 @@
       "dependsOn": ["^build", "db:generate"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["RIFTROOM_API_PORT", "RIFTROOM_API_PROXY_TARGET"]
+      "passThroughEnv": ["RIFTROOM_API_PORT", "RIFTROOM_API_PROXY_TARGET", "RIFTROOM_ALLOWED_ORIGINS"]
     }
   }
 }

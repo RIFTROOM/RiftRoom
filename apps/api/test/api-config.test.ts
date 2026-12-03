@@ -13,8 +13,8 @@ function errorFor(env: Record<string, string | undefined>): ApiConfigError {
 
 describe('loadApiConfig', () => {
   it('reads a valid RIFTROOM_API_PORT as a number', () => {
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000' })).toEqual({ port: 4000 });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: ' 4000 ' })).toEqual({ port: 4000 });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000' })).toEqual({ port: 4000, allowedOrigins: [] });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: ' 4000 ' })).toEqual({ port: 4000, allowedOrigins: [] });
   });
 
   it.each(['1', '65535'])('accepts the boundary %s', (value) => {
@@ -23,19 +23,19 @@ describe('loadApiConfig', () => {
 
   it('defaults to 3000 when the variable is unset or blank', () => {
     expect(DEFAULT_API_PORT).toBe(3000);
-    expect(loadApiConfig({})).toEqual({ port: DEFAULT_API_PORT });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '' })).toEqual({ port: DEFAULT_API_PORT });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '   ' })).toEqual({ port: DEFAULT_API_PORT });
+    expect(loadApiConfig({})).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '   ' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
   });
 
   it('ignores the generic PORT used by other processes (e.g. the Vite dev server)', () => {
-    expect(loadApiConfig({ PORT: '5173' })).toEqual({ port: DEFAULT_API_PORT });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000', PORT: '5173' })).toEqual({ port: 4000 });
+    expect(loadApiConfig({ PORT: '5173' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000', PORT: '5173' })).toEqual({ port: 4000, allowedOrigins: [] });
   });
 
   it('returns only the typed configuration, frozen, with no other environment keys', () => {
     const config = loadApiConfig({ RIFTROOM_API_PORT: '4000', HOME: '/home/user', SECRET_TOKEN: 'x' });
-    expect(Object.keys(config)).toEqual(['port']);
+    expect(Object.keys(config)).toEqual(['port', 'allowedOrigins']);
     expect(Object.isFrozen(config)).toBe(true);
   });
 
@@ -61,5 +61,34 @@ describe('loadApiConfig', () => {
     expect(printed).not.toContain('SECRET_TOKEN');
     expect(printed).not.toContain('top-secret');
     expect(error.cause).toBeUndefined();
+  });
+
+  it('reads RIFTROOM_ALLOWED_ORIGINS as exact origins, trimmed and de-duplicated; unset or blank means none', () => {
+    expect(loadApiConfig({ RIFTROOM_ALLOWED_ORIGINS: 'https://riftroom.example, http://localhost:5173,https://riftroom.example' }).allowedOrigins).toEqual([
+      'https://riftroom.example',
+      'http://localhost:5173',
+    ]);
+    expect(loadApiConfig({}).allowedOrigins).toEqual([]);
+    expect(loadApiConfig({ RIFTROOM_ALLOWED_ORIGINS: '  ' }).allowedOrigins).toEqual([]);
+    expect(Object.isFrozen(loadApiConfig({ RIFTROOM_ALLOWED_ORIGINS: 'http://localhost:5173' }).allowedOrigins)).toBe(true);
+  });
+
+  it.each([
+    ['a path', 'https://riftroom.example/app'],
+    ['a trailing slash', 'https://riftroom.example/'],
+    ['another scheme', 'ftp://riftroom.example'],
+    ['a wildcard', '*'],
+    ['null', 'null'],
+    ['an empty entry', 'https://riftroom.example,,http://localhost:5173'],
+    ['credentials', 'https://user:p4ss@riftroom.example'],
+  ])('rejects RIFTROOM_ALLOWED_ORIGINS with %s, naming the key but not the value', (_case, value) => {
+    const error = errorFor({ RIFTROOM_ALLOWED_ORIGINS: value });
+    expect(error.problems).toEqual([
+      {
+        key: 'RIFTROOM_ALLOWED_ORIGINS',
+        requirement: 'must be a comma-separated list of origins such as https://riftroom.example or http://localhost:5173 (http or https, no path)',
+      },
+    ]);
+    expect(`${error.message}\n${JSON.stringify(error)}`).not.toContain('p4ss');
   });
 });

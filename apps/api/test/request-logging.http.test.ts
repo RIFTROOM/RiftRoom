@@ -75,13 +75,14 @@ describe('request logging (structured JSON, Stage 5.1b)', () => {
   });
 
   it('a request with a body logs no body, and an unusual method is not echoed', async () => {
+    // Same-origin fetch metadata: the requests pass the Origin guard (platform/http) and reach routing.
     const post = await fetch(`${baseUrl}/api/health`, {
       method: 'POST',
-      headers: { ...secretHeaders, 'content-type': 'application/json' },
+      headers: { ...secretHeaders, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' },
       body: JSON.stringify({ password: MARKERS[4] }),
     });
     expect(post.status).toBe(404);
-    const custom = await fetch(`${baseUrl}/api/health`, { method: 'PROPFIND', headers: secretHeaders });
+    const custom = await fetch(`${baseUrl}/api/health`, { method: 'PROPFIND', headers: { ...secretHeaders, 'sec-fetch-site': 'same-origin' } });
     expect(custom.status).toBe(404);
 
     const [first, second] = await waitForRecords(2);
