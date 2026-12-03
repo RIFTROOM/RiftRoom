@@ -23,8 +23,6 @@ export interface WorkspaceLayout {
   readonly stage: StageContent;
   /** In fixed Dock order; never contains the module that is in the Stage. */
   readonly dock: readonly DockSlot[];
-  /** The Infinite Rift is shown exactly when the Stage is empty. */
-  readonly showRift: boolean;
 }
 
 export type LayoutError = 'unknown-dockable' | 'invalid-param';
@@ -46,11 +44,10 @@ export function computeLayout(surface: ActiveSurface, registry: DockableRegistry
   return ok({
     stage: surface.kind === 'dockable' ? { kind: 'dockable', id: surface.id, param: surface.param } : { kind: 'empty' },
     dock: docked.map((definition) => ({ id: definition.id, placement })),
-    showRift: surface.kind === 'empty',
   });
 }
 
-/** The default Workspace (WS-1): nothing in the Stage, every module in the Dock, the Rift visible. */
+/** The default Workspace (WS-1): nothing in the Stage, every module in the Dock. */
 export function defaultLayout(registry: DockableRegistry): WorkspaceLayout {
   const result = computeLayout({ kind: 'empty' }, registry);
   if (!result.ok) throw new Error('Workspace: the empty layout is always valid.');
@@ -74,6 +71,5 @@ export function layoutViolations(layout: WorkspaceLayout, registry: DockableRegi
   if (order.join() !== dockIds.join()) violations.push('the Dock is not in the fixed order');
   const expected: DockPlacement = dockIds.length > 1 ? 'dock-shared' : 'dock-full';
   if (layout.dock.some((slot) => slot.placement !== expected)) violations.push('wrong Dock placement');
-  if (layout.showRift !== (layout.stage.kind === 'empty')) violations.push('the Rift must show exactly when the Stage is empty');
   return violations;
 }

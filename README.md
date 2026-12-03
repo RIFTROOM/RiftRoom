@@ -20,7 +20,7 @@ Music · Conversations · Listening Rooms
 
 RIFTROOM brings **music and conversation into one living workspace**. Discover tracks, talk without leaving the moment, and — as the product evolves — listen with friends in synchronized rooms.
 
-The signature **Infinite Rift** is our visual identity: a dark, layered tear in reality with a restrained cyan glow. The workspace is built around **Chat**, **Music**, and an immersive **Stage**.
+The interface is Apple-inspired dark minimalism: black and graphite surfaces, white type, no neon. The workspace is a social feed with **Chat** and **Music** one step away.
 
 > **Development preview, not a public release.** Features mentioned as a vision below are not necessarily implemented yet.
 
@@ -29,17 +29,17 @@ The signature **Infinite Rift** is our visual identity: a dark, layered tear in 
 | Area | Current state |
 |:--|:--|
 | **Design system** | Implemented: tokens, UI primitives, Storybook, accessible component stories |
-| **Infinite Rift** | Implemented: WebGL scene with SVG fallback |
 | **Web app** | Implemented: React application shell, routing, Workspace UI |
 | **Dynamic Workspace** | Implemented: URL-driven Dock / Stage placement of demo Chat and Music surfaces |
 | **Chat and Music** | Demo interfaces; no real messaging service or audio playback yet |
-| **Auth, realtime, Listening Rooms** | Planned; not production features |
+| **Auth** | Demo session only: sign-in, registration, verification and reset as local demo flows; no backend |
+| **Realtime, Listening Rooms** | Planned; not production features |
 
 Development happens in **`mvp`**; reviewed work is synchronized into **`dev`**. **`main`** is the stable/release branch and is not a reflection of the latest MVP progress.
 
 ## The experience
 
-**01 — The Stage.** A focused, near-black space that can reveal the Infinite Rift or expand the module you need.
+**01 — Home.** A social feed in the main area; Chat and Music open as their own pages.
 
 **02 — The Dock.** Chat and Music stay close, move between compact and expanded placements, and obey one layout model.
 
@@ -51,7 +51,6 @@ Development happens in **`mvp`**; reviewed work is synchronized into **`dev`**. 
 |:--|:--|
 | Web | React, TypeScript, Vite, React Router |
 | UI | Tailwind CSS, shadcn/ui, Radix, Storybook |
-| 3D brand | Three.js, React Three Fiber, Drei |
 | API foundation | NestJS |
 | Contracts | Zod |
 | Monorepo | npm Workspaces, Turborepo |
@@ -67,7 +66,7 @@ apps/
   api/         NestJS API foundation
   storybook/   UI components and visual states
 packages/
-  ui/          Design system and Infinite Rift
+  ui/          Design system
   contracts/   Shared validated contracts
   config/      Shared tooling configuration
 docs/          Architecture, design, roadmap, ADRs

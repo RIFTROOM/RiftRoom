@@ -9,15 +9,12 @@
     "build": "storybook build --output-dir storybook-static --quiet",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings .storybook src",
-    "test": "vitest run && vitest run --mode webgl"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
     "@riftroom/ui": "*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@riftroom/config": "*",

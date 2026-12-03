@@ -32,10 +32,8 @@ export const EmptyStage: Story = {
     await expect(within(panel).getByRole('heading', { name: 'Зараз грає' })).toBeInTheDocument();
     await expect(within(panel).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeInTheDocument();
     await expect(within(stage).getByRole('region', { name: 'Нова публікація' })).toBeInTheDocument();
-    // No Rift, no WebGL, no decorative background layer in the app shell.
-    await expect(canvasElement.querySelector('[data-slot="rift"]')).toBeNull();
+    // No WebGL in the app shell.
     await expect(canvasElement.querySelector('canvas')).toBeNull();
-    await expect(canvasElement.querySelector('[data-slot="workspace-background"]')).toBeNull();
   },
 };
 

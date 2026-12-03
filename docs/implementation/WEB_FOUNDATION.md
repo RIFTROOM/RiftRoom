@@ -38,7 +38,7 @@ app/
 platform/
   http/                       http-client.ts (+ signal), in-memory-fetch.ts
   storage/                    key-value-storage.ts (Web Storage з in-memory запасом, memory)
-test/setup.ts                 jsdom: ResizeObserver, WebGL = null (Rift → 2.5D)
+test/setup.ts                 jsdom: ResizeObserver, pointer capture, scrollIntoView
 ```
 
 Каталогів `modules/` ще немає: перший модуль (`workspace`) — Stage 4 PR B. Екрани тимчасово лежать в `app/screens/`; Workspace переїде в `modules/workspace/presentation`, Auth — у `modules/auth` (4.6).
@@ -55,7 +55,7 @@ test/setup.ts                 jsdom: ResizeObserver, WebGL = null (Rift → 2.5D
 
 | Шлях | Екран | Примітка |
 |---|---|---|
-| `/` | `WorkspaceScreen` | Workspace: Header A, рейка, Dock (Chat + Music, демо-дані), порожній Stage з Infinite Rift, мініплеєр на mobile |
+| `/` | `WorkspaceScreen` | Workspace: Header A, рейка, Dock (Chat + Music, демо-дані), порожній Stage з Infinite Rift (з D-15 — стрічка; розлом видалено в Stage 4.6), мініплеєр на mobile |
 | `/login` | `LoginScreen` | presentation-only: відправлення лише повідомляє, що обліковий запис ще не підключено. **Stage 4.6:** замінено модулем `auth` — `/login`, `/register`, `/verify`, `/forgot-password`, `/reset-password`, `/account` ([AUTH_MODULE.md](AUTH_MODULE.md)) |
 | `/register` | `RegisterScreen` | так само |
 | `*` | `NotFoundScreen` | показує адресу й посилання до Workspace |

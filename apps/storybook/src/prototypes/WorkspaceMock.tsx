@@ -37,10 +37,10 @@ const conversations = [
   { name: 'Данило', initials: 'ДК', preview: 'Класний трек, дякую', time: 'Вчора', unread: 0 },
 ];
 
-/** Placeholder brand mark (the real `Rift mark` is part of PR C). */
+/** Placeholder brand mark (Stage 3 prototype). */
 function MarkPlaceholder({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn('size-6 text-rift-glow', className)}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn('size-6 text-muted-foreground', className)}>
       <path
         fill="currentColor"
         d="M12.6 1.5c.3 3.6 1.2 6 3.1 7.6 1.5 1.3 3.6 1.9 6.8 2.3-3.3.6-5.4 1.4-6.8 2.9-1.6 1.7-2.4 4.4-2.9 8.2-.4-3.5-1.3-5.9-3-7.5-1.4-1.3-3.6-2-6.8-2.6 3.1-.5 5.2-1.2 6.6-2.7 1.6-1.7 2.4-4.4 3-8.2Z"

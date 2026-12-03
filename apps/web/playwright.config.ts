@@ -24,7 +24,7 @@ export default defineConfig({
     // On CI there is no GPU. E2E runs Chrome the way a GPU-less machine really runs it: software
     // compositing and no WebGL (Chrome no longer falls back to SwiftShader WebGL by itself). Forcing
     // SwiftShader here made every frame CPU-emulated GPU work (clicks waited 2–25 s for "stable"
-    // frames) — an environment no user has. The 3D Rift is covered by the Storybook WebGL tests.
+    // frames) — an environment no user has.
     launchOptions: { args: ci ? ['--disable-gpu'] : [] },
   },
   projects: [

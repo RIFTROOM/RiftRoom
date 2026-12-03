@@ -2,17 +2,12 @@ import { expect, test } from '@playwright/test';
 import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
 
 test.describe('Workspace', () => {
-  test('starts on Home: sidebar, top search, the Feed, Now Playing; no Rift, no WebGL', async ({ page }) => {
-    // The old 3D Rift never runs: its chunk and the WebGL probe worker are not fetched.
-    const fetched: string[] = [];
-    page.on('request', (request) => fetched.push(request.url()));
+  test('starts on Home: sidebar, top search, the Feed, Now Playing; no WebGL', async ({ page }) => {
     await openWorkspace(page, '/');
     await expect(page).toHaveTitle('Робочий простір · RIFTROOM');
     await expect(stage(page).getByRole('feed', { name: 'Стрічка' }).getByRole('article')).toHaveCount(6);
     await expect(page.getByRole('searchbox', { name: /Пошук людей, музики й постів/ })).toBeDisabled();
     await expect(page.locator('canvas')).toHaveCount(0);
-    await expect(page.locator('[data-slot="rift"]')).toHaveCount(0);
-    expect(fetched.filter((url) => /RiftHeroScene|webgl-probe/.test(url))).toEqual([]);
     await expectEachModuleOnce(page);
     await expect(page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Головна', exact: true })).toHaveAttribute('aria-current', 'page');
   });
