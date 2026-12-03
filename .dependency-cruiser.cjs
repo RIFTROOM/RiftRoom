@@ -282,10 +282,10 @@ module.exports = {
     {
       name: 'api-prisma-only-in-database-or-infrastructure',
       comment:
-        'B5: Prisma (CLI, client, driver adapter), the node-postgres driver, the generated client and platform/database itself are used only by platform/database and modules/*/infrastructure.',
+        'B5: Prisma (CLI, client, driver adapter), the node-postgres driver, the transaction machinery (nestjs-cls, @nestjs-cls/*), the generated client and platform/database itself are used only by platform/database and modules/*/infrastructure. Application code uses the ORM-neutral UnitOfWork from shared/.',
       severity: 'error',
       from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/database|modules/[^/]+/infrastructure)/' },
-      to: { path: ['(^|/)node_modules/(@prisma/[^/]+|prisma|pg)/', '^apps/api/src/platform/database/'] },
+      to: { path: ['(^|/)node_modules/(@prisma/[^/]+|prisma|pg|nestjs-cls|@nestjs-cls/[^/]+)/', '^apps/api/src/platform/database/'] },
     },
   ],
   options: {

@@ -1,15 +1,19 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { ClsService } from 'nestjs-cls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import { createApiLogger } from '../src/platform/observability/logger.js';
+import { UNIT_OF_WORK } from '../src/shared/unit-of-work.js';
 
 /*
- * The database is activated only by importing DatabaseModule, and AppModule does not: the regular API
- * (the demo) starts and serves /api/health whatever DATABASE_URL is — unset or not even a URL.
+ * The database (DatabaseModule) and transactions (UnitOfWorkModule) are activated only by importing them,
+ * and AppModule imports neither: the regular API (the demo) starts and serves /api/health whatever
+ * DATABASE_URL is — unset or not even a URL.
  */
 async function startApi(): Promise<{ app: INestApplication; baseUrl: string }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -30,7 +34,7 @@ describe('API start-up without a database', () => {
   it.each([
     ['unset', undefined],
     ['not a valid URL', 'not a database url'],
-  ])('with DATABASE_URL %s: the API starts, /api/health is 200 and no PrismaService exists', async (_case, value) => {
+  ])('with DATABASE_URL %s: the API starts, /api/health is 200, no PrismaService, UnitOfWork or CLS exists', async (_case, value) => {
     vi.stubEnv('DATABASE_URL', value);
     expect(process.env.DATABASE_URL).toBe(value);
 
@@ -40,6 +44,8 @@ describe('API start-up without a database', () => {
     const response = await fetch(`${started.baseUrl}/api/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'ok', service: 'riftroom-api' });
-    expect(() => started.app.get(PrismaService, { strict: false })).toThrow();
+    for (const token of [PrismaService, UNIT_OF_WORK, TransactionHost, ClsService]) {
+      expect(() => started.app.get(token, { strict: false })).toThrow();
+    }
   });
 });

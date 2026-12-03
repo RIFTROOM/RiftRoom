@@ -6,6 +6,9 @@ import { createPrismaClient, type PrismaClient } from './prisma-client.js';
 export const DATABASE_ENV = Symbol('DATABASE_ENV');
 export type DatabaseEnv = Readonly<Record<string, string | undefined>>;
 
+/** The PrismaClient of PrismaService, for adapters that need the client itself (the transactional adapter). */
+export const PRISMA_CLIENT = Symbol('PRISMA_CLIENT');
+
 /**
  * The one Prisma Client of the Nest application (ARCHITECTURE §5.4), built by createPrismaClient() over
  * @prisma/adapter-pg. Available only where DatabaseModule is imported — platform/database and

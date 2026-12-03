@@ -148,6 +148,7 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 | `prisma/migrations/` | Prisma Migrate history. The initial migration only creates the empty module schemas: no tables yet |
 | `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
 | `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
+| `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -159,7 +160,7 @@ npm run db:migrate:status --workspace @riftroom/api
 npm run test:db                                       # needs a migrated database; Turbo builds @riftroom/contracts and generates the client first
 ~~~
 
-CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection), checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
+CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection; UnitOfWork with real writes in a test-only schema: commit, rollback, isolation of concurrent transactions, nesting), checks that the test schema is gone and there is still no drift, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
 
 ### Quality checks
 
@@ -172,7 +173,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
+`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
 
 ## Explore the project
 

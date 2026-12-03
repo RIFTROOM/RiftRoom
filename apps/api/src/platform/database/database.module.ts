@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { DATABASE_ENV, PrismaService } from './prisma.service.js';
+import { DATABASE_ENV, PRISMA_CLIENT, PrismaService } from './prisma.service.js';
 
 /**
  * Explicit activation of the database: a Nest module that imports DatabaseModule gets PrismaService;
@@ -10,7 +10,11 @@ import { DATABASE_ENV, PrismaService } from './prisma.service.js';
  * there is exactly one PrismaService, one Prisma Client and one connection pool.
  */
 @Module({
-  providers: [{ provide: DATABASE_ENV, useValue: process.env }, PrismaService],
-  exports: [PrismaService],
+  providers: [
+    { provide: DATABASE_ENV, useValue: process.env },
+    PrismaService,
+    { provide: PRISMA_CLIENT, inject: [PrismaService], useFactory: (prisma: PrismaService) => prisma.client },
+  ],
+  exports: [PrismaService, PRISMA_CLIENT],
 })
 export class DatabaseModule {}

@@ -127,10 +127,17 @@ jobs:
           grep -q 'Database schema is up to date' "$RUNNER_TEMP/status.log"
           npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code 2>&1 | tee "$RUNNER_TEMP/diff.log"
 
-      - name: Queries through PrismaClient / @prisma/adapter-pg and the Nest-managed PrismaService, pool closed on shutdown (npm run test:db)
+      - name: PrismaClient / adapter-pg, Nest-managed PrismaService and UnitOfWork with real writes (npm run test:db)
         # Through Turbo, like `npm run test`: builds the workspace packages the API imports (@riftroom/contracts)
         # and generates the client first. DATABASE_URL is passed through to the task, never printed.
         run: npm run test:db 2>&1 | tee "$RUNNER_TEMP/test-db.log"
+
+      - name: After the tests — their test-only schema is gone, migrations unchanged, still no drift
+        run: |
+          sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
+          test "$(sql "SELECT count(*) FROM information_schema.schemata WHERE schema_name LIKE 'riftroom_test_%'")" = "0"
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "1"
+          (cd apps/api && npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code) 2>&1 | tee "$RUNNER_TEMP/diff-after-tests.log"
 
       - name: No command output contains the database password or URL
         run: |
