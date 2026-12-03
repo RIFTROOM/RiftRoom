@@ -87,6 +87,20 @@ By default, web is served at **http://localhost:5173**, API health at **http://l
 npm run storybook
 ~~~
 
+### API configuration
+
+The API validates its environment once at start-up, before the Nest application is created (`apps/api/src/platform/config/api-config.ts`, Zod). An invalid value stops the process with a non-zero exit code and an `ApiConfigError` that names the key and its requirement — never the value.
+
+| Variable | Default | Requirement |
+|---|---|---|
+| `RIFTROOM_API_PORT` | `3000` (also when empty) | integer from 1 to 65535 |
+
+The generic `PORT` is ignored on purpose: tools set it for other processes (e.g. Vite), so the API would race for their port. The Vite dev proxy follows `RIFTROOM_API_PORT` too.
+
+~~~bash
+RIFTROOM_API_PORT=4000 npm run dev
+~~~
+
 ### Quality checks
 
 ~~~bash
