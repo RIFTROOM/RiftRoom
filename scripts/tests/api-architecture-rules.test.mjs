@@ -1,0 +1,61 @@
+// Proves that the API Prisma boundary (B5) in .dependency-cruiser.cjs catches real violations and lets the
+// allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
+// directory and given a node_modules with empty stand-in packages (node_modules is never committed).
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cruise } from 'dependency-cruiser';
+
+const require = createRequire(import.meta.url);
+const config = require('../../.dependency-cruiser.cjs');
+
+const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg'];
+const RULE = 'api-prisma-only-in-database-or-infrastructure';
+
+// realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'riftroom-api-arch-')));
+after(() => rmSync(root, { recursive: true, force: true }));
+cpSync(fileURLToPath(new URL('./fixtures/api-arch', import.meta.url)), root, { recursive: true });
+for (const name of STAND_IN_PACKAGES) {
+  const dir = join(root, 'node_modules', name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', main: 'index.js' }));
+  writeFileSync(join(dir, 'index.js'), 'export {};\n');
+}
+
+const { output } = await cruise(['apps'], {
+  ...config.options,
+  baseDir: root,
+  validate: true,
+  ruleSet: { forbidden: config.forbidden },
+});
+const violations = output.summary.violations.map((v) => ({ rule: v.rule.name, from: v.from, to: v.to }));
+const rulesFrom = (from) => violations.filter((v) => v.from === from).map((v) => v.rule);
+const API = 'apps/api/src';
+
+test('the stand-in packages resolve, so the npm part of the rule is really exercised', () => {
+  const unresolvable = violations.filter((v) => v.rule === 'not-to-unresolvable');
+  assert.deepEqual(unresolvable, []);
+});
+
+test('@prisma/client in application code is rejected (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-prisma-client.ts`), [RULE]);
+});
+
+test('platform/database from the domain is rejected (B5)', () => {
+  assert.ok(rulesFrom(`${API}/modules/rooms/domain/to-database.ts`).includes(RULE));
+});
+
+test('a driver adapter elsewhere in platform, or the pg driver in start-up code, is rejected (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/platform/health/to-adapter-pg.ts`), [RULE]);
+  assert.deepEqual(rulesFrom(`${API}/main-to-pg.ts`), [RULE]);
+});
+
+test('platform/database and a module infrastructure adapter may use Prisma (B5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/platform/database/prisma-client.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/persistence/prisma-room.repository.ts`), []);
+});

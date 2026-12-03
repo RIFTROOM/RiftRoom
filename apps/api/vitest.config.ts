@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    // Database tests need a real PostgreSQL: `npm run test:db` (vitest.db.config.ts), run in CI.
+    exclude: ['test/db/**'],
   },
 });

@@ -115,7 +115,7 @@ Nest's own log calls carry free-form text (error messages, stacks, causes, objec
 
 ### Local infrastructure (Docker Compose, development only)
 
-`infrastructure/docker/compose.dev.yml` runs the local services. It is **not** a production configuration: ports are published on `127.0.0.1` only, credentials are throw-away local values, images are pinned by digest. The API does not use these services yet (Prisma / clients come in Stage 5.3–5.4).
+`infrastructure/docker/compose.dev.yml` runs the local services. It is **not** a production configuration: ports are published on `127.0.0.1` only, credentials are throw-away local values, images are pinned by digest. The running API does not use these services yet: Prisma migrations work against the PostgreSQL service (see [Database](#database-prisma)); Redis / Mailpit clients come later.
 
 | Service | Image | Host address | Data |
 |---|---|---|---|
@@ -137,6 +137,29 @@ docker compose -f infrastructure/docker/compose.dev.yml down             # keep 
 
 CI (`.github/workflows/compose-dev.yml`) validates the file and the development-only policy, starts the services in a temporary compose project on a GitHub-hosted Linux runner, runs the same checks and removes that project.
 
+### Database (Prisma)
+
+Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a). The API start-up and `/api/health` do **not** depend on the database yet: nothing in the running API opens a connection, and `DATABASE_URL` is read only by the Prisma CLI and by `loadDatabaseConfig()` (`apps/api/src/platform/config/database-config.ts`).
+
+| Path (`apps/api/`) | What |
+|---|---|
+| `prisma.config.ts` | Prisma CLI config: schema folder, migrations folder, `DATABASE_URL` from the environment (no `.env` loading) |
+| `prisma/schema/base.prisma` | generator (`prisma-client`, ESM) and datasource; one PostgreSQL schema per backend module (`multiSchema`). Modules add `prisma/schema/<module>.prisma` |
+| `prisma/migrations/` | Prisma Migrate history. The initial migration only creates the empty module schemas: no tables yet |
+| `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
+| `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
+
+`DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
+
+~~~bash
+export DATABASE_URL='postgresql://riftroom:riftroom_dev@127.0.0.1:5432/riftroom'
+npm run db:migrate:deploy --workspace @riftroom/api   # apply pending migrations
+npm run db:migrate:status --workspace @riftroom/api
+npm run test:db --workspace @riftroom/api             # queries through PrismaClient + adapter-pg; needs a migrated database
+~~~
+
+CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db`, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
+
 ### Quality checks
 
 ~~~bash
@@ -147,6 +170,8 @@ npm run test
 npm run build
 npm run check:arch
 ~~~
+
+`npm run test:db --workspace @riftroom/api` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
 
 ## Explore the project
 
