@@ -9,17 +9,20 @@ import {
 import type { LayoutPreferencesPort } from '../../modules/workspace/application/ports/layout-preferences.port';
 import type { SurfaceNavigatorPort } from '../../modules/workspace/application/ports/surface-navigator.port';
 import { createWorkspaceModule } from '../../modules/workspace/workspace.module';
+import type { AuthApiPort } from '../../modules/auth';
+import { createAuthModule } from '../../modules/auth/auth.module';
 import type { ChatApiPort } from '../../modules/chat';
 import { createChatModule } from '../../modules/chat/chat.module';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 import { createMusicModule } from '../../modules/music/music.module';
-import type { FeedPort, FriendsActivityPort, Viewer } from '../../modules/social';
+import type { FeedPort, FriendsActivityPort } from '../../modules/social';
 import { createSocialModule } from '../../modules/social/social.module';
 import { createAppRouter, type AppHistory, type AppRouter } from '../router/create-app-router';
 import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
 import type { AppAdapters } from './adapters';
 import { createNowPlayingFromMusic } from './now-playing';
+import { createViewerFromAuth } from './viewer';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
 
@@ -39,7 +42,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Workspace, Chat, Music and Social modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
+  /** Stops the Auth, Workspace, Chat, Music and Social modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -70,6 +73,12 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     ? { ...overrides.workspace, dispose: () => {} }
     : createWorkspaceModule({ dockables: dockableDefinitions, navigator, preferences: layoutPreferences });
 
+  // Auth module: its API port is bound to the adapter chosen by the caller (typed — rule L7). It
+  // starts restoring the previous session at once, before anything renders — one source of truth for
+  // who is signed in. Signing in is never required: every Workspace route stays open to guests.
+  const authApi: AuthApiPort = adapters.authApi;
+  const auth = overrides.auth ? { ...overrides.auth, dispose: () => {} } : createAuthModule({ api: authApi });
+
   // Chat module: its API port is bound to the adapter chosen by the caller (typed — rule L7).
   const chatApi: ChatApiPort = adapters.chatApi;
   const chat = overrides.chat ? { ...overrides.chat, dispose: () => {} } : createChatModule({ api: chatApi });
@@ -82,18 +91,19 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   const music = overrides.music ? { ...overrides.music, dispose: () => {} } : createMusicModule({ api: musicApi, playback: playbackSession });
 
   // Social module (Feed, composer, Friends Activity): ports bound to the caller's adapters (typed — L7).
-  // The composer's "current track" comes from Music through a port built here, so Social and Music
-  // stay independent (F2). No accounts yet: posts are made by the guest.
+  // The composer's "current track" comes from Music and its author from Auth, through ports built
+  // here, so Social stays independent of both (F2): the signed-in demo profile, or the guest.
   const feedApi: FeedPort = adapters.feedApi;
   const friendsApi: FriendsActivityPort = adapters.friendsApi;
   const social = overrides.social
     ? { ...overrides.social, dispose: () => {} }
-    : createSocialModule({ feed: feedApi, friends: friendsApi, viewer: GUEST_VIEWER, nowPlaying: createNowPlayingFromMusic(music) });
+    : createSocialModule({ feed: feedApi, friends: friendsApi, viewer: createViewerFromAuth(auth), nowPlaying: createNowPlayingFromMusic(music) });
 
   const dependencies: AppDependencies = {
     http,
     storage,
     api: overrides.api ?? { health: () => http.getJson('/api/health', HealthResponseSchema) },
+    auth,
     workspace,
     chat,
     music,
@@ -108,6 +118,7 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     dispose() {
       if (disposed) return;
       disposed = true;
+      auth.dispose();
       workspace.dispose();
       chat.dispose();
       music.dispose();
@@ -118,9 +129,6 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     },
   };
 }
-
-/** Author of posts made on this device until accounts exist (Auth, later stages). */
-const GUEST_VIEWER: Viewer = { name: 'Гість', handle: '@guest' };
 
 /** Reading `window.localStorage` itself can throw (blocked site data). */
 function safeLocalStorage(): Storage | undefined {

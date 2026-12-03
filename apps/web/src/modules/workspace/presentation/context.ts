@@ -39,6 +39,23 @@ export interface DockableSurface {
   readonly inContextPanel?: boolean;
 }
 
+/**
+ * The person using the app, as the sidebar (and the phone's top bar) shows them — a presentation
+ * slot filled by the composition root from the Auth module; the Workspace never imports Auth (F7).
+ */
+export interface WorkspaceAccount {
+  readonly name: string;
+  readonly initials: string;
+  /** Accessible name of the control, containing what is visible, e.g. "Олена · Деморежим" or "Увійти". */
+  readonly label: string;
+  /** Second line in the wide sidebar, e.g. "Деморежим" or "Увійти". */
+  readonly caption?: string;
+  /** Where the control leads: the account page, or sign-in. */
+  readonly href: string;
+  /** Sign-in brings the user back to the page that is open: the link gets `?returnTo=<that page>`. */
+  readonly returnHere?: boolean;
+}
+
 export interface WorkspaceContextValue {
   readonly workspace: WorkspaceApi;
   readonly surfaces: readonly DockableSurface[];
@@ -54,6 +71,8 @@ export interface WorkspaceContextValue {
    * part of the layout model. With it the panel is shown even when no Dock module opts in.
    */
   readonly panel?: ComponentType;
+  /** Who is using the app (sidebar profile); without it the sidebar offers sign-in. */
+  readonly account?: WorkspaceAccount;
   /** A quiet note in the header (e.g. "Демо-дані"), or none. */
   readonly notice?: { readonly label: string; readonly description: string };
 }

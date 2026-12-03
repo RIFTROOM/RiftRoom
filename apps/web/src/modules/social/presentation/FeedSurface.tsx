@@ -8,9 +8,6 @@ import { useSocialModule } from './context';
 import { FriendsActivitySurface } from './FriendsActivitySurface';
 import { initialsOf } from './initials';
 
-const GUEST_INITIALS = 'Г';
-
-
 function toAttachment(attachment: PostAttachment): FeedAttachmentItem {
   switch (attachment.kind) {
     case 'track':
@@ -38,12 +35,14 @@ function Composer() {
   const { feed } = useSocialModule();
   const composer = useStore(feed.store, (state) => state.composer);
   const canAttachTrack = useSyncExternalStore(feed.useCases.subscribeNowPlaying, feed.useCases.canAttachNowPlaying);
+  // The author: the signed-in demo profile or the guest — follows sign-in and sign-out live.
+  const viewer = useSyncExternalStore(feed.useCases.subscribeViewer, feed.useCases.currentViewer);
   // The announcement is presentation state (what to say), not domain state.
   const [announcement, setAnnouncement] = useState('');
   return (
     <PostComposer
       labels={composerLabels}
-      viewerInitials={GUEST_INITIALS}
+      viewerInitials={initialsOf(viewer.name)}
       value={composer.text}
       onChange={(text) => {
         setAnnouncement('');

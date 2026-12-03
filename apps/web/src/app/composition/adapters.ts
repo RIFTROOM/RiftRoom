@@ -1,3 +1,4 @@
+import type { AuthApiPort } from '../../modules/auth';
 import type { ChatApiPort } from '../../modules/chat';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 import type { FeedPort, FriendsActivityPort } from '../../modules/social';
@@ -11,6 +12,8 @@ import type { FeedPort, FriendsActivityPort } from '../../modules/social';
  * never on a move or a re-render (ADR-0006).
  */
 export interface AppAdapters {
+  /** Sign-in, registration, the session (demo: a local demo profile in this tab; HTTP + cookie with Stage 6). */
+  readonly authApi: AuthApiPort;
   readonly chatApi: ChatApiPort;
   readonly musicApi: MusicApiPort;
   /** Posts of the Feed (the D-15 app shell: demo; the Social backend later). */
