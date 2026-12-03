@@ -1,0 +1,76 @@
+name: Compose (dev)
+
+# Smoke test of the local development infrastructure (infrastructure/docker/compose.dev.yml) on a
+# GitHub-hosted Linux runner. No `branches` filter on pull_request: it also runs for stacked PRs whose
+# base is another feature branch (ci.yml only covers PRs into main / dev / mvp).
+on:
+  pull_request:
+    paths:
+      - infrastructure/docker/**
+      - .github/workflows/compose-dev.yml
+  push:
+    branches: [main, dev, mvp]
+    paths:
+      - infrastructure/docker/**
+      - .github/workflows/compose-dev.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-dev-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Compose smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: infrastructure/docker/compose.dev.yml
+      # A throw-away project for this run only: `down` at the end removes exactly its containers,
+      # network and volumes, nothing else on the runner.
+      COMPOSE_PROJECT_NAME: riftroom-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate the compose file and the development-only policy
+        run: |
+          docker compose version
+          docker compose config --quiet
+          docker compose config --format json > "$RUNNER_TEMP/compose.json"
+          # The temporary project name is the one cleanup will remove.
+          test "$(jq -r .name "$RUNNER_TEMP/compose.json")" = "$COMPOSE_PROJECT_NAME"
+          # Every published port on 127.0.0.1 only.
+          jq -e '[.services[] | .ports[]? | .host_ip == "127.0.0.1"] | all' "$RUNNER_TEMP/compose.json"
+          # No privileged containers, host networking or extra capabilities.
+          jq -e '[.services[] | ((.privileged // false) | not) and ((.network_mode // "") != "host") and ((.cap_add // []) | length == 0)] | all' "$RUNNER_TEMP/compose.json"
+          # Images pinned by digest.
+          jq -e '[.services[] | .image | test("@sha256:[0-9a-f]{64}$")] | all' "$RUNNER_TEMP/compose.json"
+
+      - name: Start the services and wait for their healthchecks
+        run: docker compose up --detach --wait --wait-timeout 180
+
+      - name: PostgreSQL — pg_isready, SELECT 1, version 18, data in the named volume
+        run: |
+          test "$(docker compose port postgres 5432)" = "127.0.0.1:5432"
+          timeout 5 bash -c '</dev/tcp/127.0.0.1/5432'
+          docker compose exec -T postgres pg_isready -h 127.0.0.1 -p 5432 -U riftroom -d riftroom
+          sql() { docker compose exec -T -e PGPASSWORD=riftroom_dev postgres psql -h 127.0.0.1 -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
+          test "$(sql 'SELECT 1')" = "1"
+          [[ "$(sql 'SHOW server_version_num')" == 18* ]]
+          test "$(sql 'SHOW data_directory')" = "/var/lib/postgresql/18/docker"
+          docker inspect "$(docker compose ps -q postgres)" --format '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{"\n"}}{{end}}' \
+            | grep -qx "volume ${COMPOSE_PROJECT_NAME}_postgres-data /var/lib/postgresql"
+
+      - name: Service logs (on failure)
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Remove the temporary compose project
+        if: always()
+        run: docker compose down --volumes --remove-orphans
