@@ -25,6 +25,8 @@ const settled = (root: HTMLElement) =>
 
 const meta = {
   title: 'Rift/Rift',
+  // Real WebGL: runs in the `--mode webgl` pass (vitest.config.ts), one file at a time.
+  tags: ['webgl'],
   component: Rift,
   parameters: { layout: 'fullscreen' },
   // An explicit quality requests the 3D scene even on software WebGL (CI has no GPU), so these stories
