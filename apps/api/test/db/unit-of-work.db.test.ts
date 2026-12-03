@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Module } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,11 +12,16 @@ import { UNIT_OF_WORK, UnitOfWorkClosedError, UnitOfWorkRollbackError, type Unit
 
 /*
  * UnitOfWork against a real PostgreSQL 18 ("Database (Prisma)" workflow): real rows, real commits and
- * rollbacks, concurrent transactions. The table lives in a test-only schema that this file creates and
- * drops — no production model, no migration; it is not among the schemas of prisma/schema, and the
- * workflow re-runs the drift check after the tests.
+ * rollbacks, concurrent transactions. The table lives in a test-only schema — no production model, no
+ * migration, not among the schemas of prisma/schema; the workflow re-runs the drift check afterwards.
+ *
+ * The schema is safe on a shared database too (README allows `npm run test:db` locally): its name is
+ * unique per run, it is created with a plain CREATE SCHEMA (no IF NOT EXISTS) and nothing is ever
+ * dropped before that. If the name already exists, creation fails and the existing schema is left as it
+ * is; only a schema this run has created is dropped at the end.
  */
-const TEST_SCHEMA = 'riftroom_test_uow';
+const TEST_SCHEMA = `riftroom_test_uow_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+const ENTRIES = `${TEST_SCHEMA}.entries`;
 
 interface Backend {
   txid: string;
@@ -28,11 +34,11 @@ class EntryRepository {
   constructor(@Inject(TransactionalPrisma) private readonly prisma: TransactionalPrisma) {}
 
   async insert(id: string): Promise<void> {
-    await this.prisma.client.$executeRaw`INSERT INTO riftroom_test_uow.entries (id, txid, pid) VALUES (${id}, txid_current(), pg_backend_pid())`;
+    await this.prisma.client.$executeRawUnsafe(`INSERT INTO ${ENTRIES} (id, txid, pid) VALUES ($1, txid_current(), pg_backend_pid())`, id);
   }
 
   async ids(): Promise<string[]> {
-    const rows = await this.prisma.client.$queryRaw<{ id: string }[]>`SELECT id FROM riftroom_test_uow.entries ORDER BY id`;
+    const rows = await this.prisma.client.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM ${ENTRIES} ORDER BY id`);
     return rows.map(({ id }) => id);
   }
 
@@ -58,7 +64,7 @@ let uow: UnitOfWork;
 let entries: EntryRepository;
 
 async function committed(): Promise<{ id: string; txid: string; pid: number }[]> {
-  return observer.$queryRaw`SELECT id, txid::text AS txid, pid FROM riftroom_test_uow.entries ORDER BY id`;
+  return observer.$queryRawUnsafe(`SELECT id, txid::text AS txid, pid FROM ${ENTRIES} ORDER BY id`);
 }
 
 function deferred() {
@@ -67,10 +73,24 @@ function deferred() {
   return { promise, resolve };
 }
 
+/**
+ * Creates a schema owned by this run and returns the function that drops it. A plain CREATE SCHEMA:
+ * if the name exists (another run, somebody's data), it throws and nothing is returned to drop — the
+ * existing schema is never touched. Names come from this file only ([a-z0-9_]), never from input.
+ */
+async function createOwnedSchema(name: string): Promise<() => Promise<void>> {
+  if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`unexpected schema name ${name}`);
+  await observer.$executeRawUnsafe(`CREATE SCHEMA ${name}`);
+  return async () => {
+    await observer.$executeRawUnsafe(`DROP SCHEMA ${name} CASCADE`);
+  };
+}
+
+let dropTestSchema: (() => Promise<void>) | undefined;
+
 beforeAll(async () => {
-  await observer.$executeRawUnsafe(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`);
-  await observer.$executeRawUnsafe(`CREATE SCHEMA ${TEST_SCHEMA}`);
-  await observer.$executeRawUnsafe(`CREATE TABLE ${TEST_SCHEMA}.entries (id text PRIMARY KEY, txid bigint NOT NULL, pid integer NOT NULL)`);
+  dropTestSchema = await createOwnedSchema(TEST_SCHEMA);
+  await observer.$executeRawUnsafe(`CREATE TABLE ${ENTRIES} (id text PRIMARY KEY, txid bigint NOT NULL, pid integer NOT NULL)`);
   moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
   await moduleRef.init();
   uow = moduleRef.get(UseCases).uow;
@@ -78,13 +98,42 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await observer.$executeRawUnsafe(`TRUNCATE ${TEST_SCHEMA}.entries`);
+  await observer.$executeRawUnsafe(`TRUNCATE ${ENTRIES}`);
 });
 
+// Each step runs even if the one before it fails; the observer is always disconnected.
 afterAll(async () => {
-  await moduleRef?.close();
-  await observer.$executeRawUnsafe(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`);
-  await observer.$disconnect();
+  try {
+    await moduleRef?.close();
+  } finally {
+    try {
+      await dropTestSchema?.();
+    } finally {
+      await observer.$disconnect();
+    }
+  }
+});
+
+describe('test-only schema on a shared database', () => {
+  it('a name collision fails creation and leaves the existing schema and its data untouched', async () => {
+    // Stands in for a schema that is not ours (another run, or a developer's data) under the same name.
+    const existing = `${TEST_SCHEMA}_existing`;
+    const dropExisting = await createOwnedSchema(existing);
+    try {
+      await observer.$executeRawUnsafe(`CREATE TABLE ${existing}.data (value text NOT NULL)`);
+      await observer.$executeRawUnsafe(`INSERT INTO ${existing}.data (value) VALUES ('keep me')`);
+
+      await expect(createOwnedSchema(existing)).rejects.toThrow();
+
+      expect(await observer.$queryRawUnsafe(`SELECT value FROM ${existing}.data`)).toEqual([{ value: 'keep me' }]);
+    } finally {
+      await dropExisting();
+    }
+  });
+
+  it("this run's schema has a name of its own", () => {
+    expect(TEST_SCHEMA).toMatch(/^riftroom_test_uow_[0-9a-f]{16}$/);
+  });
 });
 
 describe('UnitOfWork on PostgreSQL 18 (real writes)', () => {
@@ -129,7 +178,7 @@ describe('UnitOfWork on PostgreSQL 18 (real writes)', () => {
       const first = await entries.backend();
       await entries.insert('a');
       expect(await entries.backend()).toEqual(first);
-      const outside = await regular.$queryRaw<{ ids: string[] | null }[]>`SELECT array_agg(id) AS ids FROM riftroom_test_uow.entries`;
+      const outside = await regular.$queryRawUnsafe<{ ids: string[] | null }[]>(`SELECT array_agg(id) AS ids FROM ${ENTRIES}`);
       expect(outside[0]!.ids).toBeNull();
     });
   });

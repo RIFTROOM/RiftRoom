@@ -173,7 +173,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
+`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
 
 ## Explore the project
 
