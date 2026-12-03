@@ -94,6 +94,7 @@ The API validates its environment once at start-up, before the Nest application 
 | Variable | Default | Requirement |
 |---|---|---|
 | `RIFTROOM_API_PORT` | `3000` (also when empty) | integer from 1 to 65535 |
+| `RIFTROOM_ALLOWED_ORIGINS` | none | comma-separated exact origins (`https://riftroom.example,http://localhost:5173`): scheme, host, optional port, no path. The Origin allowlist for state-changing requests ([HTTP layer](#http-layer)) |
 
 The generic `PORT` is ignored on purpose: tools set it for other processes (e.g. Vite), so the API would race for their port. The Vite dev proxy follows `RIFTROOM_API_PORT` too.
 
@@ -183,6 +184,25 @@ npm run test:db                             # also needs DATABASE_URL; adds only
 ~~~
 
 CI (`.github/workflows/database.yml`, "Database (Prisma) and Redis") starts fresh PostgreSQL 18 and Redis in one throw-away compose project and, besides the database checks above, runs `test:db` with Redis (PING, `SET … EX` and `TTL`, readiness 200 with both stores up, the Redis connection gone after `app.close()`), then the outage tests (`npm run test:outage`, CI only — they refuse to run outside a `riftroom-db-ci-*` project): PostgreSQL and Redis each **stopped** and **frozen** under one running API — readiness turns 503 for exactly that store with every answer within 3 s, and returns to 200 by itself; Redis unavailable at start-up; no write backlog during a Redis outage; `app.close()` within its bound while Redis is frozen. Then it starts the real built API process without `DATABASE_URL` / `REDIS_URL` (`/api/health` 200, `/api/health/ready` 503 with both `inactive`, clean exit on SIGTERM), and re-checks migrations, drift and leftover test keys after the restarts.
+
+### HTTP layer
+
+`apps/api/src/platform/http/` (Stage 5.4), applied by `configureApp()` to every request, in this order:
+
+| Step | What |
+|---|---|
+| Security headers | Helmet 8.3.0: `Strict-Transport-Security` (honoured by browsers over HTTPS only), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, no `X-Powered-By`. No Content-Security-Policy: the API returns JSON only; the CSP of the web app is a separate rollout |
+| Origin guard | for every method except GET / HEAD / OPTIONS, **before the body is read**: an `Origin` header must exactly match an origin in `RIFTROOM_ALLOWED_ORIGINS`; without `Origin`, only `Sec-Fetch-Site: same-origin` passes; with neither the request is rejected. Rejection: 403 `FORBIDDEN`. Default allowlist: empty |
+| Paths outside `/api` | 404 `NOT_FOUND` (an `ApiError`, not Express's HTML page) |
+| Body limits | JSON up to 1 MB; URL-encoded up to 16 kB, parsed flat (no endpoint uses forms). Larger: 413 `PAYLOAD_TOO_LARGE`; malformed JSON: 400 `BAD_REQUEST` |
+| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)) |
+| Error filter | every error response is `{ "error": { "code": "NOT_FOUND", "message": "The resource was not found." } }` — `ApiError` / `ErrorCode` in `@riftroom/contracts`, `Cache-Control: no-store`. The message is fixed per code: never the exception's message, stack, path, query or input. Unknown errors are 500 `INTERNAL`, logged as one fixed record — `event: http.unhandled_error`, `code: INTERNAL` and a static `category` (`unexpected` / `http_exception`); nothing is read from the exception (no name, message, stack or cause) |
+
+For `npm run dev`, allow the Vite origin so that state-changing requests through the dev proxy pass (there are none yet):
+
+~~~bash
+RIFTROOM_ALLOWED_ORIGINS=http://localhost:5173 npm run dev
+~~~
 
 ### Quality checks
 

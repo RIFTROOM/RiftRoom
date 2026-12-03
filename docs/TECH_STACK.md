@@ -70,7 +70,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встановлено в `@riftroom/api` у Stage 5.3a; `nestjs-cls` 7.0.2, `@nestjs-cls/transactional` 4.0.2, `@nestjs-cls/transactional-adapter-prisma` 2.0.2 — у Stage 5.3c (точні піни з §3, хоча registry вже має 7.1.0 / 4.0.4 / 2.0.4; install-скриптів немає, `allowScripts` не змінено). `ioredis` 6.1.0 — у Stage 5.4 (точний пін з §3, хоча registry вже має 6.1.1; install-скриптів немає ні в нього, ні в залежностей, `allowScripts` не змінено). TanStack Query, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встановлено в `@riftroom/api` у Stage 5.3a; `nestjs-cls` 7.0.2, `@nestjs-cls/transactional` 4.0.2, `@nestjs-cls/transactional-adapter-prisma` 2.0.2 — у Stage 5.3c (точні піни з §3, хоча registry вже має 7.1.0 / 4.0.4 / 2.0.4; install-скриптів немає, `allowScripts` не змінено). `ioredis` 6.1.0 — у Stage 5.4 (точний пін з §3, хоча registry вже має 6.1.1; install-скриптів немає ні в нього, ні в залежностей, `allowScripts` не змінено); `helmet` 8.3.0 — у Stage 5.4 (2/2), точний пін з §3, без залежностей і install-скриптів. TanStack Query, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 

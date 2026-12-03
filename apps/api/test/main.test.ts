@@ -7,7 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * (and on which port it would listen) without opening a socket.
  */
 const nest = vi.hoisted(() => {
-  const app = { use: vi.fn(), setGlobalPrefix: vi.fn(), enableShutdownHooks: vi.fn(), listen: vi.fn(async () => undefined) };
+  const app = {
+    use: vi.fn(),
+    useBodyParser: vi.fn(),
+    useGlobalFilters: vi.fn(),
+    setGlobalPrefix: vi.fn(),
+    enableShutdownHooks: vi.fn(),
+    listen: vi.fn(async () => undefined),
+  };
   return { app, create: vi.fn(async () => app) };
 });
 
@@ -51,6 +58,16 @@ describe('API start-up (src/main.ts)', () => {
     // Structured logging (Stage 5.1b): Nest's own messages through Pino, plus the request middleware.
     expect(nest.create).toHaveBeenCalledWith(expect.anything(), { logger: expect.objectContaining({ log: expect.any(Function) }) });
     expect(nest.app.use).toHaveBeenCalledWith(expect.any(Function));
+    // platform/http (Stage 5.4): body limits and the global error filter.
+    expect(nest.app.useBodyParser).toHaveBeenCalledWith('json', { limit: '1mb' });
+    expect(nest.app.useGlobalFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails fast on an invalid RIFTROOM_ALLOWED_ORIGINS, before any application exists', async () => {
+    vi.stubEnv('RIFTROOM_ALLOWED_ORIGINS', 'https://riftroom.example/path');
+
+    await expect(import('../src/main.js')).rejects.toThrow(expect.objectContaining({ name: 'ApiConfigError' }));
+    expect(nest.create).not.toHaveBeenCalled();
   });
 
   it('without RIFTROOM_API_PORT listens on the default 3000', async () => {
