@@ -4,7 +4,7 @@ import { Badge, Button, Input, Label } from '@riftroom/ui';
 /**
  * D-13 — how loud is the main action? DECIDED 2026-11-25: B (now the default `primary`).
  * A — filled Cyan Ion (overridden locally with the signal colour, for the record).
- * B — near-white fill; cyan only for focus, active indicators, counters and the Rift.
+ * B — near-white fill; cyan only for focus, active indicators and counters.
  */
 const meta = {
   title: 'Prototypes/Primary action',

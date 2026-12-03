@@ -67,22 +67,20 @@ describe('surface ↔ path (the URL is the source of truth)', () => {
 });
 
 describe('computeLayout', () => {
-  it('WS-1 default: nothing in the Stage, Chat over Music in the Dock, the Rift visible', () => {
+  it('WS-1 default: nothing in the Stage, Chat over Music in the Dock', () => {
     expect(defaultLayout(registry)).toEqual({
       stage: { kind: 'empty' },
       dock: [
         { id: 'chat', placement: 'dock-shared' },
         { id: 'music', placement: 'dock-shared' },
       ],
-      showRift: true,
     });
   });
 
-  it('WS-2: Chat in the Stage, Music alone in the Dock (full height), no Rift', () => {
+  it('WS-2: Chat in the Stage, Music alone in the Dock (full height)', () => {
     expect(layoutOf(dockableSurface('chat', 'c1'))).toEqual({
       stage: { kind: 'dockable', id: 'chat', param: 'c1' },
       dock: [{ id: 'music', placement: 'dock-full' }],
-      showRift: false,
     });
   });
 
@@ -90,7 +88,6 @@ describe('computeLayout', () => {
     expect(layoutOf(dockableSurface('music'))).toEqual({
       stage: { kind: 'dockable', id: 'music', param: null },
       dock: [{ id: 'chat', placement: 'dock-full' }],
-      showRift: false,
     });
   });
 
@@ -121,13 +118,11 @@ describe('computeLayout', () => {
   });
 
   it('the invariant checker catches broken layouts (so the test above means something)', () => {
-    const twice: WorkspaceLayout = { stage: { kind: 'dockable', id: 'chat', param: null }, dock: [{ id: 'chat', placement: 'dock-full' }], showRift: false };
+    const twice: WorkspaceLayout = { stage: { kind: 'dockable', id: 'chat', param: null }, dock: [{ id: 'chat', placement: 'dock-full' }] };
     expect(layoutViolations(twice, registry)).toContain('a module is in the Dock and the Stage at once');
-    const lost: WorkspaceLayout = { stage: { kind: 'empty' }, dock: [{ id: 'chat', placement: 'dock-full' }], showRift: true };
+    const lost: WorkspaceLayout = { stage: { kind: 'empty' }, dock: [{ id: 'chat', placement: 'dock-full' }] };
     expect(layoutViolations(lost, registry)).toContain('module "music" is nowhere');
-    const riftUnderContent: WorkspaceLayout = { ...layoutOf(dockableSurface('music')), showRift: true };
-    expect(layoutViolations(riftUnderContent, registry)).toContain('the Rift must show exactly when the Stage is empty');
-    const reversed: WorkspaceLayout = { stage: { kind: 'empty' }, dock: [{ id: 'music', placement: 'dock-shared' }, { id: 'chat', placement: 'dock-shared' }], showRift: true };
+    const reversed: WorkspaceLayout = { stage: { kind: 'empty' }, dock: [{ id: 'music', placement: 'dock-shared' }, { id: 'chat', placement: 'dock-shared' }] };
     expect(layoutViolations(reversed, registry)).toContain('the Dock is not in the fixed order');
   });
 });

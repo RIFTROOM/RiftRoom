@@ -4,7 +4,6 @@
   "dependencies": {
     "@nestjs/common": "*",
     "@radix-ui/react-slot": "*",
-    "@react-three/fiber": "*",
     "@storybook/react-vite": "*",
     "clsx": "*",
     "lodash": "*",

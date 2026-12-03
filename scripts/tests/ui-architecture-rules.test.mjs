@@ -1,4 +1,4 @@
-// Proves that the @riftroom/ui (G5), Storybook (G9) and Rift-isolation rules in .dependency-cruiser.cjs
+// Proves that the @riftroom/ui (G5), and Storybook (G9) rules in .dependency-cruiser.cjs
 // catch real violations. npm rules need resolvable packages, so the fixture is copied to a temporary
 // directory and given a node_modules with empty stand-in packages (node_modules is never committed).
 import { after, test } from 'node:test';
@@ -13,7 +13,7 @@ import { cruise } from 'dependency-cruiser';
 const require = createRequire(import.meta.url);
 const config = require('../../.dependency-cruiser.cjs');
 
-const STAND_IN_PACKAGES = ['react', 'clsx', '@radix-ui/react-slot', '@nestjs/common', 'lodash', 'three', '@react-three/fiber', '@storybook/react-vite'];
+const STAND_IN_PACKAGES = ['react', 'clsx', '@radix-ui/react-slot', '@nestjs/common', 'lodash', 'three', '@storybook/react-vite'];
 
 // realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'riftroom-ui-arch-')));
@@ -62,14 +62,8 @@ test('React, Radix and Tailwind utilities are allowed in ui', () => {
   assert.deepEqual(rulesFrom(`${UI}/allowed.ts`), []);
 });
 
-test('Three.js outside packages/ui/src/rift is rejected; inside rift it is allowed', () => {
-  assert.ok(rulesFrom(`${UI}/three-outside-rift.ts`).includes('ui-three-only-in-rift'));
-  assert.deepEqual(rulesFrom(`${UI}/rift/index.ts`), []);
-});
-
-test('main ui entry importing the 3D entry statically is rejected; a dynamic import() is allowed', () => {
-  assert.ok(rulesFrom(`${UI}/entry-to-rift.ts`).includes('ui-main-entry-not-to-rift'));
-  assert.ok(!rulesFrom(`${UI}/dynamic-to-rift.ts`).includes('ui-main-entry-not-to-rift'));
+test('Three.js is not on the ui allowlist: the 3D stack left with the Rift (Stage 4.6)', () => {
+  assert.ok(rulesFrom(`${UI}/to-three.ts`).includes('ui-npm-allowlist'));
 });
 
 test('Storybook in production code is rejected: npm package and apps/storybook (G9)', () => {
@@ -79,7 +73,7 @@ test('Storybook in production code is rejected: npm package and apps/storybook (
 
 test('every violation fixture file is detected (no silent pass)', () => {
   const offenders = new Set(violations.map((v) => v.from));
-  for (const file of ['to-app', 'to-contracts', 'to-backend', 'to-unlisted', 'to-node', 'three-outside-rift', 'entry-to-rift', 'to-storybook']) {
+  for (const file of ['to-app', 'to-contracts', 'to-backend', 'to-unlisted', 'to-node', 'to-three', 'to-storybook']) {
     assert.ok(offenders.has(`${UI}/${file}.ts`), file);
   }
 });

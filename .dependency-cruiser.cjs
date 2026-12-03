@@ -100,7 +100,7 @@ module.exports = {
     {
       name: 'ui-npm-allowlist',
       comment:
-        'G5: @riftroom/ui source depends only on React, Radix primitives, Tailwind utilities, lucide, motion, the self-hosted font and (in rift/ only) the Three.js stack. Anything else needs an explicit decision here.',
+        'G5: @riftroom/ui source depends only on React, Radix primitives, Tailwind utilities, lucide, motion and the self-hosted font. Anything else needs an explicit decision here.',
       severity: 'error',
       from: { path: '^packages/ui/src/', pathNot: '\\.test\\.tsx?$' },
       to: {
@@ -114,8 +114,6 @@ module.exports = {
           'tailwind-merge',
           'lucide-react',
           'motion',
-          'three',
-          '@react-three/(fiber|drei)',
         ].join('|')})/`,
       },
     },
@@ -125,22 +123,6 @@ module.exports = {
       severity: 'error',
       from: { path: '^packages/ui/src/', pathNot: '\\.test\\.tsx?$' },
       to: { dependencyTypes: ['core'] },
-    },
-    {
-      name: 'ui-three-only-in-rift',
-      comment:
-        'Three.js stack is confined to packages/ui/src/rift (entry "@riftroom/ui/rift-3d") so it can be lazy-loaded and never lands in the main bundle.',
-      severity: 'error',
-      from: { path: '^packages/ui/src/', pathNot: '^packages/ui/src/rift/' },
-      to: { path: '(^|/)node_modules/(three|@react-three/[^/]+)/' },
-    },
-    {
-      name: 'ui-main-entry-not-to-rift',
-      comment:
-        'The main entry of @riftroom/ui must not STATICALLY pull in the 3D code (it would put Three.js in the main bundle). The <Rift> hero reaches it only through a dynamic import().',
-      severity: 'error',
-      from: { path: '^packages/ui/src/', pathNot: '^packages/ui/src/rift/' },
-      to: { path: '^packages/ui/src/rift/', dependencyTypesNot: ['dynamic-import'] },
     },
     {
       name: 'no-storybook-in-production',

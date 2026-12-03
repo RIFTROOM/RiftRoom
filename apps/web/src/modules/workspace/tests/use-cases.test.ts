@@ -12,7 +12,7 @@ function setup(initialPath = '/', stored?: StoredPreferences) {
   const state = () => workspace.store.getState();
   const placement = () => {
     const { layout } = state();
-    return { stage: layout.stage.kind === 'dockable' ? layout.stage.id : 'rift', dock: layout.dock.map((slot) => `${slot.id}:${slot.placement}`) };
+    return { stage: layout.stage.kind === 'dockable' ? layout.stage.id : 'empty', dock: layout.dock.map((slot) => `${slot.id}:${slot.placement}`) };
   };
   return { navigator, preferences, workspace, state, placement, useCases: workspace.useCases };
 }
@@ -26,7 +26,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
 
   it('open Chat, switch to Music, return Music: WS-2 → WS-4 → WS-5, URL and layout agree', () => {
     const { useCases, navigator, placement, workspace } = setup('/');
-    expect(placement()).toEqual({ stage: 'rift', dock: ['chat:dock-shared', 'music:dock-shared'] });
+    expect(placement()).toEqual({ stage: 'empty', dock: ['chat:dock-shared', 'music:dock-shared'] });
 
     expect(useCases.openInStage('chat')).toEqual({ ok: true, value: '/chat' });
     expect(navigator.currentPath()).toBe('/chat');
@@ -38,7 +38,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
 
     expect(useCases.returnToDock('music')).toEqual({ ok: true, value: '/' });
     expect(navigator.currentPath()).toBe('/');
-    expect(placement()).toEqual({ stage: 'rift', dock: ['chat:dock-shared', 'music:dock-shared'] });
+    expect(placement()).toEqual({ stage: 'empty', dock: ['chat:dock-shared', 'music:dock-shared'] });
     expect(layoutViolations(workspace.store.getState().layout, workspace.registry)).toEqual([]);
   });
 
@@ -47,7 +47,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
     expect(useCases.returnToDock('music')).toEqual({ ok: false, error: 'not-in-stage' });
     expect(navigator.currentPath()).toBe('/chat/c1');
     expect(useCases.returnToDock('chat')).toEqual({ ok: true, value: '/' });
-    expect(placement().stage).toBe('rift');
+    expect(placement().stage).toBe('empty');
   });
 
   it('Back / Forward re-derive the layout from the URL', () => {
@@ -57,7 +57,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
     navigator.back();
     expect(placement()).toEqual({ stage: 'chat', dock: ['music:dock-full'] });
     navigator.back();
-    expect(placement().stage).toBe('rift');
+    expect(placement().stage).toBe('empty');
     navigator.forward();
     expect(placement().stage).toBe('chat');
   });
@@ -69,7 +69,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
     // Reload at "/" with what the previous session stored.
     const second = setup('/', first.preferences.stored);
     expect(second.navigator.currentPath()).toBe('/');
-    expect(second.placement().stage).toBe('rift');
+    expect(second.placement().stage).toBe('empty');
     expect(second.useCases.stagePath('chat')).toEqual({ ok: true, value: '/chat/c3' });
     second.useCases.openInStage('chat');
     expect(second.navigator.currentPath()).toBe('/chat/c3');
@@ -128,7 +128,7 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
     expect(preferences.stored).toEqual({ status: 'missing' });
     expect(state().preferences.lastParams).toEqual({});
     expect(navigator.currentPath()).toBe('/');
-    expect(placement().stage).toBe('rift');
+    expect(placement().stage).toBe('empty');
   });
 
   it('home: back to WS-1 from any surface; no extra entry when already there', () => {
@@ -143,6 +143,6 @@ describe('Workspace use cases (in-memory navigator and preferences)', () => {
     const { workspace, navigator, placement } = setup('/');
     workspace.dispose();
     navigator.navigate('/music');
-    expect(placement().stage).toBe('rift');
+    expect(placement().stage).toBe('empty');
   });
 });

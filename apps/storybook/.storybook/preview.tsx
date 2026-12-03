@@ -11,7 +11,7 @@ const preview: Preview = {
   parameters: {
     layout: 'centered',
     options: {
-      storySort: { order: ['Foundations', 'Prototypes', 'Components', 'Rift', '*'] },
+      storySort: { order: ['Foundations', 'Prototypes', 'Components', '*'] },
     },
     docs: { theme: themes.dark },
     // axe violations fail the story test (Vitest addon) instead of only showing in the panel.

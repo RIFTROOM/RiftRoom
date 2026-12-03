@@ -59,7 +59,7 @@ export function createWorkspaceUseCases({ registry, store, navigator, preference
     return path;
   }
 
-  /** WS-5: return the module in the Stage to the Dock; the Stage becomes empty (the Rift). */
+  /** WS-5: return the module in the Stage to the Dock; the Stage becomes empty (Home). */
   function returnToDock(id: DockableId): Result<string, TransitionError> {
     const planned = planReturn(store.getState().surface, id);
     if (!planned.ok) return planned;

@@ -138,7 +138,3 @@ export { NowPlaying, type NowPlayingProps } from './components/music/NowPlaying'
 export { AuthLayout, type AuthLayoutProps } from './components/auth/AuthLayout';
 export { PasswordInput, type PasswordInputLabels, type PasswordInputProps } from './components/auth/PasswordInput';
 export { AuthMessages, DemoCode, type AuthMessagesProps, type DemoCodeProps } from './components/auth/AuthMessages';
-
-// Infinite Rift (Stage 3 PR C). The hero lazy-loads Three.js; compact and mark are SVG only.
-export { Rift, type RiftProps, type RiftQuality, type RiftVariant } from './brand/rift/Rift';
-export type { RiftRenderInfo } from './brand/rift/types';
