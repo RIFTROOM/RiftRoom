@@ -120,11 +120,16 @@ Nest's own log calls carry free-form text (error messages, stacks, causes, objec
 | Service | Image | Host address | Data |
 |---|---|---|---|
 | PostgreSQL | `postgres:18.7-trixie` | `127.0.0.1:5432` — db / user `riftroom`, password `riftroom_dev` | named volume `postgres-data` at `/var/lib/postgresql` (PostgreSQL 18 layout) |
+| Redis | `redis:8.12.0` | `127.0.0.1:6379`, no password (local only) | named volume `redis-data` at `/data`; AOF (`appendonly yes`, `appendfsync everysec`), `maxmemory-policy noeviction` |
+
+Redis is the development default while decision **A-5 (Redis or Valkey) is open**; the API will only use `REDIS_URL`, which works with both.
 
 ~~~bash
 docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
 docker compose -f infrastructure/docker/compose.dev.yml exec postgres pg_isready -h 127.0.0.1 -U riftroom -d riftroom
 docker compose -f infrastructure/docker/compose.dev.yml exec -e PGPASSWORD=riftroom_dev postgres psql -h 127.0.0.1 -U riftroom -d riftroom -tAc 'SELECT 1'
+docker compose -f infrastructure/docker/compose.dev.yml exec redis redis-cli ping
+docker compose -f infrastructure/docker/compose.dev.yml exec redis redis-cli config get maxmemory-policy
 docker compose -f infrastructure/docker/compose.dev.yml down             # keep data; add --volumes to drop it
 ~~~
 
