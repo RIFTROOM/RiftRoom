@@ -33,5 +33,25 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Redis is the development default from ROADMAP 5.2 while decision A-5 (Redis or Valkey) is still open:
+  # the API will only use REDIS_URL, which works with both. This choice does not close A-5.
+  redis:
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    # ARCHITECTURE: AOF on with fsync every second, and noeviction (BullMQ requires it; every cache key
+    # therefore needs its own TTL).
+    command: [redis-server, --appendonly, 'yes', --appendfsync, everysec, --maxmemory-policy, noeviction]
+    ports:
+      - 127.0.0.1:6379:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli ping | grep -qx PONG']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  redis-data:

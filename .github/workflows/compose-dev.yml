@@ -67,6 +67,19 @@ jobs:
           docker inspect "$(docker compose ps -q postgres)" --format '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{"\n"}}{{end}}' \
             | grep -qx "volume ${COMPOSE_PROJECT_NAME}_postgres-data /var/lib/postgresql"
 
+      - name: Redis — PING, AOF everysec, noeviction, data in the named volume
+        run: |
+          test "$(docker compose port redis 6379)" = "127.0.0.1:6379"
+          timeout 5 bash -c '</dev/tcp/127.0.0.1/6379'
+          redis() { docker compose exec -T redis redis-cli --raw "$@"; }
+          test "$(redis PING)" = "PONG"
+          test "$(redis CONFIG GET appendonly | tail -n 1)" = "yes"
+          test "$(redis CONFIG GET appendfsync | tail -n 1)" = "everysec"
+          test "$(redis CONFIG GET maxmemory-policy | tail -n 1)" = "noeviction"
+          redis INFO persistence | tr -d '\r' | grep -qx 'aof_enabled:1'
+          docker inspect "$(docker compose ps -q redis)" --format '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{"\n"}}{{end}}' \
+            | grep -qx "volume ${COMPOSE_PROJECT_NAME}_redis-data /data"
+
       - name: Service logs (on failure)
         if: failure()
         run: docker compose logs --no-color
