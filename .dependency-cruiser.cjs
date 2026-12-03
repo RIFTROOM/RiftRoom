@@ -287,6 +287,22 @@ module.exports = {
       from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/database|modules/[^/]+/infrastructure)/' },
       to: { path: ['(^|/)node_modules/(@prisma/[^/]+|prisma|pg|nestjs-cls|@nestjs-cls/[^/]+)/', '^apps/api/src/platform/database/'] },
     },
+    {
+      name: 'api-redis-client-only-in-platform-or-adapters',
+      comment:
+        'B7: the Redis client (ioredis), BullMQ and the Socket.IO server are used only by platform/** and by module adapters (modules/*/infrastructure, modules/*/inbound for job / gateway decorators) — never by domain, application, shared or start-up code.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform|modules/[^/]+/(infrastructure|inbound))/' },
+      to: { path: '(^|/)node_modules/(ioredis|@ioredis/[^/]+|bullmq|socket\\.io)/' },
+    },
+    {
+      name: 'api-redis-module-only-from-redis-or-infrastructure',
+      comment:
+        'B7 (activation, Stage 5.4): platform/redis (RedisModule, RedisService) is imported only by platform/redis itself and modules/*/infrastructure — explicit activation, as with DatabaseModule (B5). The composition root, the health controller and other platform parts do not reach Redis.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/redis|modules/[^/]+/infrastructure)/' },
+      to: { path: '^apps/api/src/platform/redis/' },
+    },
   ],
   options: {
     // The generated Prisma Client (prisma generate, gitignored) is Prisma's code, with its own internal

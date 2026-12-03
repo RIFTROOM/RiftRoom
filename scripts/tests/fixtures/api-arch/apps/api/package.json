@@ -5,6 +5,8 @@
     "@nestjs-cls/transactional": "1.0.0",
     "@prisma/adapter-pg": "1.0.0",
     "@prisma/client": "1.0.0",
+    "bullmq": "1.0.0",
+    "ioredis": "1.0.0",
     "nestjs-cls": "1.0.0",
     "pg": "1.0.0"
   }

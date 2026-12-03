@@ -8,12 +8,13 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import { createApiLogger } from '../src/platform/observability/logger.js';
+import { RedisService } from '../src/platform/redis/redis.service.js';
 import { UNIT_OF_WORK } from '../src/shared/unit-of-work.js';
 
 /*
- * The database (DatabaseModule) and transactions (UnitOfWorkModule) are activated only by importing them,
- * and AppModule imports neither: the regular API (the demo) starts and serves /api/health whatever
- * DATABASE_URL is — unset or not even a URL.
+ * The database (DatabaseModule), transactions (UnitOfWorkModule) and Redis (RedisModule) are activated only
+ * by importing them, and AppModule imports none of them: the regular API (the demo) starts and serves
+ * /api/health whatever DATABASE_URL and REDIS_URL are — unset or not even URLs.
  */
 async function startApi(): Promise<{ app: INestApplication; baseUrl: string }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -22,7 +23,7 @@ async function startApi(): Promise<{ app: INestApplication; baseUrl: string }> {
   return { app, baseUrl: await app.getUrl() };
 }
 
-describe('API start-up without a database', () => {
+describe('API start-up without a database or Redis', () => {
   let app: INestApplication | undefined;
 
   afterEach(async () => {
@@ -33,10 +34,12 @@ describe('API start-up without a database', () => {
 
   it.each([
     ['unset', undefined],
-    ['not a valid URL', 'not a database url'],
-  ])('with DATABASE_URL %s: the API starts, /api/health is 200, no PrismaService, UnitOfWork or CLS exists', async (_case, value) => {
+    ['not a valid URL', 'not a url'],
+  ])('with DATABASE_URL and REDIS_URL %s: the API starts, /api/health is 200, no PrismaService, UnitOfWork, CLS or RedisService exists', async (_case, value) => {
     vi.stubEnv('DATABASE_URL', value);
+    vi.stubEnv('REDIS_URL', value);
     expect(process.env.DATABASE_URL).toBe(value);
+    expect(process.env.REDIS_URL).toBe(value);
 
     const started = await startApi();
     app = started.app;
@@ -44,7 +47,7 @@ describe('API start-up without a database', () => {
     const response = await fetch(`${started.baseUrl}/api/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'ok', service: 'riftroom-api' });
-    for (const token of [PrismaService, UNIT_OF_WORK, TransactionHost, ClsService]) {
+    for (const token of [PrismaService, UNIT_OF_WORK, TransactionHost, ClsService, RedisService]) {
       expect(() => started.app.get(token, { strict: false })).toThrow();
     }
   });

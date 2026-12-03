@@ -162,6 +162,28 @@ npm run test:db                                       # needs a migrated databas
 
 CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection; UnitOfWork with real writes in a test-only schema: commit, rollback, isolation of concurrent transactions, nesting), checks that the test schema is gone and there is still no drift, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
 
+### Redis and readiness
+
+Redis through `ioredis` 6.1.0 (Stage 5.4). Redis is the **development default** only: decision A-5 (Redis or Valkey) is still open, and the API uses nothing but `REDIS_URL`, which works with both. As with the database, the API start-up and `/api/health` do **not** depend on Redis: `AppModule` does not activate it.
+
+| Path (`apps/api/src/platform/`) | What |
+|---|---|
+| `config/redis-config.ts` | `loadRedisConfig()` — `REDIS_URL` (`redis://` or `rediss://`); a missing or invalid value fails the activation with `ApiConfigError` (key and requirement, never the value) |
+| `redis/redis-client.ts` | `createRedisClient()` — the only place that builds a client, with a bounded, fail-fast policy: no offline queue (a command during an outage is rejected at once, never queued and replayed), no per-command retries or re-sends, 2 s connect / 1 s command / 1 s socket-close deadlines, reconnection for ever with backoff capped at 2 s. Errors never reach stderr (they carry host and port) |
+| `redis/redis.module.ts`, `redis.service.ts` | **explicit activation**: a module's infrastructure imports `RedisModule` and injects `RedisService` (`.client`). One client per application; it connects after start-up without blocking it; `app.close()` sends `QUIT` and closes the connection for good within ~2.5 s even when Redis is frozen. Only `platform/redis` and `modules/*/infrastructure` may import it; `ioredis` / BullMQ / Socket.IO only in `platform/**` and module adapters (rule B7, `check:arch`) |
+| `health/` | `GET /api/health` — liveness, unchanged. `GET /api/health/ready` — readiness: **200** when PostgreSQL (`SELECT 1`) and Redis (`PING`) both answer, otherwise **503**. Each store is `up`, `down` (failed or no answer within 2 s) or `inactive` (not activated in this process); the body is only these states (`ReadinessResponse` in `@riftroom/contracts`) — no error text, host, port or URL. At most one check per store is in flight, so polling a failing store cannot pile up queries |
+
+**TTL rule.** Redis runs with `maxmemory-policy noeviction` (ARCHITECTURE §9.2): nothing is ever evicted, so every cache key must expire. Write cache entries with `RedisService.setWithTtl(key, value, ttlSeconds)` — one `SET … EX` command, TTL from 1 s to 30 days — never with a bare `SET`.
+
+Until a business module activates the stores (Stage 6+), the running API reports `/api/health/ready` as **503** with both `inactive`: it is live, but not ready for features that need data.
+
+~~~bash
+export REDIS_URL='redis://127.0.0.1:6379'   # the local compose Redis (no password, 127.0.0.1 only)
+npm run test:db                             # also needs DATABASE_URL; adds only riftroom_test:<random>: keys and deletes them
+~~~
+
+CI (`.github/workflows/database.yml`, "Database (Prisma) and Redis") starts fresh PostgreSQL 18 and Redis in one throw-away compose project and, besides the database checks above, runs `test:db` with Redis (PING, `SET … EX` and `TTL`, readiness 200 with both stores up, the Redis connection gone after `app.close()`), then the outage tests (`npm run test:outage`, CI only — they refuse to run outside a `riftroom-db-ci-*` project): PostgreSQL and Redis each **stopped** and **frozen** under one running API — readiness turns 503 for exactly that store with every answer within 3 s, and returns to 200 by itself; Redis unavailable at start-up; no write backlog during a Redis outage; `app.close()` within its bound while Redis is frozen. Then it starts the real built API process without `DATABASE_URL` / `REDIS_URL` (`/api/health` 200, `/api/health/ready` 503 with both `inactive`, clean exit on SIGTERM), and re-checks migrations, drift and leftover test keys after the restarts.
+
 ### Quality checks
 
 ~~~bash
@@ -173,7 +195,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
+`npm run test:db` needs a real database and Redis and is not part of `npm run test` (see [Database](#database-prisma), [Redis](#redis-and-readiness)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
 
 ## Explore the project
 

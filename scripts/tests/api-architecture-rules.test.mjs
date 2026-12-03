@@ -1,5 +1,5 @@
-// Proves that the API Prisma boundary (B5) in .dependency-cruiser.cjs catches real violations and lets the
-// allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
+// Proves that the API Prisma boundary (B5) and the Redis boundary (B7) in .dependency-cruiser.cjs catch real
+// violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
 // directory and given a node_modules with empty stand-in packages (node_modules is never committed).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +13,10 @@ import { cruise } from 'dependency-cruiser';
 const require = createRequire(import.meta.url);
 const config = require('../../.dependency-cruiser.cjs');
 
-const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg', 'nestjs-cls', '@nestjs-cls/transactional'];
+const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg', 'nestjs-cls', '@nestjs-cls/transactional', 'ioredis', 'bullmq'];
 const RULE = 'api-prisma-only-in-database-or-infrastructure';
+const REDIS_CLIENT_RULE = 'api-redis-client-only-in-platform-or-adapters';
+const REDIS_MODULE_RULE = 'api-redis-module-only-from-redis-or-infrastructure';
 
 // realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'riftroom-api-arch-')));
@@ -76,4 +78,22 @@ test('platform/database and a module infrastructure adapter may use Prisma (B5)'
   assert.deepEqual(rulesFrom(`${API}/platform/database/database.module.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/rooms-persistence.module.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/persistence/prisma-room.repository.ts`), []);
+});
+
+test('ioredis in application, shared or start-up code is rejected (B7)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-ioredis.ts`), [REDIS_CLIENT_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/shared/to-ioredis.ts`), [REDIS_CLIENT_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/main-to-ioredis.ts`), [REDIS_CLIENT_RULE]);
+});
+
+test('the composition root or the health controller importing platform/redis is rejected (B7, explicit activation)', () => {
+  assert.deepEqual(rulesFrom(`${API}/app-to-redis.module.ts`), [REDIS_MODULE_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/platform/health/to-redis-module.ts`), [REDIS_MODULE_RULE]);
+});
+
+test('platform/redis, a module infrastructure adapter and an inbound job adapter may use Redis / BullMQ (B7)', () => {
+  assert.deepEqual(rulesFrom(`${API}/platform/redis/redis-client.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/platform/redis/redis.module.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/rooms-cache.module.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/inbound/track-end.processor.ts`), []);
 });
