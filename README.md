@@ -156,7 +156,7 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 export DATABASE_URL='postgresql://riftroom:riftroom_dev@127.0.0.1:5432/riftroom'
 npm run db:migrate:deploy --workspace @riftroom/api   # apply pending migrations
 npm run db:migrate:status --workspace @riftroom/api
-npm run test:db --workspace @riftroom/api             # queries through PrismaClient + adapter-pg; needs a migrated database
+npm run test:db                                       # needs a migrated database; Turbo builds @riftroom/contracts and generates the client first
 ~~~
 
 CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection), checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
@@ -172,7 +172,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db --workspace @riftroom/api` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
+`npm run test:db` needs a real database and is not part of `npm run test` (see [Database](#database-prisma)).
 
 ## Explore the project
 

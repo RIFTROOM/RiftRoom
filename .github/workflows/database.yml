@@ -128,7 +128,9 @@ jobs:
           npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code 2>&1 | tee "$RUNNER_TEMP/diff.log"
 
       - name: Queries through PrismaClient / @prisma/adapter-pg and the Nest-managed PrismaService, pool closed on shutdown (npm run test:db)
-        run: npm run test:db --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/test-db.log"
+        # Through Turbo, like `npm run test`: builds the workspace packages the API imports (@riftroom/contracts)
+        # and generates the client first. DATABASE_URL is passed through to the task, never printed.
+        run: npm run test:db 2>&1 | tee "$RUNNER_TEMP/test-db.log"
 
       - name: No command output contains the database password or URL
         run: |
