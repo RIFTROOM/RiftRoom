@@ -84,6 +84,13 @@ Domain і application Workspace, Chat і Music **не змінювались**.
 
 Перевірено геометрією в Playwright на 2560×1440, 1920×1080, 1440×900, 1280×720, 1024×768, 768×1024 і на mobile 320–430. Горизонтального overflow немає ніде.
 
+**Stage 4.7 — hardening ([RESPONSIVE_A11Y_HARDENING.md](RESPONSIVE_A11Y_HARDENING.md)):**
+
+- **Підказки рейки** портуються в `<nav>` (`TooltipContent container`), тобто всередину контейнера `workspace`. Раніше, портовані в `body`, вони не бачили container queries: на 1440+ підказка дублювала видимий підпис, на телефоні з'являлась над нижньою панеллю. Тепер — лише на рейці 72 px.
+- **Safe areas:** `viewport-fit=cover`; рамка відступає на `env(safe-area-inset-*)` зверху й з боків, на ≥ 48rem — і знизу; нижня панель телефона доходить до краю, а її пункти — над home indicator.
+- **Набір тексту на телефоні** (`pointer: coarse`, рамка < 48rem): поки поле має фокус, міні-плеєр і нижня панель ховаються (`:has(:focus)`), щоб композер лишався над клавіатурою; `interactive-widget=resizes-content` стискає layout під клавіатуру (Android). Після blur усе повертається; чернетка зберігається.
+- Комірки сітки мають `data-slot="workspace-navigation"` і `workspace-mini-player`.
+
 ## 4. Design System (D-15)
 
 | Токен | Значення | Роль |
@@ -171,6 +178,10 @@ Domain і application Workspace, Chat і Music **не змінювались**.
   - смуга Friends Activity фокусована, тож гортається клавіатурою.
 - axe (WCAG 2.2 AA) чистий на `/`, `/chat/c1`, `/music` і в усіх Storybook-stories.
 - Reduced motion: у стані спокою на сторінці немає жодної анімації.
+- **Stage 4.7:**
+  - forced colors (Windows High Contrast) — фокус видно як `2px solid Highlight` outline на всіх `:focus-visible`: кільця `ring-*` (box-shadow) у цьому режимі зникають;
+  - поля вводу на touch — не менше 16px (iOS не масштабує сторінку при фокусі);
+  - axe чистий на всіх 11 маршрутах у 9 розмірах; 200 % zoom і text spacing — без втрати вмісту.
 
 ## 8. Продуктивність (production-збірка, Playwright, Apple M1 Pro)
 

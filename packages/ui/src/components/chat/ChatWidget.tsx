@@ -95,7 +95,8 @@ export function SearchField({ id, placeholder, value, onChange }: { id: string; 
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange?.(event.target.value)}
-        className="w-full min-w-0 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground"
+        // The whole 44px pill is the tap target (Stage 4.7): the field fills its height.
+        className="h-full w-full min-w-0 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -122,7 +123,8 @@ export function ConversationList({
   }
   return (
     <ScrollArea className={cn('-mx-2 min-h-0 flex-1', fade && 'mask-b-from-90%')}>
-      <ul aria-label={labels.conversations} className="flex flex-col gap-0.5 px-2">
+      {/* relative: keeps the sr-only unread counts inside the scroll viewport (see ChatPage). */}
+      <ul aria-label={labels.conversations} className="relative flex flex-col gap-0.5 px-2">
         {conversations.map((conversation) => {
           const active = conversation.id === activeId;
           const unread = conversation.unreadCount ?? 0;
@@ -259,7 +261,7 @@ function ConversationPane({
       ) : (
         <ScrollArea className="min-h-0 flex-1">
           <div role="log" aria-label={labels.messages}>
-          <ol className="flex flex-col gap-4 pr-3">
+          <ol className="relative flex flex-col gap-4 pr-3">
             {messages.map((message) => (
               <li key={message.id} className={cn('flex min-w-0 items-end gap-3', message.own && 'flex-row-reverse')}>
                 {!message.own && (

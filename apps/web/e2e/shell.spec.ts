@@ -79,10 +79,17 @@ test.describe('Feed and module pages', () => {
     await waitForWorkspace(page, '/chat');
     await stage(page).getByRole('button', { name: /Олексій Коваль/ }).click();
     await stage(page).getByRole('textbox', { name: 'Повідомлення' }).fill('чернетка');
-    // The Chat page takes exactly the Feed's column.
-    const chatBox = await stage(page).locator('[data-slot="chat-page"]').boundingBox();
-    expect(Math.abs((chatBox?.x ?? 0) - feedBox.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs((chatBox?.width ?? 0) - feedBox.width)).toBeLessThanOrEqual(1);
+    // The Chat page's content takes exactly the Feed's column. (Its box is wider by its side padding:
+    // the page is a scroll container since Stage 4.7 and keeps that room for edge focus rings.)
+    const chatBox = await stage(page)
+      .locator('[data-slot="chat-page"]')
+      .evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return { x: rect.x + parseFloat(style.paddingLeft), width: rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+      });
+    expect(Math.abs(chatBox.x - feedBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(chatBox.width - feedBox.width)).toBeLessThanOrEqual(1);
     await expect(page.locator('[data-slot="feed"]')).toHaveCount(0);
 
     await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).click();

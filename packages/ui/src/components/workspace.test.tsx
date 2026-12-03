@@ -109,6 +109,19 @@ describe('NavigationSidebar', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Профіль: Тарас/ }));
   });
 
+  it('portals the rail tooltip into the navigation, inside the frame container (Stage 4.7)', async () => {
+    // Portalled to <body> the tooltip's `@…/workspace:hidden` classes never matched: it duplicated the
+    // visible labels in the wide sidebar and covered the neighbouring item on the phone bar.
+    render(
+      <WorkspaceFrame navigation={<NavigationSidebar label="Навігація" items={navItems} />} stage={<WorkspaceStage label="Головна область" />} />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Навігація' });
+    within(nav).getByRole('button', { name: 'Музика' }).focus();
+    const tooltip = await screen.findByRole('tooltip');
+    expect(nav.contains(tooltip)).toBe(true);
+    expect(tooltip.closest('[data-slot="workspace-frame"]')).not.toBeNull();
+  });
+
   it('renders router-agnostic links through renderLink', () => {
     render(
       <NavigationSidebar
@@ -154,6 +167,19 @@ describe('WorkspaceFrame, Dock and Stage', () => {
     expect(layer?.className).toContain('pointer-events-none');
     expect(layer?.closest('main, nav, aside, header')).toBeNull();
     expect(layer?.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
+  });
+
+  it('names the navigation and mini-player cells (the phone hides them while a text field has focus)', () => {
+    render(
+      <WorkspaceFrame
+        navigation={<NavigationSidebar label="Навігація" items={navItems} />}
+        stage={<WorkspaceStage label="Головна область" />}
+        miniPlayer={<MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={track} />}
+      />,
+    );
+    const frame = document.querySelector('[data-slot="workspace-frame"]');
+    expect(frame?.querySelector('[data-slot="workspace-navigation"]')?.contains(screen.getByRole('navigation'))).toBe(true);
+    expect(frame?.querySelector('[data-slot="workspace-mini-player"]')?.textContent).toContain('Midnight Echo');
   });
 
   it('the background stays the same element while the areas change', () => {

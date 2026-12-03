@@ -27,6 +27,26 @@ const noOverflow = async (root: HTMLElement) => {
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
 };
 
+/**
+ * Short (Stage 4.7 reflow): a phone above its software keyboard, or 200% text. The messages keep a
+ * usable height instead of being squeezed to 0px; the page scrolls to reach the composer.
+ */
+export const ChatShort: Story = {
+  name: 'Chat · short (keyboard / 200% text)',
+  decorators: [box(360, 300)],
+  render: () => <ChatPageDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvas.getByRole('region', { name: 'Чат' });
+    const log = within(page).getByRole('log', { name: 'Повідомлення' });
+    await expect(log.parentElement?.closest('[data-slot="scroll-area"]')?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(100);
+    const composer = within(page).getByRole('textbox', { name: /^Повідомлення$/ });
+    composer.scrollIntoView({ block: 'nearest' });
+    const area = page.getBoundingClientRect();
+    await waitFor(() => expect(composer.getBoundingClientRect().bottom).toBeLessThanOrEqual(area.bottom + 1));
+    await noOverflow(canvasElement);
+  },
+};
+
 /** Wide: conversations and the open conversation side by side, split by a hairline. */
 export const ChatDesktop: Story = {
   name: 'Chat · desktop',

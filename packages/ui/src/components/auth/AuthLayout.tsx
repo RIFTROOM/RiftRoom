@@ -28,7 +28,12 @@ export function AuthLayout({ brand, title, description, badge, children, footer,
     <main
       aria-labelledby={titleId}
       data-slot="auth-layout"
-      className={cn('flex min-h-dvh flex-col items-center bg-background px-4 pt-10 pb-12 text-foreground sm:justify-center sm:py-16', className)}
+      className={cn(
+        'flex min-h-dvh flex-col items-center bg-background text-foreground sm:justify-center',
+        // Safe areas (Stage 4.7): never less than the design padding, never under the notch or the home indicator.
+        'pt-[max(2.5rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(3rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] sm:pt-[max(4rem,env(safe-area-inset-top))] sm:pb-[max(4rem,env(safe-area-inset-bottom))]',
+        className,
+      )}
     >
       <div className="flex w-full max-w-[400px] flex-col gap-8">
         <div className="flex items-center justify-between gap-4">

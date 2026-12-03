@@ -88,7 +88,14 @@ export function PostComposer({
   };
 
   return (
-    <section aria-labelledby={regionId} data-slot="post-composer" className={cn('rounded-2xl bg-surface-1 p-4', className)}>
+    <section aria-labelledby={regionId} data-slot="post-composer" className={cn(
+        '@container/composer rounded-2xl bg-surface-1 p-4',
+        // The field itself has no ring (it is borderless inside the card): the card shows keyboard focus
+        // with a hairline instead, like the Chat composer (Stage 4.7, WCAG 2.4.7).
+        'has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-border-strong',
+        className,
+      )}
+    >
       <h3 id={regionId} className="sr-only">
         {labels.region}
       </h3>
@@ -172,15 +179,22 @@ export function PostComposer({
           >
             <ImagePlus aria-hidden="true" strokeWidth={1.5} />
           </Button>
-          <p id={scopeId} className="ml-2 min-w-0 flex-1 truncate text-caption text-muted-foreground">
+          {/* "Публікується лише на цьому пристрої…" must stay readable: a line of its own under the actions
+              when the composer is narrow (it was truncated to "Публіку…" on phones), inline when wide. */}
+          <p
+            id={scopeId}
+            className="order-last min-w-0 basis-full pt-1 text-caption text-pretty text-muted-foreground @2xl/composer:order-none @2xl/composer:ml-2 @2xl/composer:basis-0 @2xl/composer:flex-1 @2xl/composer:truncate @2xl/composer:pt-0"
+          >
             {left < 200 ? `${labels.remaining(Math.max(0, left))} · ` : ''}
             {labels.scope}
           </p>
+          {/* ml-auto: with the note on its own line, "Скасувати" / "Опублікувати" still sit on the right. */}
           {dirty && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="ml-auto"
               onClick={() => {
                 onCancel();
                 field.current?.focus();
@@ -189,7 +203,7 @@ export function PostComposer({
               {labels.cancel}
             </Button>
           )}
-          <Button type="submit" size="sm" className="rounded-full px-4">
+          <Button type="submit" size="sm" className={cn('rounded-full px-4', !dirty && 'ml-auto')}>
             {labels.publish}
           </Button>
         </div>
