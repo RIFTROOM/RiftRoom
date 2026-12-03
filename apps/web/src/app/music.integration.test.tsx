@@ -31,7 +31,8 @@ describe('Music module in the Workspace', () => {
     await waitForWorkspace({ dock: ['Музика'] });
     expect(within(dock()).getByText('Midnight Echo')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Міні-плеєр' })).toBeTruthy();
-    expect(screen.getAllByRole('heading', { name: 'Музика' })).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Зараз грає' })).toHaveLength(1);
+    expect(screen.queryAllByRole('heading', { name: 'Музика' })).toHaveLength(0);
     expect(surfaces()).toHaveLength(1);
   });
 
@@ -127,5 +128,37 @@ describe('Music module in the Workspace', () => {
     expect(second.engine.getState()).toEqual({ status: 'paused', positionMs: 168_000 });
     expect(stage().querySelector('[data-playback-engine]')?.getAttribute('data-playback-engine')).toBe(second.engine.id);
     second.app.dispose();
+  });
+
+  it('one playback session drives every view: Now Playing, the mini player and the Music page agree; one engine', async () => {
+    const user = userEvent.setup();
+    const created = fakePlaybackEngineLifecycle.created;
+    const { engine, path } = await renderApp('/');
+    await waitForWorkspace({ dock: ['Музика'] });
+    const nowPlaying = within(dock()).getByRole('region', { name: 'Зараз грає' });
+    const mini = screen.getByRole('region', { name: 'Міні-плеєр' });
+    await user.click(within(nowPlaying).getByRole('button', { name: 'Відтворити' }));
+    // jsdom renders both (CSS decides which one shows): both follow the one session.
+    expect(within(mini).getByRole('button', { name: 'Пауза' })).toBeTruthy();
+    await user.click(within(mini).getByRole('button', { name: 'Пауза' }));
+    expect(within(nowPlaying).getByRole('button', { name: 'Відтворити' })).toBeTruthy();
+    await user.click(within(nowPlaying).getByRole('button', { name: 'Додати до вподобаного' }));
+
+    await user.click(within(nowPlaying).getByRole('button', { name: 'Відкрити музику' }));
+    await waitFor(() => expect(path()).toBe('/music'));
+    await waitForWorkspace({ stage: ['Музика'] });
+    const page = within(stage()).getByRole('region', { name: 'Музика' });
+    expect(within(page).getByRole('button', { name: 'Додати до вподобаного' }).getAttribute('aria-pressed')).toBe('true');
+    // The library's first shelf lists the liked track; previous / next are honestly unavailable.
+    expect(within(page).getByRole('list', { name: 'Вподобане' }).textContent).toContain('Midnight Echo');
+    for (const name of ['Попередній трек — незабаром', 'Наступний трек — незабаром']) expect((within(page).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(page).getByRole('list', { name: 'Далі в черзі' }).textContent).toContain('Northern Lights');
+    // Exactly one Music view and one engine; no Now Playing and no mini player beside the page.
+    expect(surfaces()).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Зараз грає' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
+    expect(engine.disposed).toBe(false);
+    expect(engine.subscriberCount).toBe(1);
+    expect(fakePlaybackEngineLifecycle.created - created).toBe(1);
   });
 });

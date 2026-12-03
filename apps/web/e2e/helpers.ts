@@ -41,12 +41,15 @@ export async function waitForWorkspace(page: Page, path: string) {
   // ≥ 64rem the context panel always holds Friends Activity; below, it is a strip on Home.
   if (width >= 1024) await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
   if (inStage === 'Музика') return;
-  if (width >= 1024) await expect(dock(page).getByRole('heading', { name: 'Музика', exact: true })).toBeVisible();
+  if (width >= 1024) await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toBeVisible();
   else await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
 }
 
 /** No module is shown twice (WS-6); the Chat appears only as the open page (D-15). */
 export async function expectEachModuleOnce(page: Page) {
+  // Music shows as the page ("Музика") or as compact Now Playing ("Зараз грає") — never both.
+  const music = page.getByRole('heading', { name: /^(Музика|Зараз грає)$/ }).filter({ visible: true });
+  expect(await music.count()).toBeLessThanOrEqual(1);
   for (const name of ['Чат', 'Музика']) {
     expect(await page.getByRole('heading', { name, exact: true }).filter({ visible: true }).count()).toBeLessThanOrEqual(1);
   }
@@ -76,4 +79,9 @@ export async function hiddenFocusables(page: Page) {
       })
       .map((element) => element.outerHTML.slice(0, 80));
   });
+}
+
+/** Visible play / pause controls of the one playback session: never more than one on screen. */
+export async function visiblePlaybackControls(page: Page) {
+  return page.getByRole('button', { name: /^(Відтворити|Пауза)$/ }).filter({ visible: true }).count();
 }

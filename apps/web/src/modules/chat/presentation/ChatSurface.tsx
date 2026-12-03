@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
-import { ChatWidget, type ChatConversationItem, type ChatMessageItem, type WorkspacePlacement } from '@riftroom/ui';
+import { ChatPage, ChatWidget, type ChatConversationItem, type ChatLoadStatus, type ChatMessageItem, type WorkspacePlacement } from '@riftroom/ui';
 import { findConversation, searchConversations, type Conversation } from '../domain/conversation';
 import { draftKey, draftOf } from '../domain/draft';
 import type { Message } from '../domain/message';
@@ -28,6 +28,10 @@ function initialsOf(name: string): string {
     .map((word) => word[0]?.toLocaleUpperCase('uk') ?? '')
     .join('');
 }
+
+/** Not loaded yet ("idle") reads as loading — the module starts loading at once. */
+const toStatus = (status: 'idle' | 'loading' | 'ready' | 'error' | undefined): ChatLoadStatus =>
+  status === 'ready' || status === 'error' ? status : 'loading';
 
 const toItem = (c: Conversation): ChatConversationItem => ({
   id: c.id,
@@ -58,6 +62,8 @@ export function ChatSurface({ placement, param, onOpenInStage, onReturnToDock }:
   const messagesByConversation = useStore(store, (state) => state.messages);
   const drafts = useStore(store, (state) => state.drafts);
   const search = useStore(store, (state) => state.search);
+  const conversationsStatus = useStore(store, (state) => state.conversationsStatus);
+  const messagesStatus = useStore(store, (state) => state.messagesStatus);
   const inStage = placement === 'stage';
   const active = inStage ? findConversation(conversations, param) : undefined;
 
@@ -68,11 +74,38 @@ export function ChatSurface({ placement, param, onOpenInStage, onReturnToDock }:
   }, [inStage, param, useCases]);
 
   const messages = active ? messagesByConversation[active.id] : undefined;
+  const conversationItems = searchConversations(conversations, search).map(toItem);
+
+  if (inStage) {
+    // The Chat section (D-15): the full page — list and conversation side by side when wide, one at a
+    // time when narrow. Sending is not wired (no Chat backend): the page says so; drafts still work.
+    return (
+      <ChatPage
+        labels={chatLabels}
+        conversations={conversationItems}
+        conversationsStatus={toStatus(conversationsStatus)}
+        onRetryConversations={() => void useCases.loadConversations()}
+        activeConversationId={active?.id}
+        conversationMissing={param !== null && !active}
+        messages={messages?.map(toMessageItem)}
+        messagesStatus={active ? toStatus(messagesStatus[active.id]) : 'ready'}
+        onRetryMessages={() => void useCases.openConversation(param)}
+        searchValue={search}
+        onSearchChange={useCases.setSearch}
+        onSelectConversation={(id) => onOpenInStage(id)}
+        onBack={() => onOpenInStage(null)}
+        onClose={onReturnToDock}
+        draft={draftOf(drafts, draftKey(active?.id))}
+        onDraftChange={(text) => useCases.setDraft(active?.id ?? null, text)}
+      />
+    );
+  }
+
   return (
     <ChatWidget
       placement={placement}
       labels={chatLabels}
-      conversations={searchConversations(conversations, search).map(toItem)}
+      conversations={conversationItems}
       activeConversationId={active?.id}
       messages={messages?.map(toMessageItem)}
       searchValue={search}
@@ -80,8 +113,7 @@ export function ChatSurface({ placement, param, onOpenInStage, onReturnToDock }:
       draft={draftOf(drafts, draftKey(active?.id))}
       onDraftChange={(text) => useCases.setDraft(active?.id ?? null, text)}
       onSelectConversation={(id) => onOpenInStage(id)}
-      onExpand={inStage ? undefined : () => onOpenInStage()}
-      onCollapse={inStage ? onReturnToDock : undefined}
+      onExpand={() => onOpenInStage()}
     />
   );
 }

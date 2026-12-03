@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/key-value-storage';
-import { waitForWorkspace } from '../test/workspace-ready';
+import { PANEL_HEADING, waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp } from './composition/create-app';
 import { createDemoAdapters } from './composition/adapters.demo';
@@ -29,8 +29,11 @@ async function renderApp(path = '/', storage: KeyValueStorage = createMemoryStor
 function placements() {
   const inStage = ['Чат', 'Музика'].filter((name) => within(stage()).queryAllByRole('heading', { name }).length > 0);
   const region = panel();
-  const inPanel = region ? ['Чат', 'Музика'].filter((name) => within(region).queryAllByRole('heading', { name }).length > 0) : [];
-  for (const name of ['Чат', 'Музика']) expect(screen.queryAllByRole('heading', { name }).length).toBeLessThanOrEqual(1);
+  // In the panel Music is the compact Now Playing (redesign 3/3): its heading is "Зараз грає".
+  const inPanel = region ? (['Чат', 'Музика'] as const).filter((name) => within(region).queryAllByRole('heading', { name: PANEL_HEADING[name] }).length > 0) : [];
+  for (const name of ['Чат', 'Музика', 'Зараз грає']) expect(screen.queryAllByRole('heading', { name }).length).toBeLessThanOrEqual(1);
+  // Never the page and Now Playing at once.
+  expect(screen.queryAllByRole('heading', { name: 'Музика' }).length + screen.queryAllByRole('heading', { name: 'Зараз грає' }).length).toBeLessThanOrEqual(1);
   return { stage: inStage, panel: inPanel };
 }
 
@@ -156,7 +159,7 @@ describe('preferences across reloads (WS-8)', () => {
   it('corrupted stored preferences do not break the Workspace', async () => {
     const storage = createMemoryStorage({ 'workspace.layout': '{not json' });
     const { app } = await renderApp('/', storage);
-    expect(await within(dock()).findByRole('heading', { name: 'Музика' })).toBeTruthy();
+    expect(await within(dock()).findByRole('heading', { name: 'Зараз грає' })).toBeTruthy();
     expect(app.dependencies.workspace.store.getState().preferencesStatus).toBe('corrupted');
     expect(storage.get('workspace.layout')).toBeNull();
   });

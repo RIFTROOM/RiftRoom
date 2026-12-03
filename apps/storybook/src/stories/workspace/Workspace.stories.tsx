@@ -29,7 +29,7 @@ export const EmptyStage: Story = {
     await expect(stage).toHaveAttribute('data-mode', 'home');
     await expect(within(stage).getByRole('heading', { level: 2, name: 'Головна' })).toBeInTheDocument();
     const panel = canvas.getByRole('complementary', { name: 'Віджети' });
-    await expect(within(panel).getByRole('heading', { name: 'Музика' })).toBeInTheDocument();
+    await expect(within(panel).getByRole('heading', { name: 'Зараз грає' })).toBeInTheDocument();
     await expect(within(panel).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeInTheDocument();
     await expect(within(stage).getByRole('region', { name: 'Нова публікація' })).toBeInTheDocument();
     // No Rift, no WebGL, no decorative background layer in the app shell.
