@@ -320,6 +320,7 @@ music ──▶ —
 - **PostgreSQL**, одна база, **окрема схема на модуль** (`auth`, `users`, `social`, `chat`, `music`, `playlists`, `rooms`, `notifications`). Prisma multi-file schema: `prisma/schema/<module>.prisma`, кожна модель з `@@schema("<module>")`.
 - Один Prisma Client технічно бачить усі моделі, тому межу перевіряє CI-скрипт `check-prisma-boundaries` (модуль звертається лише до моделей свого файлу схеми).
 - **Foreign keys між схемами** — лише на «довідкові» сутності `users.users(id)` і `music.tracks(id)`. Інші міжмодульні зв'язки — ідентифікатори без FK, узгодженість — через події.
+  **Stage 6.2 (рішення власника):** `auth.credentials` / `auth.sessions` → `users.users(id)` — справжні FK, `ON DELETE / ON UPDATE RESTRICT` (без каскаду). Prisma моделює FK лише як relation (інакше — drift), тож relation-поля міжмодульних FK називаються `fk_*`, існують лише для обмеження, і жоден код не може їх назвати — це перевіряє B6 разом із правилами схеми (лише на довідкову сутність, без каскадного видалення) — [USERS_AUTH_FOUNDATION.md §3](implementation/USERS_AUTH_FOUNDATION.md#3-модель-даних-і-міграції).
 - **ID — UUIDv7**, генеруються в застосунку (потрібно для ідемпотентності й `clientMessageId`); PostgreSQL 18 має вбудований `uuidv7()` як запасний `DEFAULT`.
 - Порядок у плейлистах і черзі кімнати — fractional indexing (`text COLLATE "C"`).
 - Час — `timestamptz`. Soft delete — лише там, де видалення бачить користувач (повідомлення, плейлисти, акаунт з анонімізацією).
@@ -328,12 +329,12 @@ music ──▶ —
 Орієнтовна модель даних (уточнюється на етапах відповідних модулів):
 
 ```
-auth.credentials        user_id PK→users.users, password_hash (argon2id), updated_at
-auth.sessions           id, user_id→users.users, token_hash UNIQUE, created_at, last_seen_at, expires_at, revoked_at, ip, user_agent
+auth.credentials        user_id PK→users.users (RESTRICT), password_hash (argon2id), created_at, updated_at
+auth.sessions           id, user_id→users.users (RESTRICT), token_hash UNIQUE (SHA-256 hex), created_at, last_seen_at, expires_at, revoked_at, ip inet, user_agent
 auth.email_tokens       id, user_id, purpose verify|reset, token_hash UNIQUE, expires_at, used_at
-users.users             id, email UNIQUE (lower-case), role, status, email_verified_at, created_at, deleted_at
-users.profiles          user_id PK, handle UNIQUE, display_name, avatar_key, bio
-users.privacy           user_id PK, who_can_message, who_can_invite, presence_visibility
+users.users             id, email UNIQUE (lower-case), role, status, email_verified_at, created_at, deleted_at (поки без deleted_at)
+users.profiles          user_id PK→users.users, handle UNIQUE (канонічний, CHECK — P-6), display_name (NFC), avatar_key, bio (поки без avatar_key / bio)
+users.privacy           user_id PK→users.users, who_can_message, who_can_invite, presence_visibility (немає рядка — безпечні дефолти)
 social.friendships      user_low, user_high (PK, user_low < user_high), status pending|accepted, requested_by, created_at
 social.blocks           blocker_id, blocked_id (PK), created_at
 chat.conversations      id, type direct|group, title, direct_key UNIQUE, created_by, last_message_at
@@ -437,7 +438,7 @@ PlaybackEngine, RealtimeClient — не зачеплені (живуть поз�
 | `PlaybackDriver` | FE | playback | `HtmlAudioDriver` (local-audio); майбутні драйвери провайдерів; `FakeDriver` з керованим часом |
 | `ClockPort` | FE | playback | `ServerClock`; `FakeClock` |
 | `RoomPlaybackPort` | FE | rooms | публічний API playback (`attachController`) |
-| `SessionValidator` | BE | platform/realtime, platform/http | `AuthFacade` |
+| `SessionValidator` | BE | platform/realtime, platform/http (`SessionGuard`, Stage 6.2); порт у `shared/session-validator.ts` | `AuthFacade` |
 | `UnitOfWork` | BE | усі з транзакціями | `@nestjs-cls/transactional` + Prisma |
 | `*Repository` | BE | усі | Prisma (лише своя схема); in-memory у unit-тестах |
 | `RoomPlaybackStore`, `RoomClock` | BE | rooms | Redis Lua + `TIME`; in-memory + fake clock |

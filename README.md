@@ -146,12 +146,14 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 |---|---|
 | `prisma.config.ts` | Prisma CLI config: schema folder, migrations folder, `DATABASE_URL` from the environment (no `.env` loading) |
 | `prisma/schema/base.prisma` | generator (`prisma-client`, ESM) and datasource; one PostgreSQL schema per backend module (`multiSchema`). Modules add `prisma/schema/<module>.prisma` |
-| `prisma/schema/users.prisma` | the first model (Stage 5.6): `User` in schema `users` — id (UUIDv7 from the application), unique lower-case email, `created_at` |
-| `prisma/migrations/` | Prisma Migrate history: the empty module schemas, then `users.users` |
+| `prisma/schema/users.prisma` | schema `users` (Stage 5.6, 6.1): `User` — id (UUIDv7 from the application), unique lower-case email, role, status, `email_verified_at`, `created_at`; optional `Profile` (unique canonical handle, display name) and `Privacy` (PROF-3 settings) |
+| `prisma/schema/auth.prisma` | schema `auth` (Stage 6.2): `Credential` (Argon2id hash only) and `Session` (SHA-256 token hash only, expiry, revocation); `user_id` is a real foreign key to `users.users(id)`, `ON DELETE RESTRICT` (no cascade, no orphans); its Prisma relation fields (`fk_*`) exist only for the constraint and no code may name them (rule B6) |
+| `prisma/migrations/` | Prisma Migrate history, expand-only: the empty module schemas, `users.users`, account / profile / privacy, credentials / sessions. Database CHECK constraints guard the canonical handle, NFC display names and hash formats; foreign keys tie credentials and sessions to existing accounts |
 | `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
 | `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
 | `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
-| `src/modules/users/` | the first backend module and the documented module template ([API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md)): domain, `UserRepository` port, Prisma adapter through `TransactionalPrisma`. **Internal**: no endpoints, registration, login, sessions or UI, and `AppModule` does not import it — the API still starts without `DATABASE_URL` |
+| `src/modules/users/` | accounts, profiles and privacy, and the documented module template ([API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md)): domain, `UserRepository` port, Prisma adapter through `TransactionalPrisma`, `UsersFacade` for other modules. **Internal**: no endpoints or UI, and `AppModule` does not import it — the API still starts without `DATABASE_URL` |
+| `src/modules/auth/` | credentials and sessions (Stage 6.2, [Accounts and sessions](#accounts-and-sessions-backend-internal)). Internal like `users` |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -176,7 +178,7 @@ Redis through `ioredis` 6.1.0 (Stage 5.4). Redis is the **development default** 
 | `redis/redis.module.ts`, `redis.service.ts` | **explicit activation**: a module's infrastructure imports `RedisModule` and injects `RedisService` (`.client`). One client per application; it connects after start-up without blocking it; `app.close()` sends `QUIT` and closes the connection for good within ~2.5 s even when Redis is frozen. Only `platform/redis` and `modules/*/infrastructure` may import it; `ioredis` / BullMQ / Socket.IO only in `platform/**` and module adapters (rule B7, `check:arch`) |
 | `health/` | `GET /api/health` — liveness, unchanged. `GET /api/health/ready` — readiness: **200** when PostgreSQL (`SELECT 1`) and Redis (`PING`) both answer, otherwise **503**. Each store is `up`, `down` (failed or no answer within 2 s) or `inactive` (not activated in this process); the body is only these states (`ReadinessResponse` in `@riftroom/contracts`) — no error text, host, port or URL. At most one check per store is in flight, so polling a failing store cannot pile up queries |
 
-**TTL rule.** Redis runs with `maxmemory-policy noeviction` (ARCHITECTURE §9.2): nothing is ever evicted, so every cache key must expire. Write cache entries with `RedisService.setWithTtl(key, value, ttlSeconds)` — one `SET … EX` command, TTL from 1 s to 30 days — never with a bare `SET`.
+**TTL rule.** Redis runs with `maxmemory-policy noeviction` (ARCHITECTURE §9.2): nothing is ever evicted, so every cache key must expire. Write cache entries with `RedisService.setWithTtl(key, value, ttlSeconds)` — one `SET … EX` command, TTL from 1 s to 30 days — or its variants `setWithTtlIfAbsent` (`SET … EX … NX`) and `setManyWithTtl` (several `SET … EX` in one `MULTI` / `EXEC`), never with a bare `SET`.
 
 Until a business module activates the stores (Stage 6+), the running API reports `/api/health/ready` as **503** with both `inactive`: it is live, but not ready for features that need data.
 
@@ -197,11 +199,30 @@ npm run test:containers   # builds @riftroom/contracts, generates the Prisma Cli
 
 | Path (`apps/api/`) | What |
 |---|---|
-| `test/containers/preset.ts` | `startPostgres()` (+ `prisma migrate deploy`), `startRedis()`, `migrateDeploy()`; `stop()` in `afterAll`. If the test process dies, the Testcontainers reaper removes the containers |
+| `test/containers/preset.ts` | `startPostgres()` (+ `prisma migrate deploy`), `startRedis()`, `migrateDeploy()` (optionally only `upTo` a given migration, to test an upgrade); `stop()` in `afterAll`. If the test process dies, the Testcontainers reaper removes the containers |
 | `src/modules/users/infrastructure/persistence/prisma-user.repository.int.test.ts` | the users repository on real PostgreSQL: port contract, unit of work, a race for one e-mail |
+| `src/modules/users/infrastructure/persistence/users-constraints.int.test.ts` | `UsersFacade` end to end; handle uniqueness in any letter case (also a race), Ukrainian display names, the CHECK constraints, nothing private in public profiles |
+| `src/modules/users/infrastructure/persistence/users-migration.int.test.ts` | the upgrade from Stage 5 data: migrations up to Stage 5.6, existing users inserted, then the rest — rows unchanged, no made-up profiles |
+| `test/containers/auth-users-foreign-keys.int.test.ts` | the foreign keys `auth → users.users` at the database level, on a fresh install and on an upgrade from Stage 5 data: refused for a missing account, accepted for an existing one, no delete of an account that still has a password or a session, no orphans |
+| `src/modules/auth/infrastructure/auth.int.test.ts` | `auth` on PostgreSQL + Redis: port contracts, Argon2id credentials, sessions through `SessionGuard`, cache, expiry, revocation, Redis and PostgreSQL outages |
 | `test/containers/{postgres,redis}-preset.int.test.ts` | migrations from zero; Redis with AOF / `noeviction` and the Nest-managed client |
 
 CI runs them in the job "Integration tests (Testcontainers — PostgreSQL 18, Redis 8)" of `.github/workflows/database.yml`, with decoy `DATABASE_URL` / `REDIS_URL` that point nowhere, and then checks that no container or volume is left and that no URL with credentials was printed. Details: [API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md#3-інтеграційні-тести-на-testcontainers-stage-55).
+
+### Accounts and sessions (backend, internal)
+
+Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **without endpoints**: sign-up, sign-in, sign-out and e-mail flows arrive with Stage 6.3+, and the web app still runs on its demo adapters. Neither module is imported by `AppModule`, so the API, `/api/health`, `/api/health/ready` (503 `inactive`) and the demo start exactly as before. Details: [USERS_AUTH_FOUNDATION.md](docs/implementation/USERS_AUTH_FOUNDATION.md).
+
+| Piece | What |
+|---|---|
+| `UsersFacade` (`modules/users`) | `create`, `getById` (private account, for trusted modules), `getPublicProfiles(ids ≤ 100)` (only id, handle, display name), `getPrivacy`. Handle (P-6): Latin ASCII, stored lower-case, unique in any letter case; display name: any script, Unicode NFC, 2–40 characters |
+| Passwords (`modules/auth`) | Argon2id via `@node-rs/argon2` 2.2.2 (OWASP minimum: 19 MiB, t=2, p=1), passwords 10–128 characters after NFKC, rehash when parameters change, equal timing for accounts without a password |
+| Sessions (`modules/auth`) | opaque 256-bit tokens; PostgreSQL stores only the SHA-256 hash; 30 days sliding, 90 days absolute; Redis cache `session:{hash}` ≤ 5 min. Revocation writes cache marks before `revoked_at` and fails — revoking nothing — if Redis is unreachable; validation without Redis reads PostgreSQL; without PostgreSQL it fails (503), never passes |
+| `SessionGuard`, `@CurrentUser()` (`platform/http/session`) | opt-in route guard over the `SessionValidator` port (implemented by `auth`): 401 `UNAUTHENTICATED` for no / bad / expired / revoked sessions, 503 when the answer cannot be determined; the handler gets `{ userId, sessionId }` only |
+
+| Variable | Default | Allowed values |
+|---|---|---|
+| `RIFTROOM_SESSION_COOKIE_SECURE` | `true` | `true` — cookie `__Host-rr_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); `false` — `rr_session` without `Secure`, for plain-http localhost development only, refused when `NODE_ENV=production`. Read only when the `auth` module is activated |
 
 ### HTTP layer
 
@@ -246,6 +267,7 @@ npm run check:arch
 | [Roadmap](docs/ROADMAP.md) | Incremental stage planning |
 | [Workspace Domain](docs/implementation/WORKSPACE_DOMAIN.md) | Current URL-driven Workspace implementation |
 | [Backend module template](docs/implementation/API_MODULE_TEMPLATE.md) | The `users` module as the template; Prisma boundaries (B6); integration tests on Testcontainers |
+| [Accounts and sessions](docs/implementation/USERS_AUTH_FOUNDATION.md) | Stage 6.1–6.2: users facade, handle policy P-6, Argon2id credentials, sessions and their cache |
 | [Contribution guide](CONTRIBUTING.md) | Workflow and local checks |
 
 ## Project notes

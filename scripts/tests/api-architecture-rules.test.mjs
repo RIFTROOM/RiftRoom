@@ -1,5 +1,5 @@
 // Proves that the API rules in .dependency-cruiser.cjs — the Prisma boundary (B5), the Redis boundary (B7), the
-// application npm allowlist (L5) and the module graph (B3) — catch real violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
+// application npm allowlist (L5), the module graph (B3) and where another module's index may be imported (B2) — catch real violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
 // directory and given a node_modules with empty stand-in packages (node_modules is never committed).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -122,4 +122,20 @@ test('modules depend on each other only along the graph of ARCHITECTURE §5.3 (B
   assert.deepEqual(rulesFrom(`${API}/modules/users/infrastructure/to-rooms.ts`), ['api-module-allowlist-users']);
   assert.deepEqual(rulesFrom(`${API}/modules/music/infrastructure/to-social.ts`), ['api-module-allowlist-music']);
   assert.deepEqual(rulesFrom(`${API}/modules/reports/infrastructure/to-users.ts`), ['api-unknown-module']);
+});
+
+const B2 = 'api-module-index-only-from-adapters';
+const B2_APPLICATION = 'api-module-index-in-application-types-only';
+
+test("another module's index.ts is imported only from infrastructure and <module>.module.ts (B2)", () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/rooms.module.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/modules/allowed-to-users.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/domain/to-users-index.ts`), [B2]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/inbound/to-users-index.ts`), [B2]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/tests/to-users-index.ts`), [B2]);
+});
+
+test('application code may take only types (events) from another module (B2)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/allowed-users-event-type.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-users-index.ts`), [B2_APPLICATION]);
 });

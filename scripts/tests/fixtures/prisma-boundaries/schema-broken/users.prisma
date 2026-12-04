@@ -1,5 +1,7 @@
 model User {
-  id String @id
+  id         String  @id
+  fk_message Message @relation("MessageOwner", fields: [id], references: [id], onDelete: NoAction)
+  fk_cascade Message @relation(fields: [id], references: [id], onDelete: Cascade)
 }
 
 model Message {
