@@ -114,7 +114,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | `nestjs-cls` | 7.0.2 | |
 | `@nestjs-cls/transactional` | 4.0.2 | peer Nest `>=10 <13` ✓ |
 | `@nestjs-cls/transactional-adapter-prisma` | 2.0.2 | peer `prisma >4 <9`, `@prisma/client >4 <9` ✓ |
-| Argon2id | `argon2` 0.45.2 **або** `@node-rs/argon2` 2.2.2 | вибір у Stage 6: `argon2` потребує install-скрипта (node-gyp / prebuild) — з npm 12 його треба явно дозволити; `@node-rs/argon2` постачає бінарники через optional-залежності без скрипта. Критерії: підтримка, безпека, Docker-образ |
+| Argon2id | **`@node-rs/argon2` 2.2.2 (точний пін) — обрано в Stage 6.2** | бінарники через optional-залежності `@node-rs/argon2-<platform>` без install-скриптів, runtime-залежностей немає, MIT, SLSA provenance; `npm ci` зі строгою політикою npm 12 — ✓, `npm audit` — 0. Реальні hash / verify: macOS arm64 (локально) і Linux x64 glibc (CI) ✓; **musl (Alpine) не перевірено** — разом із Docker-образом (Stage 14). `argon2` 0.45.2 відхилено: потребує install-скрипта (node-gyp / prebuild) — [USERS_AUTH_FOUNDATION.md §7](implementation/USERS_AUTH_FOUNDATION.md#7-вибір-node-rsargon2-222-і-його-перевірка) |
 | `pino` / `nestjs-pino` | 10.4.0 / 5.3.2 | redact секретів |
 | `helmet` | 8.3.0 | |
 | `@sentry/nestjs` | 11.17.0 | peer Nest `^12` ✓ |
@@ -216,7 +216,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 |---|---|---|
 | `fsevents` 2.3.3 (опційна залежність Vite, лише macOS) | `node-gyp rebuild` | **заборонено** (`"fsevents": false`): пакет містить готовий `fsevents.node`, на Linux не встановлюється — Stage 1 |
 | `prisma` 7.10.1 (`preinstall`), `@prisma/engines` 7.10.1 (`postinstall`) | `prisma`: лише перевірка версії Node (її вже забезпечують `engines` + `engine-strict`); `@prisma/engines`: **мережеве завантаження** бінарника schema-engine з `binaries.prisma.sh` | **обидва заборонено** (`"prisma": false`, `"@prisma/engines": false`) — Stage 5.3a, 2026-12-03. Скрипти не потрібні: `prisma generate` (генератор `prisma-client`, без рушія запитів) працює без них, а CLI сам завантажує schema-engine під час першої команди (`generate` / `migrate`), що перевірено локально й у CI (`database.yml`). **Для production-образу (етап Docker):** завантажити рушій на етапі збірки образу (наприклад, `prisma generate` у build-стадії), щоб `migrate deploy` не ходив у мережу під час rollout |
-| `argon2` | збірка / завантаження нативного модуля | Stage 6 (або обрати `@node-rs/argon2`) |
+| `argon2` | збірка / завантаження нативного модуля | **не використовується** — Stage 6.2 обрано `@node-rs/argon2` 2.2.2, який install-скриптів не має (ні основний, ні платформні пакети); `allowScripts` не змінено |
 | `esbuild` 0.28.2 (транзитивно через Storybook) | `postinstall: node install.js` — перевірка й оптимізація бінарника; **мережеве завантаження**, якщо немає `@esbuild/<platform>` | **заборонено** (`"esbuild": false`): платформний бінарник постачається optionalDependency; Storybook dev / build / tests працюють — UI tooling, 2026-11-25 |
 | `msw` | копіювання service worker | Stage 4 |
 | `ssh2` 1.17.0 (`install`), `cpu-features` 0.0.10 (`install`) — транзитивно через Testcontainers / docker-modem | `ssh2`: спроба зібрати опційний нативний crypto-binding через node-gyp (невдача ігнорується); `cpu-features`: node-gyp-збірка опційної залежності `ssh2` | **обидва заборонено** (`"ssh2": false`, `"cpu-features": false`) — Stage 5.5, 2026-12-04: `ssh2` працює на чистому JS, а SSH-доступ до Docker-хоста нам не потрібен (лише локальний сокет) |
@@ -247,7 +247,8 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
 | npm 12 `allowScripts` / linked ↔ `esbuild`, Storybook 10.6, Vitest browser + `playwright` 1.65, Three.js / R3F / drei | ✅ перевірено (UI tooling): `esbuild` — deny; Storybook потребує `getAbsolutePath`; R3F JSX-типи і `tunnel-rat` потребують обходів ([UI_TOOLING.md §7](implementation/UI_TOOLING.md#7-npm-12-install-strategylinked-результати-сумісності)) |
 | npm 12 `allowScripts` / linked ↔ Prisma 7.10.1 | ✅ перевірено (Stage 5.3a): `npm ci` зі строгою політикою, обидва install-скрипти заборонені; `prisma generate` у linked-дереві, `migrate deploy` і PrismaClient + adapter-pg на PostgreSQL 18 у CI |
-| npm 12 `allowScripts` / linked ↔ `argon2`, `msw` | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
+| npm 12 `allowScripts` / linked ↔ `@node-rs/argon2` 2.2.2 | ✅ перевірено (Stage 6.2): install-скриптів немає, `npm ci` зі строгою політикою, платформні пакети в lockfile; hash / verify на macOS arm64 і Linux x64 glibc (CI). **musl не перевірено** |
+| npm 12 `allowScripts` / linked ↔ `msw` | **не перевірено** — пакет ще не встановлений; перевірка при додаванні |
 | npm 12 `allowScripts` / linked ↔ `@playwright/test` (e2e) | ✓ Stage 4 PR C: install-скриптів немає, `npm ci` зі строгою політикою проходить |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
 | React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | неактуально з Stage 4.6 (R3F видалено); оновлення React до 19.4 більше не блокується; один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |

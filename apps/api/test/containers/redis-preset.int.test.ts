@@ -11,8 +11,8 @@ import { startRedis, type TestRedis } from './preset.js';
 
 /*
  * The Redis preset (ROADMAP §4, Stage 5: Testcontainers for PostgreSQL and Redis): a clean Redis with the
- * development configuration, and the Nest-managed RedisService against it. No module needs Redis yet —
- * this proves the preset is ready for the first one. REDIS_URL of the environment is never used.
+ * development configuration, and the Nest-managed RedisService against it (the session cache of `auth` builds on
+ * it, Stage 6.2). REDIS_URL of the environment is never used.
  */
 /** Stands in for module infrastructure that activates Redis (B7). */
 @Module({ imports: [RedisModule] })
@@ -63,5 +63,31 @@ describe('Testcontainers preset — Redis', () => {
     const ttl = await observer!.ttl(key);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(60);
+  });
+
+  it('setWithTtlIfAbsent writes only a missing key, always with a TTL', async () => {
+    const redis = moduleRef!.get(RedisService);
+    const key = `riftroom_test:${randomUUID()}`;
+    expect(await redis.setWithTtlIfAbsent(key, 'first', 60)).toBe(true);
+    expect(await redis.setWithTtlIfAbsent(key, 'second', 60)).toBe(false);
+    expect(await observer!.get(key)).toBe('first');
+    expect(await observer!.ttl(key)).toBeGreaterThan(0);
+  });
+
+  it('setManyWithTtl writes every key in one transaction, each with a TTL, replacing what was there', async () => {
+    const redis = moduleRef!.get(RedisService);
+    const keys = [`riftroom_test:${randomUUID()}`, `riftroom_test:${randomUUID()}`];
+    await redis.setWithTtl(keys[0]!, 'old', 600);
+    await redis.setManyWithTtl(
+      keys.map((key) => [key, 'new'] as const),
+      30,
+    );
+    for (const key of keys) {
+      expect(await observer!.get(key)).toBe('new');
+      const ttl = await observer!.ttl(key);
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(30);
+    }
+    await expect(redis.setManyWithTtl([], 30)).resolves.toBeUndefined();
   });
 });

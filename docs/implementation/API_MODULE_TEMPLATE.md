@@ -3,6 +3,8 @@
 > **Дата:** 2026-12-04 · **Гілка:** `feat/mvp-users-foundation` → `mvp` · ROADMAP Stage 5.5, 5.6 · [ARCHITECTURE.md](../ARCHITECTURE.md) §5 · [PROJECT_STRUCTURE.md](../PROJECT_STRUCTURE.md) §2.2, §3.2, §3.4, §3.5 · [TECH_STACK.md](../TECH_STACK.md) §5, §9, §10
 > **Статус:** мінімальний **внутрішній** модуль `users` — перша Prisma-модель і міграція в схемі `users`, репозиторій за портом, перевірки B6 / L5 / B3, Testcontainers-пресет і справжній інтеграційний тест репозиторію. Генератора модулів немає: цей документ і код `users` — зразок.
 >
+> **Оновлення Stage 6.1–6.2:** модуль розширено профілем, приватністю й `UsersFacade`; з'явився другий модуль `auth` і перша міжмодульна залежність (B2) — [USERS_AUTH_FOUNDATION.md](USERS_AUTH_FOUNDATION.md). Структура нижче — стан Stage 5.6; фасад і адаптер до чужого фасаду — §6.
+>
 > **Чого немає (свідомо):** публічних endpoint, реєстрації, логіну, сесій, `UsersFacade`, UI. `AppModule` **не** імпортує `UsersModule`: інакше активувалась би БД і `DATABASE_URL` став би обов'язковим для старту. API, `/api/health`, `/api/health/ready` (503, обидва `inactive`) і демо стартують без БД, як і раніше. Усе це — Stage 6.
 
 ## 1. Структура модуля
@@ -68,6 +70,7 @@ apps/api/src/modules/users/
 - типи клієнта: `Prisma.UserWhereInput`, `$UserPayload`, `AggregateUser`, імпорт `User` / `UserModel` зі згенерованого клієнта (найдовша назва моделі виграє: `UserProfileWhereInput` — це `UserProfile`, не `User`);
 - згенерований файл моделі `…/generated/prisma/models/User.js`;
 - сирий SQL, що називає схему іншого модуля: `FROM chat.messages`, `JOIN "rooms"."rooms"` (таблиця модуля завжди в його схемі, тож без імені схеми чужої таблиці не досягти).
+- (з Stage 6.2) ім'я relation-поля міжмодульного FK (`fk_*`, напр. `Session.fk_user`, `User.fk_auth_sessions`) — ідентифікатор чи рядок у будь-якому модулі: `include` / `select` / `where` / `_count` / nested write без нього неможливі. У схемі такий relation дозволено лише на довідкову сутність, без каскадного видалення ([USERS_AUTH_FOUNDATION.md §3](USERS_AUTH_FOUNDATION.md#3-модель-даних-і-міграції)).
 
 Код поза `modules/` (`platform/`, `shared/`, старт) не має звертатися до жодної моделі. Схема: у `base.prisma` — лише generator і datasource; кожен інший файл названо за схемою з `schemas = [...]`; кожна модель / enum / view має `@@schema` свого файлу; назва — один раз. **Межі:** делегат, отриманий деструктуризацією чи динамічним ключем, і SQL, складений з окремих рядків, не розпізнаються — це залишається на review.
 
@@ -120,4 +123,14 @@ CI: job «Integration tests (Testcontainers — PostgreSQL 18, Redis 8)» у `.g
 
 ## 5. Далі (не в цьому PR)
 
-Stage 6: `UsersFacade` (`create`, `getById`, `getPublicProfiles`, `getPrivacy`), профіль і приватність, `auth` → `users` (перше ребро B3 у коді — тоді ж B2), імпорт модулів в `AppModule` і `DATABASE_URL` як вимога старту.
+Stage 6: `UsersFacade` (`create`, `getById`, `getPublicProfiles`, `getPrivacy`), профіль і приватність, `auth` → `users` (перше ребро B3 у коді — тоді ж B2), імпорт модулів в `AppModule` і `DATABASE_URL` як вимога старту. **Stage 6.1–6.2 зроблено все, крім імпорту в `AppModule`** — §6.
+
+## 6. Фасад і залежність від іншого модуля (Stage 6.1–6.2)
+
+| Що | Як | Чому |
+|---|---|---|
+| Фасад | `application/facade/<m>.facade.ts` — інтерфейс + `Symbol`-токен; `<m>-facade.service.ts` — реалізація; `<m>.module.ts` експортує лише токен (типізована фабрика — L7) | інші модулі бачать інтерфейс, не клас і не Prisma |
+| Проєкції | власні readonly-типи, зібрані поле за полем; публічна (`PublicProfile`) — окремий тип без приватних полів; тест на точний набір ключів | spread рядка БД рано чи пізно винесе нове приватне поле |
+| Чужий фасад | порт у своєму `application/ports/` (`auth`: `UserDirectory`) + адаптер у `infrastructure/modules/` над `USERS_FACADE` + Nest-модуль, що імпортує `UsersModule` | B2: `index.ts` іншого модуля — лише з `infrastructure/**` і `<m>.module.ts`; application — лише `import type` |
+| Зв'язок даних | FK лише на довідкову сутність (`users.users`, `music.tracks`) — через Prisma-relation з полями `fk_*` (`onDelete: Restrict`), яких не називає жоден код; у коді — лише скаляр `userId`. Інші зв'язки — ідентифікатор без FK | B6: relation відкриває навігацію в чужі таблиці |
+

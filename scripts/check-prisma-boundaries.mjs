@@ -5,7 +5,11 @@
 // The schema (apps/api/prisma/schema, ARCHITECTURE §5.5):
 //   - base.prisma holds only the generator and the datasource — no model, enum or view;
 //   - every other file is named after a schema listed in the datasource (`schemas = [...]`);
-//   - every model, enum and view in <name>.prisma carries @@schema("<name>").
+//   - every model, enum and view in <name>.prisma carries @@schema("<name>");
+//   - a relation between models of different modules exists only to give PostgreSQL a foreign key to a
+//     reference entity (ARCHITECTURE §5.5: User, Track): the referencing side holds `fields:` and points at
+//     the reference model, deletes never cascade (onDelete: Restrict | NoAction, written out), and both
+//     relation fields are named `fk_*` — a prefix reserved for exactly these fields.
 // The code (apps/api/src, parsed with the TypeScript compiler, comments ignored): a file of
 // modules/<module>/ may use only models of <module>.prisma; platform/, shared/ and start-up code — none.
 // "Use" is any of:
@@ -13,6 +17,9 @@
 //   - a model type of the client:   Prisma.UserWhereInput, import { User } from '…/generated/prisma/client.js'
 //   - the generated model file:     '…/generated/prisma/models/User.js'
 //   - raw SQL naming another module's schema: FROM chat.messages, JOIN "rooms"."rooms" …
+//   - a cross-module relation field (`fk_*`), by any module and any code: an identifier or a string with its
+//     name — include / select / where / nested writes / _count all have to name it. Such a field exists for
+//     the foreign key alone; code uses the plain id (`userId`).
 // Tables always live in their module's schema, so raw SQL cannot reach another module's table without
 // naming its schema. Not detected (documented limits): delegates reached through destructuring or
 // dynamic keys, and SQL assembled from separate strings.
@@ -28,6 +35,11 @@ export const DEFAULT_SCHEMA_DIR = join(REPO_ROOT, 'apps/api/prisma/schema');
 export const DEFAULT_SOURCE_DIR = join(REPO_ROOT, 'apps/api/src');
 
 const BASE_FILE = 'base.prisma';
+/** Reference entities other modules may hold a foreign key to (ARCHITECTURE §5.5). */
+export const REFERENCE_MODELS = new Set(['User', 'Track']);
+/** Prefix reserved for relation fields between modules (foreign keys only, never navigated). */
+const CROSS_MODULE_FIELD = /^fk_\w+$/;
+const NON_CASCADING = new Set(['Restrict', 'NoAction']);
 /** Generated client code is Prisma's, not a module's: never scanned. */
 const IGNORED_DIRS = new Set(['generated', 'node_modules', 'dist']);
 /** Model delegate operations of Prisma 7. */
@@ -42,13 +54,16 @@ const SQL_QUALIFIED_NAME = /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|REFERENCES)\s+(?:ON
 
 /**
  * Reads prisma/schema: which module owns which model / enum / view, and what is wrong with the files.
- * @returns {{ schemas: string[], owners: Map<string, string>, models: Set<string>, problems: Problem[] }}
+ * @returns {{ schemas: string[], owners: Map<string, string>, models: Set<string>, crossModuleFields: Map<string, string[]>,
+ *   problems: Problem[] }}
  */
 export function readSchema(schemaDir) {
   /** @type {Problem[]} */
   const problems = [];
   const owners = new Map();
   const models = new Set();
+  /** @type {{ path: string, model: string, field: PrismaField }[]} */
+  const fields = [];
   const files = readdirSync(schemaDir).filter((name) => name.endsWith('.prisma')).toSorted();
   const schemas = files.includes(BASE_FILE) ? datasourceSchemas(readFileSync(join(schemaDir, BASE_FILE), 'utf8')) : [];
   if (!files.includes(BASE_FILE)) problems.push({ file: join(schemaDir, BASE_FILE), line: 1, message: 'base.prisma is missing' });
@@ -78,14 +93,40 @@ export function readSchema(schemaDir) {
       }
       owners.set(block.name, name);
       if (block.kind === 'model') models.add(block.name);
+      for (const field of block.fields) fields.push({ path, model: block.name, field });
     }
   }
-  return { schemas, owners, models, problems };
+  return { schemas, owners, models, crossModuleFields: crossModuleRelations(fields, owners, models, problems), problems };
+}
+
+/**
+ * Relation fields between models of different modules, checked against the rules in the header.
+ * @returns {Map<string, string[]>} field name → the `Model.field` places that declare it
+ */
+function crossModuleRelations(fields, owners, models, problems) {
+  const found = new Map();
+  for (const { path, model, field } of fields) {
+    const crosses = models.has(field.type) && owners.get(field.type) !== owners.get(model);
+    const place = `${model}.${field.name}`;
+    const problem = (message) => problems.push({ file: path, line: field.line, message: `relation field ${place} ${message}` });
+    if (!crosses) {
+      if (CROSS_MODULE_FIELD.test(field.name)) problem('uses the fk_ prefix, reserved for relations between modules');
+      continue;
+    }
+    found.set(field.name, [...(found.get(field.name) ?? []), place]);
+    if (!CROSS_MODULE_FIELD.test(field.name)) problem(`crosses into module ${owners.get(field.type)} — name it fk_* (foreign key only)`);
+    const referencing = /@relation\([^)]*\bfields\s*:/.test(field.attributes);
+    if (referencing && !REFERENCE_MODELS.has(field.type)) problem(`refers to ${field.type}, which is not a reference entity (${[...REFERENCE_MODELS].join(', ')})`);
+    if (!referencing && !REFERENCE_MODELS.has(model)) problem(`is a back-relation on ${model}, which is not a reference entity`);
+    const onDelete = /\bonDelete\s*:\s*(\w+)/.exec(field.attributes)?.[1];
+    if (referencing && !NON_CASCADING.has(onDelete)) problem(`must not cascade — write onDelete: Restrict or NoAction (found ${onDelete ?? 'none'})`);
+  }
+  return found;
 }
 
 /**
  * Checks the TypeScript under `sourceDir` against the model owners of `schemaDir`.
- * @returns {{ violations: Problem[], files: number, owners: Map<string, string> }}
+ * @returns {{ violations: Problem[], files: number, owners: Map<string, string>, crossModuleFields: Map<string, string[]> }}
  */
 export function checkPrismaBoundaries({ schemaDir = DEFAULT_SCHEMA_DIR, sourceDir = DEFAULT_SOURCE_DIR } = {}) {
   const schema = readSchema(schemaDir);
@@ -98,17 +139,27 @@ export function checkPrismaBoundaries({ schemaDir = DEFAULT_SCHEMA_DIR, sourceDi
     const module = moduleOf(relative(sourceDir, file));
     const allowed = (owner) => module !== undefined && owner === module;
     const where = module === undefined ? 'code outside modules/' : `module ${module}`;
+    const named = new Set();
     for (const use of usesIn(file, schema, names)) {
+      if (use.kind === 'relation') {
+        // `({ fk_x }) => fk_x` names it twice on one line: one report is enough.
+        if (named.has(`${use.line}:${use.name}`)) continue;
+        named.add(`${use.line}:${use.name}`);
+        const places = schema.crossModuleFields.get(use.name).join(', ');
+        violations.push({ file, line: use.line, message: `${where} names the cross-module relation field ${places} — foreign key only, use the plain id` });
+        continue;
+      }
       const owner = use.kind === 'schema' ? use.name : schema.owners.get(use.name);
       if (owner === undefined || allowed(owner)) continue;
       const what = use.kind === 'schema' ? `raw SQL on schema "${use.name}"` : `${use.what} of model ${use.name} (schema ${owner})`;
       violations.push({ file, line: use.line, message: `${where} uses ${what}` });
     }
   }
-  return { violations, files: files.length, owners: schema.owners };
+  return { violations, files: files.length, owners: schema.owners, crossModuleFields: schema.crossModuleFields };
 }
 
 /** @typedef {{ file: string, line: number, message: string }} Problem */
+/** @typedef {{ name: string, type: string, attributes: string, line: number }} PrismaField */
 
 function datasourceSchemas(base) {
   const datasource = /datasource\s+\w+\s*\{([\s\S]*?)\n\}/.exec(stripPrismaComments(base));
@@ -124,11 +175,15 @@ function prismaBlocks(source) {
     if (!header) continue;
     const start = index;
     let schema;
+    /** @type {PrismaField[]} */
+    const fields = [];
     while (index < lines.length && !/^\s*\}/.test(lines[index])) {
       schema ??= /@@schema\(\s*"(\w+)"\s*\)/.exec(lines[index])?.[1];
+      const field = header[1] === 'model' && index > start ? /^\s*(\w+)\s+(\w+)(?:\[\]|\?)?(.*)$/.exec(lines[index]) : null;
+      if (field) fields.push({ name: field[1], type: field[2], attributes: field[3], line: index + 1 });
       index += 1;
     }
-    blocks.push({ kind: header[1], name: header[2], schema, line: start + 1 });
+    blocks.push({ kind: header[1], name: header[2], schema, fields, line: start + 1 });
   }
   return blocks;
 }
@@ -168,7 +223,7 @@ function moduleOf(pathInSource) {
 
 /**
  * Every use of a model or of a module schema in one file.
- * @returns {{ kind: 'model' | 'schema', name: string, what?: string, line: number }[]}
+ * @returns {{ kind: 'model' | 'schema' | 'relation', name: string, what?: string, line: number }[]}
  */
 function usesIn(file, schema, names) {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -206,6 +261,10 @@ function usesIn(file, schema, names) {
         }
       }
     }
+    // a cross-module relation field: include: { fk_user: true }, row.fk_user, ['fk_user'], { fk_user }
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && schema.crossModuleFields.has(node.text)) {
+      uses.push({ kind: 'relation', name: node.text, line: lineOf(node) });
+    }
     // SQL in string and template literals
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       for (const match of node.text.matchAll(SQL_QUALIFIED_NAME)) {
@@ -238,7 +297,7 @@ function importedNames(node) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { violations, files, owners } = checkPrismaBoundaries();
+  const { violations, files, owners, crossModuleFields } = checkPrismaBoundaries();
   const show = (path) => relative(REPO_ROOT, path);
   if (violations.length > 0) {
     for (const { file, line, message } of violations) console.error(`B6 ${show(file)}:${line} — ${message}`);
@@ -248,5 +307,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const perModule = new Map();
   for (const [name, owner] of owners) perModule.set(owner, [...(perModule.get(owner) ?? []), name]);
   const summary = [...perModule].map(([owner, list]) => `${owner}: ${list.join(', ')}`).join('; ') || 'no models';
-  console.log(`check-prisma-boundaries: ${files} files of apps/api/src checked against prisma/schema (${summary}) — no violations`);
+  const relations = [...crossModuleFields.values()].flat().join(', ') || 'none';
+  console.log(`check-prisma-boundaries: ${files} files of apps/api/src checked against prisma/schema (${summary}; foreign-key-only relations, never named: ${relations}) — no violations`);
 }

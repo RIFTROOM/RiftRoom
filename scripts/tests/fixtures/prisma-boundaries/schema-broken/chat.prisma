@@ -1,11 +1,15 @@
 model Message {
-  id String @id
+  id       String @id
+  userId   String
+  author   User   @relation(fields: [userId], references: [id])
+  fk_users User[] @relation("MessageOwner")
 
   @@schema("chat")
 }
 
 model Reaction {
-  id String @id
+  id         String  @id
+  fk_message Message @relation(fields: [id], references: [id], onDelete: Cascade)
 
   @@schema("users")
 }

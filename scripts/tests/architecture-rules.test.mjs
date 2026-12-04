@@ -75,7 +75,10 @@ test('deep import into another api module is rejected, the public index.ts is al
       'apps/api/src/modules/social/application/are-friends.ts',
     ),
   );
-  assert.deepEqual(ruleHits('apps/api/src/modules/rooms/application/invite.ts', 'apps/api/src/modules/social/index.ts'), []);
+  // B1 lets the public index.ts through; a value import of it in application code is B2's business (since Stage 6.2).
+  assert.deepEqual(ruleHits('apps/api/src/modules/rooms/application/invite.ts', 'apps/api/src/modules/social/index.ts'), [
+    'api-module-index-in-application-types-only',
+  ]);
 });
 
 test('circular dependency is rejected (G7)', () => {
