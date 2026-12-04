@@ -86,7 +86,9 @@ beforeAll(async () => {
   });
   await app.listen(0, '127.0.0.1');
   baseUrl = await app.getUrl();
-  await expect.poll(() => redis!.ping().catch(() => 'down'), { timeout: 10_000 }).toBe('PONG');
+  // The observer connects explicitly: expect.poll() is not allowed in hooks.
+  await redis.connect();
+  expect(await redis.ping()).toBe('PONG');
 });
 
 afterAll(async () => {
