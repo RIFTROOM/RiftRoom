@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -37,6 +39,8 @@ const STARTUP_TIMEOUT_MS = 180_000;
 const MIGRATE_TIMEOUT_MS = 120_000;
 
 const API_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const SCHEMA_DIR = join(API_ROOT, 'prisma', 'schema');
+const MIGRATIONS_DIR = join(API_ROOT, 'prisma', 'migrations');
 const PRISMA_CLI = join(dirname(createRequire(import.meta.url).resolve('prisma/package.json')), 'build', 'index.js');
 const run = promisify(execFile);
 
@@ -90,10 +94,53 @@ export async function startPostgres({ migrate = true }: { migrate?: boolean } = 
   }
 }
 
-/** `prisma migrate deploy` against this container only: DATABASE_URL is replaced, never inherited. */
-export async function migrateDeploy(database: TestPostgres): Promise<string> {
+/** The migration directories of prisma/migrations, oldest first (their names start with a timestamp). */
+export async function migrationNames(): Promise<string[]> {
+  const entries = await readdir(MIGRATIONS_DIR, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted();
+}
+
+/**
+ * `prisma migrate deploy` against this container only: DATABASE_URL is replaced, never inherited.
+ *
+ * With `upTo`, only the migrations up to and including that one are applied — the database is left as an
+ * earlier release left it, to test the upgrade from it (e.g. Stage 5 data before the Stage 6 migrations). The
+ * subset is copied into a temporary directory with its own Prisma config (no URL in it: the CLI reads
+ * DATABASE_URL from its environment), removed afterwards. A later deploy without `upTo` applies the rest with
+ * the real config: the copies are byte-identical, so Prisma sees the same, already applied migrations.
+ */
+export async function migrateDeploy(database: TestPostgres, { upTo }: { upTo?: string } = {}): Promise<string> {
+  if (upTo === undefined) return runMigrateDeploy(database, []);
+  const names = await migrationNames();
+  const last = names.indexOf(upTo);
+  if (last === -1) throw new Error(`Unknown migration: ${upTo}`);
+  const dir = await mkdtemp(join(tmpdir(), 'riftroom-migrations-'));
+  try {
+    const migrations = join(dir, 'migrations');
+    for (const name of names.slice(0, last + 1)) await cp(join(MIGRATIONS_DIR, name), join(migrations, name), { recursive: true });
+    await cp(join(MIGRATIONS_DIR, 'migration_lock.toml'), join(migrations, 'migration_lock.toml'));
+    const config = join(dir, 'prisma.config.mjs');
+    const source = [
+      'export default {',
+      `  schema: ${JSON.stringify(SCHEMA_DIR)},`,
+      `  migrations: { path: ${JSON.stringify(migrations)} },`,
+      '  datasource: { url: process.env.DATABASE_URL },',
+      '};',
+      '',
+    ];
+    await writeFile(config, source.join('\n'));
+    return await runMigrateDeploy(database, ['--config', config]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function runMigrateDeploy(database: TestPostgres, extraArgs: readonly string[]): Promise<string> {
   const password = new URL(database.url).password;
-  const outcome = await run(process.execPath, [PRISMA_CLI, 'migrate', 'deploy'], {
+  const outcome = await run(process.execPath, [PRISMA_CLI, 'migrate', 'deploy', ...extraArgs], {
     cwd: API_ROOT,
     env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: '1' },
     timeout: MIGRATE_TIMEOUT_MS,

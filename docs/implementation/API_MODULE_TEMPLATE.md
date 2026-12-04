@@ -3,6 +3,8 @@
 > **Дата:** 2026-12-04 · **Гілка:** `feat/mvp-users-foundation` → `mvp` · ROADMAP Stage 5.5, 5.6 · [ARCHITECTURE.md](../ARCHITECTURE.md) §5 · [PROJECT_STRUCTURE.md](../PROJECT_STRUCTURE.md) §2.2, §3.2, §3.4, §3.5 · [TECH_STACK.md](../TECH_STACK.md) §5, §9, §10
 > **Статус:** мінімальний **внутрішній** модуль `users` — перша Prisma-модель і міграція в схемі `users`, репозиторій за портом, перевірки B6 / L5 / B3, Testcontainers-пресет і справжній інтеграційний тест репозиторію. Генератора модулів немає: цей документ і код `users` — зразок.
 >
+> **Оновлення Stage 6.1–6.2:** модуль розширено профілем, приватністю й `UsersFacade`; з'явився другий модуль `auth` і перша міжмодульна залежність (B2) — [USERS_AUTH_FOUNDATION.md](USERS_AUTH_FOUNDATION.md). Структура нижче — стан Stage 5.6; фасад і адаптер до чужого фасаду — §6.
+>
 > **Чого немає (свідомо):** публічних endpoint, реєстрації, логіну, сесій, `UsersFacade`, UI. `AppModule` **не** імпортує `UsersModule`: інакше активувалась би БД і `DATABASE_URL` став би обов'язковим для старту. API, `/api/health`, `/api/health/ready` (503, обидва `inactive`) і демо стартують без БД, як і раніше. Усе це — Stage 6.
 
 ## 1. Структура модуля
@@ -120,4 +122,14 @@ CI: job «Integration tests (Testcontainers — PostgreSQL 18, Redis 8)» у `.g
 
 ## 5. Далі (не в цьому PR)
 
-Stage 6: `UsersFacade` (`create`, `getById`, `getPublicProfiles`, `getPrivacy`), профіль і приватність, `auth` → `users` (перше ребро B3 у коді — тоді ж B2), імпорт модулів в `AppModule` і `DATABASE_URL` як вимога старту.
+Stage 6: `UsersFacade` (`create`, `getById`, `getPublicProfiles`, `getPrivacy`), профіль і приватність, `auth` → `users` (перше ребро B3 у коді — тоді ж B2), імпорт модулів в `AppModule` і `DATABASE_URL` як вимога старту. **Stage 6.1–6.2 зроблено все, крім імпорту в `AppModule`** — §6.
+
+## 6. Фасад і залежність від іншого модуля (Stage 6.1–6.2)
+
+| Що | Як | Чому |
+|---|---|---|
+| Фасад | `application/facade/<m>.facade.ts` — інтерфейс + `Symbol`-токен; `<m>-facade.service.ts` — реалізація; `<m>.module.ts` експортує лише токен (типізована фабрика — L7) | інші модулі бачать інтерфейс, не клас і не Prisma |
+| Проєкції | власні readonly-типи, зібрані поле за полем; публічна (`PublicProfile`) — окремий тип без приватних полів; тест на точний набір ключів | spread рядка БД рано чи пізно винесе нове приватне поле |
+| Чужий фасад | порт у своєму `application/ports/` (`auth`: `UserDirectory`) + адаптер у `infrastructure/modules/` над `USERS_FACADE` + Nest-модуль, що імпортує `UsersModule` | B2: `index.ts` іншого модуля — лише з `infrastructure/**` і `<m>.module.ts`; application — лише `import type` |
+| Зв'язок даних | ідентифікатор без FK і без Prisma-relation між файлами схем | B6: relation відкриває навігацію в чужі таблиці |
+
