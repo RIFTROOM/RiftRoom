@@ -4,6 +4,8 @@ name: Database (Prisma) and Redis
 # Redis client (ioredis) against a real Redis, and GET /api/health/ready through outages of each — on a
 # GitHub-hosted Linux runner: a fresh, throw-away compose project per run (the postgres and redis services
 # of infrastructure/docker/compose.dev.yml, the same pinned images as Stage 5.2), removed at the end.
+# A second job runs the integration tests on Testcontainers (Stage 5.5): every test file starts and removes
+# its own containers from the same pinned images.
 # No `branches` filter on pull_request, so stacked PRs are covered too (ci.yml only runs for PRs into
 # main / dev / mvp).
 on:
@@ -115,9 +117,11 @@ jobs:
         run: |
           npm run db:migrate:deploy --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/deploy-1.log"
           grep -q '20261203000000_platform_module_schemas' "$RUNNER_TEMP/deploy-1.log"
+          grep -q '20261204000000_users_first_model' "$RUNNER_TEMP/deploy-1.log"
           grep -q 'All migrations have been successfully applied' "$RUNNER_TEMP/deploy-1.log"
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "1"
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "2"
+          test "$(sql "SELECT to_regclass('users.users') IS NOT NULL")" = "t"
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-1.txt"
 
       - name: prisma migrate deploy — again, nothing is re-applied
@@ -126,9 +130,9 @@ jobs:
           grep -q 'No pending migrations to apply' "$RUNNER_TEMP/deploy-2.log"
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-2.txt"
-          # Same single row, same timestamps: the migration was not applied a second time.
+          # Same rows, same timestamps: no migration was applied a second time.
           diff "$RUNNER_TEMP/migrations-1.txt" "$RUNNER_TEMP/migrations-2.txt"
-          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 1
+          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 2
 
       - name: prisma migrate status, and no drift between the database and prisma/schema
         working-directory: apps/api
@@ -167,7 +171,7 @@ jobs:
         run: |
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
           test "$(sql "SELECT count(*) FROM information_schema.schemata WHERE schema_name LIKE 'riftroom_test_%'")" = "0"
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "1"
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "2"
           test "$(docker compose exec -T redis redis-cli --scan --pattern 'riftroom_test:*' | wc -l)" -eq 0
           npm run db:migrate:status --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/status-after-tests.log"
           grep -q 'Database schema is up to date' "$RUNNER_TEMP/status-after-tests.log"
@@ -186,3 +190,59 @@ jobs:
       - name: Remove the temporary compose project
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  containers:
+    name: Integration tests (Testcontainers — PostgreSQL 18, Redis 8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Decoys: the tests must never use them (vitest.containers.config.ts removes both; the preset builds its
+      # own URLs). They point at nothing, so any use would fail the run.
+      DATABASE_URL: postgresql://must-not-be-used:decoy@127.0.0.1:9/none
+      REDIS_URL: redis://127.0.0.1:9
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install npm ${{ env.NPM_VERSION }}
+        run: npm install --global npm@${{ env.NPM_VERSION }}
+
+      - name: Install from lockfile (linked, strict install-script policy from .npmrc)
+        run: npm ci
+
+      - name: Before — no container of a previous run, volumes noted
+        run: |
+          test -z "$(docker ps --all --quiet --filter label=org.testcontainers=true)"
+          docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-before.txt"
+
+      - name: Users repository, migrations from zero, Redis (npm run test:containers)
+        # Builds @riftroom/contracts, generates the Prisma Client, then runs vitest.containers.config.ts.
+        run: npm run test:containers 2>&1 | tee "$RUNNER_TEMP/test-containers.log"
+
+      - name: After — every container removed (the reaper too), no volume left, no credentials in the log
+        run: |
+          # The reaper (Ryuk) removes itself shortly after the test process has gone.
+          for _ in $(seq 1 60); do
+            test -z "$(docker ps --all --quiet --filter label=org.testcontainers=true)" && break
+            sleep 1
+          done
+          test -z "$(docker ps --all --quiet --filter label=org.testcontainers=true)"
+          test -z "$(docker ps --all --quiet --filter label=org.riftroom.test=containers)"
+          docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-after.txt"
+          diff "$RUNNER_TEMP/volumes-before.txt" "$RUNNER_TEMP/volumes-after.txt"
+          # A connection URL with a password must never be printed (the preset's passwords are random).
+          if grep -qE '(postgres(ql)?|redis)://[^:/@[:space:]]+:[^@/[:space:]]+@' "$RUNNER_TEMP/test-containers.log"; then
+            echo "a URL with credentials appears in the test output"; exit 1
+          fi
+
+      - name: Containers left behind (on failure)
+        if: failure()
+        run: docker ps --all --filter label=org.testcontainers=true

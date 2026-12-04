@@ -1,0 +1,11 @@
+model Message {
+  id String @id
+
+  @@schema("chat")
+}
+
+model Reaction {
+  id String @id
+
+  @@schema("users")
+}

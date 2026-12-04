@@ -1,0 +1,14 @@
+model Message {
+  id   String      @id @db.Uuid
+  kind MessageKind
+
+  @@map("messages")
+  @@schema("chat")
+}
+
+enum MessageKind {
+  text
+  track
+
+  @@schema("chat")
+}

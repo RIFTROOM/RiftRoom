@@ -1,0 +1,10 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/platform/database/generated/prisma"
+}
+
+// datasource with a comment that mentions model Fake { } — comments are ignored
+datasource db {
+  provider = "postgresql"
+  schemas  = ["users", "chat", "rooms"]
+}
