@@ -2,12 +2,47 @@
   "name": "riftroom",
   "version": "0.0.0",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "type": "module",
+  "packageManager": "npm@12.2.3",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "engines": {
-    "node": ">=22.12.0",
-    "npm": ">=10"
+    "node": "^26.13.0",
+    "npm": "^12.2.0"
   },
   "scripts": {
-    "verify": "node scripts/verify-repository.mjs"
+    "verify": "node scripts/verify-repository.mjs",
+    "dev": "turbo run dev",
+    "storybook": "npm run storybook --workspace @riftroom/storybook",
+    "build": "turbo run build",
+    "build:storybook": "turbo run build --filter=@riftroom/storybook",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:db": "turbo run test:db --filter=@riftroom/api",
+    "test:containers": "turbo run build --filter=@riftroom/contracts --output-logs=errors-only && npm run db:generate --workspace @riftroom/api && npm run test:containers --workspace @riftroom/api",
+    "test:e2e": "npm run build --workspace @riftroom/web && npm run test:e2e --workspace @riftroom/web",
+    "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-prisma-boundaries.mjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "dependency-cruiser": "18.9.0",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3"
+  },
+  "allowScripts": {
+    "@prisma/engines": false,
+    "cpu-features": false,
+    "esbuild": false,
+    "fsevents": false,
+    "prisma": false,
+    "protobufjs": false,
+    "ssh2": false
+  },
+  "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
+    "effect": "3.22.6",
+    "glob": "14.0.7"
   }
 }

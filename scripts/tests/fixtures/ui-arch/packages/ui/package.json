@@ -1,0 +1,13 @@
+{
+  "name": "@riftroom/ui",
+  "private": true,
+  "dependencies": {
+    "@nestjs/common": "*",
+    "@radix-ui/react-slot": "*",
+    "@storybook/react-vite": "*",
+    "clsx": "*",
+    "lodash": "*",
+    "react": "*",
+    "three": "*"
+  }
+}

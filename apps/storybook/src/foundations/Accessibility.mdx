@@ -1,0 +1,26 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Foundations/Accessibility" />
+
+# Доступність
+
+Ціль — **WCAG 2.2 AA** для кожного показаного екрана.
+
+<table>
+  <thead>
+    <tr><th>Правило</th><th>Як забезпечено</th><th>Як перевіряється</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Контраст тексту ≥ 4.5 : 1, UI ≥ 3 : 1</td><td>семантичні токени</td><td><code>tokens.test.ts</code> + axe у кожній story</td></tr>
+    <tr><td>Видимий фокус</td><td>2px <code>ring</code> + 2px відступ у всіх примітивах</td><td>візуально в Storybook</td></tr>
+    <tr><td>Клавіатура</td><td>Radix: Tab, стрілки, Enter / Space, Escape, повернення фокусу</td><td>play-тести stories (Vitest у Chrome) + unit-тести</td></tr>
+    <tr><td>Мітки</td><td>видимий <code>Label</code> для полів; <code>aria-label</code> для іконкових кнопок; ім'я для Slider на thumb</td><td>axe + тести за роллю й іменем</td></tr>
+    <tr><td>Помилки форм</td><td><code>FieldError</code> з <code>role="alert"</code>, зв'язок через <code>aria-describedby</code></td><td><code>Components/Forms</code></td></tr>
+    <tr><td>Рух</td><td><code>prefers-reduced-motion</code>: переходи миттєві, оверлеї без enter / exit keyframes</td><td>story-тести виконуються з reduced motion; unit-тест CSS-правила</td></tr>
+    <tr><td>Мова</td><td><code>lang="uk"</code></td><td>preview Storybook і <code>apps/web/index.html</code></td></tr>
+  </tbody>
+</table>
+
+Порушення axe **валять** story-тест (`parameters.a11y.test = 'error'`).
+
+Ще не перевірено (PR D — hardening): forced colors / high contrast, 200 % zoom і reflow на 320px, CSP `style-src 'self'` у браузері.

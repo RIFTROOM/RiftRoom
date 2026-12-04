@@ -1,0 +1,21 @@
+// RIFTROOM — Prisma base schema (Stage 5.3a). Multi-file: every module adds `prisma/schema/<module>.prisma`
+// with its own models, each marked `@@schema("<module>")` (ARCHITECTURE §5.5). No models here: base.prisma
+// holds only the generator and the datasource (checked by scripts/check-prisma-boundaries.mjs, rule B6).
+
+generator client {
+  provider            = "prisma-client"
+  // Generated on demand (`npm run db:generate`), never committed; see apps/api/.gitignore.
+  output              = "../../src/platform/database/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+// The connection string is not here: prisma.config.ts reads DATABASE_URL for the CLI, and the API passes
+// it to createPrismaClient() through the driver adapter (@prisma/adapter-pg).
+datasource db {
+  provider = "postgresql"
+  // One PostgreSQL schema per backend module (ARCHITECTURE §5.5). Created empty by the initial
+  // migration; each module's tables arrive with that module.
+  schemas  = ["auth", "users", "social", "chat", "music", "playlists", "rooms", "notifications"]
+}

@@ -1,0 +1,89 @@
+/*
+ * Single stylesheet entry of @riftroom/ui (exported as "@riftroom/ui/styles.css").
+ * Consumers (apps/web, apps/storybook) import it once and add @tailwindcss/vite to Vite.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+/*
+ * Self-hosted Inter Variable (Fontsource): latin + cyrillic incl. ґ є і ї, split by unicode-range.
+ * The opsz files carry both axes (wght + optical size 14–32). DESIGN D-3 = B (owner, 2026-11-25):
+ * optical sizing is automatic, so text keeps the text cut and headlines from ~28px get the
+ * "Display" cut — one family, no extra font.
+ */
+@import '@fontsource-variable/inter/opsz.css';
+@import '../tokens/tokens.css';
+@import '../tokens/theme.css';
+
+/* Class names used by the package's own components. Tests are not scanned. */
+@source '../';
+@source not '../**/*.test.{ts,tsx}';
+
+/* Dark is the only theme in MVP (DESIGN D-10); the variant is class-based so a light theme can be added later. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Stage 4.7 — responsive and accessibility hardening. Deliberately unlayered: these rules must win over
+ * the utilities of any component (e.g. `outline-none`, `text-chat`), whatever their specificity.
+ */
+
+/* Forced colours (Windows High Contrast): the browser drops box-shadow, so the `ring-*` focus rings
+   vanish and `outline-none` leaves no indicator at all (WCAG 2.4.7). Give every focus-visible element
+   a real outline in the system highlight colour. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Touch screens: iOS Safari zooms the page into any text field under 16px on focus, and the zoomed
+   app shell (h-dvh, overflow hidden) stays shifted. Text fields are at least 16px there. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='reset']),
+  textarea,
+  select {
+    font-size: max(1rem, 16px);
+  }
+
+  /* Phone layout while typing (the software keyboard is up): the mini player and the bottom navigation
+     would sit right above the keyboard and leave the composer no room. They come back on blur. */
+  @container workspace (width < 48rem) {
+    [data-slot='workspace-frame']:has(:is(input, textarea):focus) :is([data-slot='workspace-mini-player'], [data-slot='workspace-navigation']) {
+      display: none;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: dark;
+    /* D-3 B: Inter Display at large sizes via the opsz axis. */
+    font-optical-sizing: auto;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* Overlays appear and disappear instantly (DESIGN §2.5): no enter / exit keyframes at all, so Radix
+       Presence unmounts on close instead of waiting for an animationend. */
+    [class*='animate-in'],
+    [class*='animate-out'] {
+      animation-name: none !important;
+    }
+  }
+}

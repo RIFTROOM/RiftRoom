@@ -1,0 +1,49 @@
+{
+  "name": "@riftroom/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RIFTROOM API: NestJS modular monolith.",
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings src test",
+    "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "test:outage": "vitest run --config vitest.outage.config.ts",
+    "test:containers": "vitest run --config vitest.containers.config.ts",
+    "db:generate": "prisma generate",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status"
+  },
+  "dependencies": {
+    "@nestjs-cls/transactional": "4.0.2",
+    "@nestjs-cls/transactional-adapter-prisma": "2.0.2",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-express": "^12.6.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@riftroom/contracts": "*",
+    "helmet": "8.3.0",
+    "ioredis": "6.1.0",
+    "nestjs-cls": "7.0.2",
+    "pino": "^10.4.0",
+    "prisma": "7.10.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/testing": "^12.6.0",
+    "@riftroom/config": "*",
+    "@types/node": "^26.6.6",
+    "oxlint": "1.95.0",
+    "testcontainers": "12.2.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  }
+}

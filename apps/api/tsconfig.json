@@ -1,0 +1,17 @@
+{
+  "extends": "@riftroom/config/tsconfig/node.json",
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noEmit": true
+  },
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts",
+    "vitest.db.config.ts",
+    "vitest.outage.config.ts",
+    "vitest.containers.config.ts",
+    "prisma.config.ts"
+  ]
+}

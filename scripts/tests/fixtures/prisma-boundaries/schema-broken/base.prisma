@@ -1,0 +1,14 @@
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["users", "chat"]
+}
+
+model Stray {
+  id String @id
+
+  @@schema("users")
+}

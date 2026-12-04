@@ -1,0 +1,15 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { MotionTokens } from './blocks';
+
+<Meta title="Foundations/Motion" />
+
+# Рух
+
+Рух має причину: переїзд модуля, поява повідомлення, біт у кімнаті. Жодного glitch, мерехтіння чи «пружин», що перескакують.
+
+<MotionTokens />
+
+- CSS: `--rr-duration-*`, `--rr-ease-*`; JS (motion/react): `@riftroom/ui/motion` — тест тримає обидва джерела однаковими.
+- `RiftMotionConfig` вмикає `reducedMotion="user"`.
+- `prefers-reduced-motion: reduce` → анімації й переходи стають миттєвими (глобальне правило в `@riftroom/ui/styles.css`).
+- Анімуються лише `opacity` і `transform`.

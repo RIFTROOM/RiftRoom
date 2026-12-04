@@ -1,0 +1,37 @@
+{
+  "extends": [
+    "../../packages/config/oxlint/base.json"
+  ],
+  "rules": {
+    "typescript/no-extraneous-class": [
+      "error",
+      {
+        "allowWithDecorator": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/modules/*/application/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@nestjs/common",
+                "allowImportNames": [
+                  "Injectable",
+                  "Inject"
+                ],
+                "message": "L5 (PROJECT_STRUCTURE §3.2): application code takes only Injectable and Inject from @nestjs/common; modules, controllers, pipes and lifecycle hooks belong to the module file, inbound or infrastructure."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
