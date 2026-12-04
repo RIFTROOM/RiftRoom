@@ -3,7 +3,9 @@
 -- and the CHECK constraints at the end (Prisma does not model CHECK constraints).
 --
 -- Expand-only: new tables in the already existing schema "auth" (20261203000000_platform_module_schemas).
--- `user_id` refers to users.users(id) without a foreign key — see the header of prisma/schema/auth.prisma.
+-- `user_id` refers to users.users(id) through a foreign key, ON DELETE RESTRICT (no cascade): a credential or
+-- session of a missing account is refused, and so is deleting an account that still has one. The tables are
+-- new and empty, so adding the constraints cannot fail on existing rows (users from Stage 5 have none).
 
 -- CreateTable
 CREATE TABLE "auth"."credentials" (
@@ -35,6 +37,12 @@ CREATE UNIQUE INDEX "sessions_token_hash_key" ON "auth"."sessions"("token_hash")
 
 -- CreateIndex
 CREATE INDEX "sessions_user_id_idx" ON "auth"."sessions"("user_id");
+
+-- AddForeignKey
+ALTER TABLE "auth"."credentials" ADD CONSTRAINT "credentials_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"."users"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "auth"."sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"."users"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- Only an Argon2id PHC string can be stored as a password hash — never a plain password by mistake.
 ALTER TABLE "auth"."credentials" ADD CONSTRAINT "credentials_password_hash_argon2id"

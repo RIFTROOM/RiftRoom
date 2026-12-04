@@ -39,15 +39,24 @@
 | Міграція | Що |
 |---|---|
 | `20261204100000_users_account_profile` | enum-и `users.user_role`, `user_status`, `message_policy`, `invite_policy`, `presence_visibility`; `users.users` + `role` (default `user`), `status` (default `active`), `email_verified_at` (null); `users.profiles` (`user_id` PK/FK, `handle` UNIQUE, `display_name`, `created_at`, `updated_at`; CHECK-и §2); `users.privacy` (`user_id` PK/FK, три політики, default `friends`) |
-| `20261204110000_auth_credentials_sessions` | `auth.credentials` (`user_id` PK, `password_hash`, CHECK `$argon2id$`); `auth.sessions` (`id` UUIDv7, `user_id` + індекс, `token_hash` UNIQUE з CHECK «64 hex», `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `ip inet`, `user_agent` ≤ 512) |
+| `20261204110000_auth_credentials_sessions` | `auth.credentials` (`user_id` PK + FK → `users.users`, `password_hash`, CHECK `$argon2id$`); `auth.sessions` (`id` UUIDv7, `user_id` + індекс + FK → `users.users` (обидва FK `RESTRICT`), `token_hash` UNIQUE з CHECK «64 hex», `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `ip inet`, `user_agent` ≤ 512) |
 
 **Користувачі зі Stage 5** отримують роль `user`, статус `active`, неверифікований email і **жодного профілю**: публічне ім'я нікому не вигадується, його обере сам користувач (потік — Stage 6.3+). Рядка `users.privacy` в них теж немає: його відсутність означає безпечні значення за замовчуванням (SECURITY §1.5 — все «друзі»), той самий `DEFAULT_PRIVACY`, що й дефолти стовпців. Нові акаунти (`UsersFacade.create`) створюються однією транзакцією разом із профілем і рядком приватності.
 
 **Перевірено** (`users-migration.int.test.ts`, PostgreSQL 18 у CI): міграції до `20261204000000_users_first_model` → два користувачі Stage 5 → решта міграцій: рядки й `created_at` без змін, нові стовпці з дефолтами, профілів і приватності немає, фасад повертає `profile: null` і дефолтну приватність, новий акаунт створюється поруч. Чиста установка — `migrate deploy` з нуля в кожному int-тесті та в `database.yml` (4 міграції, 5 таблиць, без drift).
 
-### Відхилення від ARCHITECTURE §5.5: `auth.* → users.users` без FK
+### Зовнішні ключі `auth.* → users.users` (рішення власника на review #56)
 
-§5.5 дозволяє FK на «довідкову» `users.users(id)`. У Prisma зв'язок між моделями вимагає зворотного поля на `User` в `users.prisma`; тоді делегати одного модуля могли б навігувати в таблиці іншого через `include`, повз B6. Тому `auth.credentials.user_id` і `auth.sessions.user_id` — **ідентифікатори без FK**; узгодженість забезпечує застосунок: `auth` створює пароль і сесію лише для користувача, якого підтвердив `UsersFacade` (статус `active`, для пароля — існує), і завершує сесії через `AuthFacade.revokeUserSessions` (призупинення, зміна пароля). Видалення акаунта (з анонімізацією) — пізніший етап; тоді ж — подія для очищення `auth`. **Потребує підтвердження власника** або повернення до FK через SQL-міграцію без Prisma-relation.
+Власник обрав перевірку в PostgreSQL: `auth.credentials.user_id` і `auth.sessions.user_id` — **справжні FK** на `users.users(id)` (ARCHITECTURE §5.5: FK між схемами — лише на довідкові сутності), `credentials_user_id_fkey` і `sessions_user_id_fkey`, **`ON DELETE RESTRICT ON UPDATE RESTRICT`** — без каскаду: PostgreSQL не приймає пароль чи сесію неіснуючого акаунта й не дає видалити (чи змінити id) акаунт, у якого вони ще є, тож сиріт не буває. Видалення акаунта (з анонімізацією) — пізніший етап; воно спершу завершить сесії й прибере пароль через `auth`. Застосунок, як і раніше, перевіряє акаунт через `UsersFacade` до запису — FK лише гарантує це на рівні БД.
+
+**Чому з Prisma relation, а не лише SQL-міграцією.** Перевірено `prisma migrate diff` між схемою з relation і без неї: Prisma моделює FK і без relation побачила б `DROP CONSTRAINT credentials_user_id_fkey` / `sessions_user_id_fkey` (exit 2) — FK, доданий лише в SQL, ламав би обов'язкову перевірку drift у `database.yml` (`migrate diff --from-config-datasource --to-schema --exit-code`). Приховувати розбіжність чи послаблювати workflow не можна, тому FK описано в схемі: `Credential.fk_user`, `Session.fk_user` → `User`, і зворотні поля, яких вимагає Prisma, `User.fk_auth_credential`, `User.fk_auth_sessions`. SQL у міграції — рівно те, що згенерувала Prisma для цієї схеми (`No difference detected` між схемою й еталоном). Таблиці нові й порожні, тож FK додано в ту саму (ще не злиту) міграцію `20261204110000_auth_credentials_sessions`.
+
+**Ізоляція relation-полів (B6).** Relation відкриває навігацію (`include`, `select`, `where … some`, `_count`, nested `connect` / `create`) у таблиці іншого модуля в обох напрямках. Тому `scripts/check-prisma-boundaries.mjs` тепер:
+
+- у схемі: relation між моделями різних модулів дозволено лише як FK на довідкову сутність (`User`, `Track`): поле з `fields:` указує на неї, зворотне поле — лише на ній; `onDelete` записано явно й лише `Restrict` / `NoAction`; обидва поля названо `fk_*`, а префікс `fk_` зарезервовано саме для них;
+- у коді (`apps/api/src`, будь-який модуль, включно з власником поля, і код поза модулями): будь-який ідентифікатор чи рядок з ім'ям такого поля — порушення («foreign key only, use the plain id»). Код працює лише зі скаляром `userId`.
+
+Доведено фікстурами (`scripts/tests/fixtures/prisma-boundaries/`: include, select, nested write, обчислюваний ключ, фільтр, `_count`, доступ до властивості, деструктуризація; порушення правил схеми) і на справжній схемі: `to-real-fk-*` з `fk_user` (auth) і `fk_auth_sessions` / `fk_auth_credential` (users) відхиляються. Межі методу ті самі, що й у B6 загалом: ключ, складений з окремих рядків, не виявляється.
 
 ## 4. `UsersFacade`
 
@@ -104,7 +113,7 @@
 ## 8. Архітектурні межі
 
 - **B2** тепер перевіряється: `index.ts` іншого модуля імпортується лише з `infrastructure/**` (адаптер `users-directory.adapter.ts` — порт `UserDirectory` модуля `auth` поверх `UsersFacade`) і з `<m>.module.ts`; з `application/` — лише як тип. Фікстури порушень і дозволених імпортів — `scripts/tests/fixtures/api-arch/apps/api/src/modules/rooms/`.
-- **B6:** `auth` бачить лише `Credential`, `Session`; `users` — `User`, `Profile`, `Privacy` (`check-prisma-boundaries` на справжній схемі).
+- **B6:** `auth` бачить лише `Credential`, `Session`; `users` — `User`, `Profile`, `Privacy` (`check-prisma-boundaries` на справжній схемі). Relation-поля FK між модулями (`fk_*`) не може назвати жоден код — §3.
 - **B7 / B5:** Redis і Prisma — лише з `modules/auth/infrastructure`; application знає тільки порти (`SessionCache`, `SessionRepository`, `PasswordHasher`, …).
 - Спільний кернел: `shared/clock.ts`, `shared/id-generator.ts`, `shared/session-validator.ts`; реалізації — `platform/runtime` (UUIDv7, системний годинник).
 
@@ -115,6 +124,7 @@
 | Unit (`npm test`) | `users/tests/{profile,users-facade}.test.ts`, `auth/tests/{password,session-rules,sessions.service,credentials.service,argon2id-password-hasher,crypto-session-tokens,in-memory-adapters}.test.ts`, `apps/api/test/{session-cookie,session-guard.http}.test.ts` |
 | Контрактні набори портів | `users/tests/user-repository.contract.ts`; `auth/tests/{credential-repository,session-repository,session-cache}.contract.ts` — проганяються і для in-memory фейків, і для Prisma / Redis адаптерів |
 | Інтеграційні, PostgreSQL 18 + Redis 8 у Testcontainers (`npm run test:containers`, лише CI) | `users/.../prisma-user.repository.int.test.ts`, `users-constraints.int.test.ts` (регістр handle, гонка, CHECK-и з позитивним контролем, Unicode, публічна проєкція), `users-migration.int.test.ts` (оновлення з даними Stage 5), `auth/infrastructure/auth.int.test.ts` (контракти, Argon2id, сесії через `SessionGuard`, лише хеші в БД і Redis, TTL ≤ 300, спливання з застарілим кешем, абсолютні 90 днів, відкликання й позначки, Redis і PostgreSQL недоступні). Контейнери прибираються в `afterAll`, CI перевіряє, що нічого не лишилось |
-| CI `database.yml` | обидві нові міграції в журналі deploy, 4 міграції, 5 таблиць, повторний deploy, drift |
+| Інтеграційні — FK на рівні БД (поза модулями, бо SQL називає обидві схеми — B6) | `apps/api/test/containers/auth-users-foreign-keys.int.test.ts` на двох базах — **чиста установка** й **оновлення з даними Stage 5**: визначення FK (`RESTRICT`), відмова для неіснуючого акаунта в обох таблицях (`23503` з назвою обмеження — з діагностики PostgreSQL, `test/containers/sql-verdict.ts`, без наслідків), прийом валідних рядків, заборона видалити / змінити id акаунта з паролем або сесією, видалення акаунта без них, жодних сиріт; акаунти Stage 5 збережені й отримують пароль і сесії. У `auth.int.test.ts` — те саме через адаптери модуля та фінальна перевірка, що кожен власник пароля / сесії існує (через `UsersFacade`) |
+| CI `database.yml` | обидві нові міграції в журналі deploy, 4 міграції, 5 таблиць, два FK `auth → users.users` з `RESTRICT` (каталог `pg_constraint`), повторний deploy, drift (FK описані в схемі — розбіжності немає) |
 
 Локально без Docker: `npm run verify`, `lint`, `typecheck`, `test`, `build`, `check:arch`. Тести з контейнерами — лише в GitHub Actions.

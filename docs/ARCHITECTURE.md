@@ -320,7 +320,7 @@ music ──▶ —
 - **PostgreSQL**, одна база, **окрема схема на модуль** (`auth`, `users`, `social`, `chat`, `music`, `playlists`, `rooms`, `notifications`). Prisma multi-file schema: `prisma/schema/<module>.prisma`, кожна модель з `@@schema("<module>")`.
 - Один Prisma Client технічно бачить усі моделі, тому межу перевіряє CI-скрипт `check-prisma-boundaries` (модуль звертається лише до моделей свого файлу схеми).
 - **Foreign keys між схемами** — лише на «довідкові» сутності `users.users(id)` і `music.tracks(id)`. Інші міжмодульні зв'язки — ідентифікатори без FK, узгодженість — через події.
-  **Уточнення Stage 6.2 (на затвердження):** зв'язок Prisma між моделями різних модулів вимагає зворотного поля на моделі іншого модуля й відкриває навігацію повз B6, тому `auth.credentials` / `auth.sessions` зберігають `user_id` **без FK**; узгодженість — через `UsersFacade` (сесія й пароль лише для існуючого / активного користувача) і `AuthFacade.revokeUserSessions` ([USERS_AUTH_FOUNDATION.md §3](implementation/USERS_AUTH_FOUNDATION.md#3-модель-даних-і-міграції)). FK на довідкові сутності, якщо знадобиться, — SQL-міграцією без Prisma-relation.
+  **Stage 6.2 (рішення власника):** `auth.credentials` / `auth.sessions` → `users.users(id)` — справжні FK, `ON DELETE / ON UPDATE RESTRICT` (без каскаду). Prisma моделює FK лише як relation (інакше — drift), тож relation-поля міжмодульних FK називаються `fk_*`, існують лише для обмеження, і жоден код не може їх назвати — це перевіряє B6 разом із правилами схеми (лише на довідкову сутність, без каскадного видалення) — [USERS_AUTH_FOUNDATION.md §3](implementation/USERS_AUTH_FOUNDATION.md#3-модель-даних-і-міграції).
 - **ID — UUIDv7**, генеруються в застосунку (потрібно для ідемпотентності й `clientMessageId`); PostgreSQL 18 має вбудований `uuidv7()` як запасний `DEFAULT`.
 - Порядок у плейлистах і черзі кімнати — fractional indexing (`text COLLATE "C"`).
 - Час — `timestamptz`. Soft delete — лише там, де видалення бачить користувач (повідомлення, плейлисти, акаунт з анонімізацією).
@@ -329,8 +329,8 @@ music ──▶ —
 Орієнтовна модель даних (уточнюється на етапах відповідних модулів):
 
 ```
-auth.credentials        user_id PK (id з users.users, без FK — Stage 6.2), password_hash (argon2id), created_at, updated_at
-auth.sessions           id, user_id (без FK), token_hash UNIQUE (SHA-256 hex), created_at, last_seen_at, expires_at, revoked_at, ip inet, user_agent
+auth.credentials        user_id PK→users.users (RESTRICT), password_hash (argon2id), created_at, updated_at
+auth.sessions           id, user_id→users.users (RESTRICT), token_hash UNIQUE (SHA-256 hex), created_at, last_seen_at, expires_at, revoked_at, ip inet, user_agent
 auth.email_tokens       id, user_id, purpose verify|reset, token_hash UNIQUE, expires_at, used_at
 users.users             id, email UNIQUE (lower-case), role, status, email_verified_at, created_at, deleted_at (поки без deleted_at)
 users.profiles          user_id PK→users.users, handle UNIQUE (канонічний, CHECK — P-6), display_name (NFC), avatar_key, bio (поки без avatar_key / bio)

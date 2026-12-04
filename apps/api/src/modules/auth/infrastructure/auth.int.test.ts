@@ -5,6 +5,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startPostgres, startRedis, type TestPostgres, type TestRedis } from '../../../../test/containers/preset.js';
+import { sqlVerdict } from '../../../../test/containers/sql-verdict.js';
 import { configureApp } from '../../../app.setup.js';
 import { createPrismaClient, type PrismaClient } from '../../../platform/database/prisma-client.js';
 import { DATABASE_ENV } from '../../../platform/database/prisma.service.js';
@@ -19,15 +20,15 @@ import { USERS_FACADE, type UsersFacade } from '../../users/index.js';
 import { AuthModule } from '../auth.module.js';
 import { AUTH_FACADE, type AuthFacade } from '../application/facade/auth.facade.js';
 import { CredentialsService } from '../application/credentials.service.js';
-import { CREDENTIAL_REPOSITORY } from '../application/ports/credential-repository.port.js';
+import { CREDENTIAL_REPOSITORY, type CredentialRepository } from '../application/ports/credential-repository.port.js';
 import { SESSION_CACHE } from '../application/ports/session-cache.port.js';
-import { SESSION_REPOSITORY } from '../application/ports/session-repository.port.js';
+import { SESSION_REPOSITORY, type SessionRepository } from '../application/ports/session-repository.port.js';
 import { SessionsService } from '../application/sessions.service.js';
 import { SESSION_ABSOLUTE_LIFETIME_MS, SESSION_IDLE_TIMEOUT_MS } from '../domain/session.js';
 import { describeCredentialRepositoryContract } from '../tests/credential-repository.contract.js';
 import { FakeClock } from '../tests/fakes.js';
 import { describeSessionCacheContract } from '../tests/session-cache.contract.js';
-import { describeSessionRepositoryContract } from '../tests/session-repository.contract.js';
+import { describeSessionRepositoryContract, newSession } from '../tests/session-repository.contract.js';
 
 /*
  * The `auth` module against a real, clean PostgreSQL 18 and Redis 8 (Testcontainers): the adapters pass their
@@ -118,6 +119,11 @@ async function newUser(): Promise<string> {
   return account.id;
 }
 
+/** A syntactically valid Argon2id PHC string (what the CHECK constraint admits). */
+const HASH = '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA';
+/** What PostgreSQL says to a statement, with no lasting effect (test/containers/sql-verdict.ts). */
+const verdict = (statement: string) => sqlVerdict(observer!, statement);
+
 /** Everything Redis holds, keys and values, as one string. */
 async function redisDump(): Promise<string> {
   const keys = await redis!.keys('*');
@@ -125,8 +131,8 @@ async function redisDump(): Promise<string> {
   return JSON.stringify({ keys, values });
 }
 
-describeCredentialRepositoryContract('Prisma on PostgreSQL 18', () => get(CREDENTIAL_REPOSITORY));
-describeSessionRepositoryContract('Prisma on PostgreSQL 18', () => get(SESSION_REPOSITORY));
+describeCredentialRepositoryContract('Prisma on PostgreSQL 18', () => get(CREDENTIAL_REPOSITORY), newUser);
+describeSessionRepositoryContract('Prisma on PostgreSQL 18', () => get(SESSION_REPOSITORY), newUser);
 describeSessionCacheContract('Redis 8', () => get(SESSION_CACHE));
 
 describe('credentials on PostgreSQL 18', () => {
@@ -143,9 +149,27 @@ describe('credentials on PostgreSQL 18', () => {
   });
 
   it('the database refuses anything but an Argon2id hash (no plain password by mistake)', async () => {
-    await expect(
-      observer!.$executeRaw`INSERT INTO auth.credentials (user_id, password_hash) VALUES (${randomUUIDv7()}::uuid, ${'plain password'})`,
-    ).rejects.toThrow();
+    const userId = await newUser();
+    expect(await verdict(`INSERT INTO auth.credentials (user_id, password_hash) VALUES ('${userId}', 'plain password')`)).toBe(
+      '23514 credentials_password_hash_argon2id',
+    );
+    expect(await verdict(`INSERT INTO auth.credentials (user_id, password_hash) VALUES ('${userId}', '${HASH}')`)).toBe('accepted');
+  });
+});
+
+describe('foreign keys auth → users.users, through the module adapters', () => {
+  // The constraints themselves — definitions, refusals, RESTRICT on delete, fresh install and upgrade from
+  // Stage 5 data — are tested at the database level, outside any module: test/containers/auth-users-foreign-keys.int.test.ts.
+  it('the adapters cannot store a credential or a session of an account that does not exist; nothing is left behind', async () => {
+    const missing = randomUUIDv7();
+    await expect(get<CredentialRepository>(CREDENTIAL_REPOSITORY).save(missing, HASH)).rejects.toThrow();
+    await expect(get<SessionRepository>(SESSION_REPOSITORY).add(newSession({ userId: missing }))).rejects.toThrow();
+    await expect(sessions().start(missing)).rejects.toThrow();
+    await expect(credentials().setPassword(missing, 'Пароль-без-акаунта 2026')).rejects.toThrow();
+    const [left] = await observer!.$queryRaw<{ credentials: number; sessions: number }[]>`
+      SELECT (SELECT count(*)::int FROM auth.credentials WHERE user_id = ${missing}::uuid) AS credentials,
+             (SELECT count(*)::int FROM auth.sessions WHERE user_id = ${missing}::uuid) AS sessions`;
+    expect(left).toEqual({ credentials: 0, sessions: 0 });
   });
 });
 
@@ -277,5 +301,17 @@ describe('outages (fail closed)', () => {
     } finally {
       await outage.close();
     }
+  });
+});
+
+// Last in the file (Vitest runs a file's tests in order): everything above created accounts, credentials and
+// sessions, revoked and expired them, and simulated outages.
+describe('in the end', () => {
+  it('every credential and session belongs to an existing account (asked through UsersFacade, not users.*)', async () => {
+    const owners = await observer!.$queryRaw<{ id: string }[]>`
+      SELECT user_id::text AS id FROM auth.credentials UNION SELECT user_id::text FROM auth.sessions`;
+    expect(owners.length).toBeGreaterThan(0);
+    const accounts = await Promise.all(owners.map(({ id }) => users().getById(id)));
+    expect(accounts.filter((account) => account === null)).toEqual([]);
   });
 });

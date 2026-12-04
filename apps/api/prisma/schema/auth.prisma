@@ -1,10 +1,10 @@
 // Module `auth` — credentials and sessions (Stage 6.2; SECURITY §2). Only modules/auth reaches these models (B6).
 //
-// `user_id` is the id of a users.users row, kept as a plain identifier without a foreign key: a Prisma
-// relation needs a back-relation field on User in users.prisma, which would let the users module navigate
-// into auth's tables (and vice versa) past rule B6. Consistency is kept by the application: auth creates
-// credentials and sessions only for a user that UsersFacade confirms, and ends them through
-// AuthFacade.revokeUserSessions (ARCHITECTURE §5.5).
+// `user_id` refers to users.users(id) through a real foreign key (ARCHITECTURE §5.5: FKs across schemas only
+// to reference entities): PostgreSQL refuses a credential or session of a missing account, and refuses to
+// delete an account that still has one (ON DELETE RESTRICT — no cascade, no orphans). Prisma models a foreign
+// key only as a relation, so the `fk_*` fields below and their back-relations on User exist for the
+// constraint alone: no code may name them (B6, scripts/check-prisma-boundaries.mjs). Code uses `userId`.
 //
 // Secrets: the password only as an Argon2id hash (PHC string), the session token only as its SHA-256 hash.
 
@@ -15,6 +15,8 @@ model Credential {
   passwordHash String   @map("password_hash")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  /// Foreign key only — never navigated (B6).
+  fk_user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "credentials_user_id_fkey")
 
   @@map("credentials")
   @@schema("auth")
@@ -35,6 +37,8 @@ model Session {
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
   ip         String?   @db.Inet
   userAgent  String?   @map("user_agent")
+  /// Foreign key only — never navigated (B6).
+  fk_user    User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "sessions_user_id_fkey")
 
   @@index([userId], map: "sessions_user_id_idx")
   @@map("sessions")

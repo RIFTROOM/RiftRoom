@@ -70,6 +70,7 @@ apps/api/src/modules/users/
 - типи клієнта: `Prisma.UserWhereInput`, `$UserPayload`, `AggregateUser`, імпорт `User` / `UserModel` зі згенерованого клієнта (найдовша назва моделі виграє: `UserProfileWhereInput` — це `UserProfile`, не `User`);
 - згенерований файл моделі `…/generated/prisma/models/User.js`;
 - сирий SQL, що називає схему іншого модуля: `FROM chat.messages`, `JOIN "rooms"."rooms"` (таблиця модуля завжди в його схемі, тож без імені схеми чужої таблиці не досягти).
+- (з Stage 6.2) ім'я relation-поля міжмодульного FK (`fk_*`, напр. `Session.fk_user`, `User.fk_auth_sessions`) — ідентифікатор чи рядок у будь-якому модулі: `include` / `select` / `where` / `_count` / nested write без нього неможливі. У схемі такий relation дозволено лише на довідкову сутність, без каскадного видалення ([USERS_AUTH_FOUNDATION.md §3](USERS_AUTH_FOUNDATION.md#3-модель-даних-і-міграції)).
 
 Код поза `modules/` (`platform/`, `shared/`, старт) не має звертатися до жодної моделі. Схема: у `base.prisma` — лише generator і datasource; кожен інший файл названо за схемою з `schemas = [...]`; кожна модель / enum / view має `@@schema` свого файлу; назва — один раз. **Межі:** делегат, отриманий деструктуризацією чи динамічним ключем, і SQL, складений з окремих рядків, не розпізнаються — це залишається на review.
 
@@ -131,5 +132,5 @@ Stage 6: `UsersFacade` (`create`, `getById`, `getPublicProfiles`, `getPrivacy`),
 | Фасад | `application/facade/<m>.facade.ts` — інтерфейс + `Symbol`-токен; `<m>-facade.service.ts` — реалізація; `<m>.module.ts` експортує лише токен (типізована фабрика — L7) | інші модулі бачать інтерфейс, не клас і не Prisma |
 | Проєкції | власні readonly-типи, зібрані поле за полем; публічна (`PublicProfile`) — окремий тип без приватних полів; тест на точний набір ключів | spread рядка БД рано чи пізно винесе нове приватне поле |
 | Чужий фасад | порт у своєму `application/ports/` (`auth`: `UserDirectory`) + адаптер у `infrastructure/modules/` над `USERS_FACADE` + Nest-модуль, що імпортує `UsersModule` | B2: `index.ts` іншого модуля — лише з `infrastructure/**` і `<m>.module.ts`; application — лише `import type` |
-| Зв'язок даних | ідентифікатор без FK і без Prisma-relation між файлами схем | B6: relation відкриває навігацію в чужі таблиці |
+| Зв'язок даних | FK лише на довідкову сутність (`users.users`, `music.tracks`) — через Prisma-relation з полями `fk_*` (`onDelete: Restrict`), яких не називає жоден код; у коді — лише скаляр `userId`. Інші зв'язки — ідентифікатор без FK | B6: relation відкриває навігацію в чужі таблиці |
 

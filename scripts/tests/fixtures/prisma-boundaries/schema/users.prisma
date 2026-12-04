@@ -1,6 +1,7 @@
 model User {
-  id    String @id @db.Uuid
-  email String @unique // a comment with @@schema("chat") is ignored
+  id               String    @id @db.Uuid
+  email            String    @unique // a comment with @@schema("chat") is ignored
+  fk_chat_messages Message[]
 
   @@map("users")
   @@schema("users")
