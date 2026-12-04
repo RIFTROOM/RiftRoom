@@ -269,7 +269,7 @@ modules/rooms/
 ```
 
 - Inbound-адаптери валідують вхід Zod-схемами з `contracts` (NestJS 12 `StandardSchemaValidationPipe`, перевірено в `@nestjs/common@12.6.0`) і викликають use cases. Жодної бізнес-логіки в контролерах і gateway-ях.
-- **Application** — межа транзакції. Use case отримує порт `UnitOfWork` (`run(fn)`); реалізація в infrastructure — через `@nestjs-cls/transactional` з Prisma-адаптером. Фасади інших модулів, викликані всередині, приєднуються до тієї самої ambient-транзакції.
+- **Application** — межа транзакції. Use case отримує порт `UnitOfWork` (`run(fn)`); реалізація в infrastructure — через `@nestjs-cls/transactional` з Prisma-адаптером. Фасади інших модулів, викликані всередині, приєднуються до тієї самої ambient-транзакції. Savepoints не використовуються: невдача вкладеного `run` робить усю одиницю роботи rollback-only, навіть якщо помилку перехоплено (контракт — `apps/api/src/shared/unit-of-work.ts`).
 - Помилки домену — типізовані (`RoomControlDenied`, `VersionConflict`…); inbound-шар мапить їх на коди `ErrorCode` з `contracts` і HTTP-статуси.
 
 ### 5.3 Взаємодія backend-модулів
@@ -309,7 +309,8 @@ music ──▶ —
 | `queue` | BullMQ-з'єднання й реєстрація черг |
 | `realtime` | Socket.IO-сервер, Redis-adapter, автентифікація handshake через порт `SessionValidator` (реалізує модуль auth), приєднання до `user:{id}` і `session:{id}` |
 | `http` | префікс `/api`, Helmet, ліміти тіла, Origin-guard, глобальний фільтр помилок |
-| `observability` | pino (redact), Sentry, health `/api/health/live` і `/api/health/ready` |
+| `observability` | pino (redact), Sentry |
+| `health` | liveness `/api/health` і readiness `/api/health/ready` (PostgreSQL і Redis через проби, які реєструють `platform/database` і `platform/redis` при активації; 200 / 503, лише стани `up` / `down` / `inactive`) |
 
 `platform` залежить лише від бібліотек і `contracts`; модулі реєструють у ньому свої обробники (gateway-и, черги) через стандартні механізми Nest.
 

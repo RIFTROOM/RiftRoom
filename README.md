@@ -87,6 +87,123 @@ By default, web is served at **http://localhost:5173**, API health at **http://l
 npm run storybook
 ~~~
 
+### API configuration
+
+The API validates its environment once at start-up, before the Nest application is created (`apps/api/src/platform/config/api-config.ts`, Zod). An invalid value stops the process with a non-zero exit code and an `ApiConfigError` that names the key and its requirement — never the value.
+
+| Variable | Default | Requirement |
+|---|---|---|
+| `RIFTROOM_API_PORT` | `3000` (also when empty) | integer from 1 to 65535 |
+| `RIFTROOM_ALLOWED_ORIGINS` | none | comma-separated exact origins (`https://riftroom.example,http://localhost:5173`): scheme, host, optional port, no path. The Origin allowlist for state-changing requests ([HTTP layer](#http-layer)) |
+
+The generic `PORT` is ignored on purpose: tools set it for other processes (e.g. Vite), so the API would race for their port. The Vite dev proxy follows `RIFTROOM_API_PORT` too.
+
+~~~bash
+RIFTROOM_API_PORT=4000 npm run dev
+~~~
+
+### API logs
+
+The API writes structured JSON logs to stdout with Pino (`apps/api/src/platform/observability`), one object per line. Each completed HTTP request gives exactly one record:
+
+~~~json
+{"level":"info","time":"…","service":"riftroom-api","http":{"method":"GET","route":"/api/health","statusCode":200,"durationMs":0.64},"msg":"request completed"}
+~~~
+
+`route` is the route template, never the concrete URL; requests that match no route are logged as `<unmatched>`. URLs with query strings, headers (including `Authorization` and cookies), request / response bodies and the environment are never logged. As a second line of defence, known secret fields (`authorization`, `cookie`, `password`, `token`, `secret`, `apiKey`, …) are redacted to `[REDACTED]`.
+
+Nest's own log calls carry free-form text (error messages, stacks, causes, objects), which `redact` cannot see into, so none of it is forwarded. Only two start-up messages are kept, matched exactly (`nest.starting`, `nest.started`); warnings and errors become fixed records (`nest.warning`, `nest.error`, `nest.fatal`) with the level and, when it is a known Nest class, the context — never the message or stack. Other Nest messages are dropped. Error details therefore do not appear in the logs yet; adding them needs explicitly safe fields.
+
+### Local infrastructure (Docker Compose, development only)
+
+`infrastructure/docker/compose.dev.yml` runs the local services. It is **not** a production configuration: ports are published on `127.0.0.1` only, credentials are throw-away local values, images are pinned by digest. The running API does not use these services yet: Prisma migrations work against the PostgreSQL service (see [Database](#database-prisma)); Redis / Mailpit clients come later.
+
+| Service | Image | Host address | Data |
+|---|---|---|---|
+| PostgreSQL | `postgres:18.7-trixie` | `127.0.0.1:5432` — db / user `riftroom`, password `riftroom_dev` | named volume `postgres-data` at `/var/lib/postgresql` (PostgreSQL 18 layout) |
+| Redis | `redis:8.12.0` | `127.0.0.1:6379`, no password (local only) | named volume `redis-data` at `/data`; AOF (`appendonly yes`, `appendfsync everysec`), `maxmemory-policy noeviction` |
+| Mailpit | `axllent/mailpit:v1.34.1` | SMTP `127.0.0.1:1025`, web UI / API `http://127.0.0.1:8025` | none (development trap: nothing is delivered) |
+
+Redis is the development default while decision **A-5 (Redis or Valkey) is open**; the API will only use `REDIS_URL`, which works with both.
+
+~~~bash
+docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
+docker compose -f infrastructure/docker/compose.dev.yml exec postgres pg_isready -h 127.0.0.1 -U riftroom -d riftroom
+docker compose -f infrastructure/docker/compose.dev.yml exec -e PGPASSWORD=riftroom_dev postgres psql -h 127.0.0.1 -U riftroom -d riftroom -tAc 'SELECT 1'
+docker compose -f infrastructure/docker/compose.dev.yml exec redis redis-cli ping
+docker compose -f infrastructure/docker/compose.dev.yml exec redis redis-cli config get maxmemory-policy
+curl -fsS http://127.0.0.1:8025/readyz                                     # Mailpit; send mail to smtp://127.0.0.1:1025
+docker compose -f infrastructure/docker/compose.dev.yml down             # keep data; add --volumes to drop it
+~~~
+
+CI (`.github/workflows/compose-dev.yml`) validates the file and the development-only policy, starts the services in a temporary compose project on a GitHub-hosted Linux runner, runs the same checks and removes that project.
+
+### Database (Prisma)
+
+Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The API start-up and `/api/health` do **not** depend on the database: `AppModule` does not activate it, so the API runs as before without `DATABASE_URL`. `DATABASE_URL` is read only by the Prisma CLI and by `loadDatabaseConfig()` (`apps/api/src/platform/config/database-config.ts`).
+
+| Path (`apps/api/`) | What |
+|---|---|
+| `prisma.config.ts` | Prisma CLI config: schema folder, migrations folder, `DATABASE_URL` from the environment (no `.env` loading) |
+| `prisma/schema/base.prisma` | generator (`prisma-client`, ESM) and datasource; one PostgreSQL schema per backend module (`multiSchema`). Modules add `prisma/schema/<module>.prisma` |
+| `prisma/migrations/` | Prisma Migrate history. The initial migration only creates the empty module schemas: no tables yet |
+| `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
+| `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
+| `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
+| `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
+
+`DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
+
+~~~bash
+export DATABASE_URL='postgresql://riftroom:riftroom_dev@127.0.0.1:5432/riftroom'
+npm run db:migrate:deploy --workspace @riftroom/api   # apply pending migrations
+npm run db:migrate:status --workspace @riftroom/api
+npm run test:db                                       # needs a migrated database; Turbo builds @riftroom/contracts and generates the client first
+~~~
+
+CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection; UnitOfWork with real writes in a test-only schema: commit, rollback, isolation of concurrent transactions, nesting), checks that the test schema is gone and there is still no drift, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
+
+### Redis and readiness
+
+Redis through `ioredis` 6.1.0 (Stage 5.4). Redis is the **development default** only: decision A-5 (Redis or Valkey) is still open, and the API uses nothing but `REDIS_URL`, which works with both. As with the database, the API start-up and `/api/health` do **not** depend on Redis: `AppModule` does not activate it.
+
+| Path (`apps/api/src/platform/`) | What |
+|---|---|
+| `config/redis-config.ts` | `loadRedisConfig()` — `REDIS_URL` (`redis://` or `rediss://`); a missing or invalid value fails the activation with `ApiConfigError` (key and requirement, never the value) |
+| `redis/redis-client.ts` | `createRedisClient()` — the only place that builds a client, with a bounded, fail-fast policy: no offline queue (a command during an outage is rejected at once, never queued and replayed), no per-command retries or re-sends, 2 s connect / 1 s command / 1 s socket-close deadlines, reconnection for ever with backoff capped at 2 s. Errors never reach stderr (they carry host and port) |
+| `redis/redis.module.ts`, `redis.service.ts` | **explicit activation**: a module's infrastructure imports `RedisModule` and injects `RedisService` (`.client`). One client per application; it connects after start-up without blocking it; `app.close()` sends `QUIT` and closes the connection for good within ~2.5 s even when Redis is frozen. Only `platform/redis` and `modules/*/infrastructure` may import it; `ioredis` / BullMQ / Socket.IO only in `platform/**` and module adapters (rule B7, `check:arch`) |
+| `health/` | `GET /api/health` — liveness, unchanged. `GET /api/health/ready` — readiness: **200** when PostgreSQL (`SELECT 1`) and Redis (`PING`) both answer, otherwise **503**. Each store is `up`, `down` (failed or no answer within 2 s) or `inactive` (not activated in this process); the body is only these states (`ReadinessResponse` in `@riftroom/contracts`) — no error text, host, port or URL. At most one check per store is in flight, so polling a failing store cannot pile up queries |
+
+**TTL rule.** Redis runs with `maxmemory-policy noeviction` (ARCHITECTURE §9.2): nothing is ever evicted, so every cache key must expire. Write cache entries with `RedisService.setWithTtl(key, value, ttlSeconds)` — one `SET … EX` command, TTL from 1 s to 30 days — never with a bare `SET`.
+
+Until a business module activates the stores (Stage 6+), the running API reports `/api/health/ready` as **503** with both `inactive`: it is live, but not ready for features that need data.
+
+~~~bash
+export REDIS_URL='redis://127.0.0.1:6379'   # the local compose Redis (no password, 127.0.0.1 only)
+npm run test:db                             # also needs DATABASE_URL; adds only riftroom_test:<random>: keys and deletes them
+~~~
+
+CI (`.github/workflows/database.yml`, "Database (Prisma) and Redis") starts fresh PostgreSQL 18 and Redis in one throw-away compose project and, besides the database checks above, runs `test:db` with Redis (PING, `SET … EX` and `TTL`, readiness 200 with both stores up, the Redis connection gone after `app.close()`), then the outage tests (`npm run test:outage`, CI only — they refuse to run outside a `riftroom-db-ci-*` project): PostgreSQL and Redis each **stopped** and **frozen** under one running API — readiness turns 503 for exactly that store with every answer within 3 s, and returns to 200 by itself; Redis unavailable at start-up; no write backlog during a Redis outage; `app.close()` within its bound while Redis is frozen. Then it starts the real built API process without `DATABASE_URL` / `REDIS_URL` (`/api/health` 200, `/api/health/ready` 503 with both `inactive`, clean exit on SIGTERM), and re-checks migrations, drift and leftover test keys after the restarts.
+
+### HTTP layer
+
+`apps/api/src/platform/http/` (Stage 5.4), applied by `configureApp()` to every request, in this order:
+
+| Step | What |
+|---|---|
+| Security headers | Helmet 8.3.0: `Strict-Transport-Security` (honoured by browsers over HTTPS only), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, no `X-Powered-By`. No Content-Security-Policy: the API returns JSON only; the CSP of the web app is a separate rollout |
+| Origin guard | for every method except GET / HEAD / OPTIONS, **before the body is read**: an `Origin` header must exactly match an origin in `RIFTROOM_ALLOWED_ORIGINS`; without `Origin`, only `Sec-Fetch-Site: same-origin` passes; with neither the request is rejected. Rejection: 403 `FORBIDDEN`. Default allowlist: empty |
+| Paths outside `/api` | 404 `NOT_FOUND` (an `ApiError`, not Express's HTML page) |
+| Body limits | JSON up to 1 MB; URL-encoded up to 16 kB, parsed flat (no endpoint uses forms). Larger: 413 `PAYLOAD_TOO_LARGE`; malformed JSON: 400 `BAD_REQUEST` |
+| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)) |
+| Error filter | every error response is `{ "error": { "code": "NOT_FOUND", "message": "The resource was not found." } }` — `ApiError` / `ErrorCode` in `@riftroom/contracts`, `Cache-Control: no-store`. The message is fixed per code: never the exception's message, stack, path, query or input. Unknown errors are 500 `INTERNAL`, logged as one fixed record — `event: http.unhandled_error`, `code: INTERNAL` and a static `category` (`unexpected` / `http_exception`); nothing is read from the exception (no name, message, stack or cause) |
+
+For `npm run dev`, allow the Vite origin so that state-changing requests through the dev proxy pass (there are none yet):
+
+~~~bash
+RIFTROOM_ALLOWED_ORIGINS=http://localhost:5173 npm run dev
+~~~
+
 ### Quality checks
 
 ~~~bash
@@ -97,6 +214,8 @@ npm run test
 npm run build
 npm run check:arch
 ~~~
+
+`npm run test:db` needs a real database and Redis and is not part of `npm run test` (see [Database](#database-prisma), [Redis](#redis-and-readiness)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
 
 ## Explore the project
 

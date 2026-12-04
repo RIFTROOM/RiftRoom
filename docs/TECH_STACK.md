@@ -70,7 +70,7 @@
 | `playwright` | 1.65.1 | storybook (браузер — системний Chrome, `channel: 'chrome'`; завантаження браузерів не потрібне) |
 | `shadcn` (CLI) | 4.23.0 | не залежність: `npx shadcn@4.23.0` |
 
-TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
+Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встановлено в `@riftroom/api` у Stage 5.3a; `nestjs-cls` 7.0.2, `@nestjs-cls/transactional` 4.0.2, `@nestjs-cls/transactional-adapter-prisma` 2.0.2 — у Stage 5.3c (точні піни з §3, хоча registry вже має 7.1.0 / 4.0.4 / 2.0.4; install-скриптів немає, `allowScripts` не змінено). `ioredis` 6.1.0 — у Stage 5.4 (точний пін з §3, хоча registry вже має 6.1.1; install-скриптів немає ні в нього, ні в залежностей, `allowScripts` не змінено); `helmet` 8.3.0 — у Stage 5.4 (2/2), точний пін з §3, без залежностей і install-скриптів. TanStack Query, Socket.IO, `@storybook/addon-docs` **ще не встановлені** — їхні версії в розділах нижче лишаються перевіреними лише за registry.
 
 ## 2. Frontend (`apps/web`, `packages/ui`)
 
@@ -158,7 +158,7 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | Redis | 8.12 | `appendonly yes`, `noeviction`. **Ліцензія** Redis 8 — RSALv2 / SSPLv1 / AGPLv3 (на вибір): для самостійного хостингу без модифікацій зазвичай прийнятно, але це рішення власника |
 | Valkey (альтернатива Redis) | 9.2 | BSD-ліцензія, сумісний протокол; код RIFTROOM працює з обома (лише `REDIS_URL`) |
 | Nginx | 1.30.x (stable) | reverse proxy, TLS, CSP |
-| Mailpit | перевірити в Stage 6 | SMTP-пастка для dev |
+| Mailpit | 1.34.1 (Docker Hub, 2026-12-03) | SMTP-пастка для dev; `infrastructure/docker/compose.dev.yml` (Stage 5.2) |
 | Docker / Docker Compose | актуальні на хості | dev-інфраструктура з Stage 5 |
 | GitHub Actions | — | CI з Stage 1 |
 | S3-compatible storage | вендор не обрано | аватари, аудіо `local-audio`, бекапи |
@@ -215,7 +215,7 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | Пакет | Навіщо скрипт | Рішення (заповнюється в Stage 1+) |
 |---|---|---|
 | `fsevents` 2.3.3 (опційна залежність Vite, лише macOS) | `node-gyp rebuild` | **заборонено** (`"fsevents": false`): пакет містить готовий `fsevents.node`, на Linux не встановлюється — Stage 1 |
-| `prisma` / `@prisma/engines` | завантаження / підготовка рушіїв | Stage 5 |
+| `prisma` 7.10.1 (`preinstall`), `@prisma/engines` 7.10.1 (`postinstall`) | `prisma`: лише перевірка версії Node (її вже забезпечують `engines` + `engine-strict`); `@prisma/engines`: **мережеве завантаження** бінарника schema-engine з `binaries.prisma.sh` | **обидва заборонено** (`"prisma": false`, `"@prisma/engines": false`) — Stage 5.3a, 2026-12-03. Скрипти не потрібні: `prisma generate` (генератор `prisma-client`, без рушія запитів) працює без них, а CLI сам завантажує schema-engine під час першої команди (`generate` / `migrate`), що перевірено локально й у CI (`database.yml`). **Для production-образу (етап Docker):** завантажити рушій на етапі збірки образу (наприклад, `prisma generate` у build-стадії), щоб `migrate deploy` не ходив у мережу під час rollout |
 | `argon2` | збірка / завантаження нативного модуля | Stage 6 (або обрати `@node-rs/argon2`) |
 | `esbuild` 0.28.2 (транзитивно через Storybook) | `postinstall: node install.js` — перевірка й оптимізація бінарника; **мережеве завантаження**, якщо немає `@esbuild/<platform>` | **заборонено** (`"esbuild": false`): платформний бінарник постачається optionalDependency; Storybook dev / build / tests працюють — UI tooling, 2026-11-25 |
 | `msw` | копіювання service worker | Stage 4 |
@@ -223,11 +223,12 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 
 ## 10. Overrides
 
-Два записи (UI tooling). Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
+Записи нижче. Правила додавання — [PROJECT_STRUCTURE.md §5](PROJECT_STRUCTURE.md#5-правила-workspace-пакетів): лише безпекові виправлення транзитивних залежностей або підтверджені конфлікти peer; кожен запис — рядок у цій таблиці з датою й умовою зняття.
 
 | Пакет | Override | Чому | Додано | Зняти, коли |
 |---|---|---|---|---|
 | `@joshwooding/vite-plugin-react-docgen-typescript` (через `@storybook/react-vite` 10.6.8, який пінить `^0.7.0`) | `0.9.1` | **безпека (dev):** 0.7.0 тягне `glob` 13 / `minimatch` 10 — GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 (moderate). 0.9.1 перейшов на `tinyglobby`. Плагін активний лише за `reactDocgen: 'react-docgen-typescript'`; у нас типовий `react-docgen` | 2026-11-25 | `@storybook/react-vite` залежатиме від плагіна ≥ 0.9 (перевіряти при кожному оновленні Storybook / PR Dependabot) |
+| `effect` (через `@prisma/config` 7.10.1, який пінить `3.20.0`; транзитивно `prisma` CLI) | `3.22.6` | **безпека:** `effect` ≤ 3.22.0 — GHSA-7589-6fvf-x4pw (high, ReDoS у `Schema.TemplateLiteral`), виправлено в 3.22.1. Мінорне оновлення в межах 3.x; `npm audit` (повний і `--omit=dev`) — 0 вразливостей; `generate` / `migrate` перевірено в CI. Override глобальний: вкладена форма `{ "@prisma/config": { "effect": … } }` з `install-strategy=linked` у npm 12.2.3 не застосовується. `effect` у дереві лише через Prisma | 2026-12-03 | `@prisma/config` залежатиме від `effect` ≥ 3.22.1 (перевіряти при кожному оновленні Prisma) |
 | `stats-gl` (через `@react-three/drei`) | ~~`{ \"three\": \"^0.187.0\" }`~~ — **видалено в Stage 4.6** разом із drei | `stats-gl@2.4.2` має жорстку залежність `three ^0.170.0` → друга копія Three.js у дереві (підтверджений конфлікт) | 2026-11-25 | drei перейде на `stats-gl` з `three` лише як peer, або drei прибрано з `ui` |
 
 ## 11. Сумісність: зведення
@@ -238,12 +239,13 @@ TanStack Query, Prisma, Redis, Socket.IO, `@storybook/addon-docs` **ще не в
 | Vite 8 ↔ `@vitejs/plugin-react` 6.3, Vitest 5.1, Storybook 10.6 | ✓ за `peerDependencies` |
 | React 19.3 ↔ React Router 8.5, TanStack Query 5, Zustand 5.1, Storybook 10.6 | ✓ |
 | NestJS 12.6 ↔ `@nestjs/bullmq` 12.0, `@nestjs/throttler` 6.8, `nestjs-cls` 7 / transactional 4, `@sentry/nestjs` 11 | ✓ |
-| Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✓ (`> 4 < 9`) |
+| Prisma 7.10.1 ↔ `@nestjs-cls/transactional-adapter-prisma` 2.0.2 | ✅ перевірено (Stage 5.3c): interactive `$transaction` згенерованого клієнта `prisma-client` з `@prisma/adapter-pg` на PostgreSQL 18 у CI; адаптер імпортує `@prisma/client` лише як тип |
 | TypeScript 6.0.3 ↔ Nest CLI 12 (`~6.0.2`), Prisma (`>=5.4`), Storybook (`>=4.9`) | ✓ |
 | Turborepo 2.11.13 ↔ npm 12 lockfile / `install-strategy=linked` / `turbo prune` | ✅ перевірено практично (S1, S2, S8 у [STAGE_1_SPIKE.md](implementation/STAGE_1_SPIKE.md)) |
 | npm 12 `allowScripts` ↔ `npm ci` у CI | ✅ перевірено (S6): строгий режим зупиняє встановлення на неперевіреному скрипті |
 | npm 12 `allowScripts` / linked ↔ `esbuild`, Storybook 10.6, Vitest browser + `playwright` 1.65, Three.js / R3F / drei | ✅ перевірено (UI tooling): `esbuild` — deny; Storybook потребує `getAbsolutePath`; R3F JSX-типи і `tunnel-rat` потребують обходів ([UI_TOOLING.md §7](implementation/UI_TOOLING.md#7-npm-12-install-strategylinked-результати-сумісності)) |
-| npm 12 `allowScripts` / linked ↔ Prisma, `argon2`, `msw` | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
+| npm 12 `allowScripts` / linked ↔ Prisma 7.10.1 | ✅ перевірено (Stage 5.3a): `npm ci` зі строгою політикою, обидва install-скрипти заборонені; `prisma generate` у linked-дереві, `migrate deploy` і PrismaClient + adapter-pg на PostgreSQL 18 у CI |
+| npm 12 `allowScripts` / linked ↔ `argon2`, `msw` | **не перевірено** — пакети ще не встановлені; перевірка при їх додаванні |
 | npm 12 `allowScripts` / linked ↔ `@playwright/test` (e2e) | ✓ Stage 4 PR C: install-скриптів немає, `npm ci` зі строгою політикою проходить |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |
 | React 19.3 ↔ `@react-three/fiber` 9.8.2 (`>=19 <19.4`), drei 10.7.9 | неактуально з Stage 4.6 (R3F видалено); оновлення React до 19.4 більше не блокується; один екземпляр React і Three.js у дереві; WebGL2 рендеринг перевірено в Chrome |

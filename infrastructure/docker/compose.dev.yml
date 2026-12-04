@@ -1,0 +1,71 @@
+# RIFTROOM — local development infrastructure (Stage 5.2). Development only: not a production
+# configuration. Every port is published on 127.0.0.1 only; credentials below are throw-away local
+# values, not secrets. No privileged containers, no host networking.
+#
+#   docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
+#   docker compose -f infrastructure/docker/compose.dev.yml down            # keep data
+#   docker compose -f infrastructure/docker/compose.dev.yml down --volumes  # drop data
+#
+# Images are pinned by tag and multi-arch digest (Docker Hub, 2026-12-03).
+name: riftroom-dev
+
+services:
+  postgres:
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: riftroom
+      POSTGRES_DB: riftroom
+      # Local development value only (the database is reachable from 127.0.0.1 only).
+      POSTGRES_PASSWORD: riftroom_dev
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      # PostgreSQL 18 images keep data in a major-version subdirectory (PGDATA=/var/lib/postgresql/18/docker)
+      # and declare the volume at /var/lib/postgresql — mount there, not at the pre-18 .../data path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose: during initialisation the server listens on the Unix socket only, so a
+      # socket check could report "ready" before the real server is up.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -p, '5432', -U, riftroom, -d, riftroom]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  # Redis is the development default from ROADMAP 5.2 while decision A-5 (Redis or Valkey) is still open:
+  # the API will only use REDIS_URL, which works with both. This choice does not close A-5.
+  redis:
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    # ARCHITECTURE: AOF on with fsync every second, and noeviction (BullMQ requires it; every cache key
+    # therefore needs its own TTL).
+    command: [redis-server, --appendonly, 'yes', --appendfsync, everysec, --maxmemory-policy, noeviction]
+    ports:
+      - 127.0.0.1:6379:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli ping | grep -qx PONG']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  # SMTP trap for development: nothing is delivered; messages are kept by Mailpit and shown in its UI.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - 127.0.0.1:1025:1025 # SMTP
+      - 127.0.0.1:8025:8025 # web UI and HTTP API
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:

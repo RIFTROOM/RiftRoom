@@ -1,0 +1,92 @@
+import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { loadRedisConfig } from '../config/redis-config.js';
+import { createRedisClient, REDIS_DISCONNECT_TIMEOUT_MS, type RedisClient } from './redis-client.js';
+
+/** The environment RedisModule reads REDIS_URL from (`process.env`; replaced in tests). */
+export const REDIS_ENV = Symbol('REDIS_ENV');
+export type RedisEnv = Readonly<Record<string, string | undefined>>;
+
+/** Longest TTL a key written through `setWithTtl` may get: 30 days. */
+export const MAX_KEY_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/** A TTL that is not a whole number of seconds in 1…MAX_KEY_TTL_SECONDS. Carries no key or value. */
+export class RedisTtlError extends Error {
+  override readonly name = 'RedisTtlError';
+
+  constructor() {
+    super(`Redis key TTL must be an integer number of seconds from 1 to ${MAX_KEY_TTL_SECONDS}`);
+  }
+}
+
+/** How long shutdown waits for a graceful QUIT. */
+const QUIT_TIMEOUT_MS = 1_000;
+/** How long shutdown waits for the socket to close: the client destroys it after REDIS_DISCONNECT_TIMEOUT_MS. */
+const END_TIMEOUT_MS = REDIS_DISCONNECT_TIMEOUT_MS + 500;
+
+/**
+ * The one Redis client of the Nest application (ARCHITECTURE §5.4: `platform/redis`), with the bounded,
+ * no-backlog policy of REDIS_CLIENT_OPTIONS. Available only where RedisModule is imported — platform/redis
+ * and modules/<module>/infrastructure (rule B7).
+ *
+ * - Construction validates REDIS_URL: a missing or invalid value fails the activation with ApiConfigError,
+ *   which names the key but never the value. No connection is opened in the constructor.
+ * - The connection is opened when the application has started (onApplicationBootstrap) and does not
+ *   block the start: an unreachable Redis makes readiness report `down`, and the client keeps
+ *   reconnecting with capped backoff until Redis is back.
+ * - On shutdown (after Nest has stopped the HTTP server) the client sends QUIT, bounded by a timeout,
+ *   and is then disconnected for good — no reconnection after `app.close()`. Shutdown never waits for
+ *   Redis longer than QUIT_TIMEOUT_MS + END_TIMEOUT_MS, even when Redis is unreachable or frozen.
+ *
+ * TTL rule (ARCHITECTURE §9.2): Redis runs with `maxmemory-policy noeviction`, so nothing is ever evicted.
+ * Every cache key therefore must expire: write cache entries with `setWithTtl`, never with a bare SET.
+ */
+@Injectable()
+export class RedisService implements OnApplicationBootstrap, OnApplicationShutdown {
+  readonly client: RedisClient;
+
+  constructor(@Inject(REDIS_ENV) env: RedisEnv) {
+    this.client = createRedisClient(loadRedisConfig(env));
+  }
+
+  onApplicationBootstrap(): void {
+    // Not awaited: an unreachable Redis must not keep the API from starting. A failed first attempt is
+    // retried by the client's retryStrategy; the rejection itself carries the address, so it is dropped.
+    this.client.connect().catch(() => undefined);
+  }
+
+  /** SET with a mandatory expiry (`EX`), in one atomic command: the key can never exist without a TTL. */
+  async setWithTtl(key: string, value: string, ttlSeconds: number): Promise<void> {
+    if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_KEY_TTL_SECONDS) throw new RedisTtlError();
+    await this.client.set(key, value, 'EX', ttlSeconds);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    const { client } = this;
+    if (client.status === 'ready') {
+      // QUIT failing (the connection broke meanwhile) is fine: disconnect below closes it anyway.
+      await withDeadline(
+        client.quit().then(
+          () => undefined,
+          () => undefined,
+        ),
+        QUIT_TIMEOUT_MS,
+      );
+    }
+    if (client.status === 'end') return;
+    // Drop the connection and stop any pending reconnection, so the process can exit. Closing a socket
+    // that is still connecting finishes asynchronously: wait for `end`, within the same bound.
+    const ended = new Promise<void>((resolve) => client.once('end', () => resolve()));
+    client.disconnect();
+    await withDeadline(ended, END_TIMEOUT_MS);
+  }
+}
+
+/** Waits for `promise`, but no longer than `ms`. */
+async function withDeadline(promise: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([promise, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
