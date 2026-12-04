@@ -127,7 +127,7 @@ jobs:
             test "$(sql "SELECT to_regclass('${table}') IS NOT NULL")" = "t"
           done
           # auth refers to users.users through real foreign keys that never cascade (ON DELETE / UPDATE RESTRICT).
-          test "$(sql "SELECT string_agg(conname || ':' || conrelid::regclass || '->' || confrelid::regclass || ':' || confdeltype || confupdtype, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'auth'::regnamespace")" \
+          test "$(sql "SELECT string_agg(conname || ':' || conrelid::regclass || '->' || confrelid::regclass || ':' || confdeltype::text || confupdtype::text, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'auth'::regnamespace")" \
             = "credentials_user_id_fkey:auth.credentials->users.users:rr,sessions_user_id_fkey:auth.sessions->users.users:rr"
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-1.txt"
 

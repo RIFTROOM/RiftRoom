@@ -104,9 +104,10 @@ describe.each([
     await database().sql.$executeRawUnsafe(sessionRow(withSession));
     const bare = await newAccount(database());
 
-    expect(await verdict(`DELETE FROM users.users WHERE id = '${withPassword}'`)).toBe('23503 credentials_user_id_fkey');
-    expect(await verdict(`DELETE FROM users.users WHERE id = '${withSession}'`)).toBe('23503 sessions_user_id_fkey');
-    expect(await verdict(`UPDATE users.users SET id = '${randomUUIDv7()}' WHERE id = '${withPassword}'`)).toBe('23503 credentials_user_id_fkey');
+    // 23001 restrict_violation: ON DELETE / ON UPDATE RESTRICT refuses at once (NO ACTION would say 23503).
+    expect(await verdict(`DELETE FROM users.users WHERE id = '${withPassword}'`)).toBe('23001 credentials_user_id_fkey');
+    expect(await verdict(`DELETE FROM users.users WHERE id = '${withSession}'`)).toBe('23001 sessions_user_id_fkey');
+    expect(await verdict(`UPDATE users.users SET id = '${randomUUIDv7()}' WHERE id = '${withPassword}'`)).toBe('23001 credentials_user_id_fkey');
     expect(await verdict(`DELETE FROM users.users WHERE id = '${bare}'`)).toBe('accepted');
   });
 
@@ -123,7 +124,7 @@ describe('the upgrade from Stage 5 data', () => {
     const [first, second] = legacy;
     await upgraded!.sql.$executeRawUnsafe(credentialRow(first!.id));
     await upgraded!.sql.$executeRawUnsafe(sessionRow(second!.id));
-    expect(await sqlVerdict(upgraded!.sql, `DELETE FROM users.users WHERE id = '${second!.id}'`)).toBe('23503 sessions_user_id_fkey');
+    expect(await sqlVerdict(upgraded!.sql, `DELETE FROM users.users WHERE id = '${second!.id}'`)).toBe('23001 sessions_user_id_fkey');
     expect(await orphans(upgraded!)).toEqual({ credentials: 0, sessions: 0 });
   });
 });
