@@ -30,6 +30,32 @@ const feModuleAllowlist = Object.entries(FE_MODULE_DEPS).map(([module, allowed])
   to: { path: `^apps/web/src/modules/(?!(${[module, ...allowed].join('|')})/)[^/]+/` },
 }));
 
+/**
+ * B3 — allowed dependencies between backend modules: the facade graph of docs/ARCHITECTURE.md §5.3 (acyclic),
+ * always through the other module's public index.ts (B1). `notifications` consumes event types of social,
+ * chat and rooms, and users for display.
+ */
+const BE_MODULE_DEPS = {
+  auth: ['users'],
+  users: [],
+  social: ['users'],
+  presence: ['social'],
+  chat: ['social', 'users'],
+  music: [],
+  playlists: ['music', 'social'],
+  rooms: ['music', 'social', 'users'],
+  notifications: ['social', 'chat', 'rooms', 'users'],
+};
+const BE_MODULES = Object.keys(BE_MODULE_DEPS);
+
+const beModuleAllowlist = Object.entries(BE_MODULE_DEPS).map(([module, allowed]) => ({
+  name: `api-module-allowlist-${module}`,
+  comment: `B3: modules/${module} may depend only on ${allowed.length ? allowed.join(', ') : 'no other module'} (through index.ts).`,
+  severity: 'error',
+  from: { path: `^apps/api/src/modules/${module}/` },
+  to: { path: `^apps/api/src/modules/(?!(${[module, ...allowed].join('|')})/)[^/]+/` },
+}));
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -278,6 +304,25 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/api/src/(platform|shared)/' },
       to: { path: '^apps/api/src/modules/' },
+    },
+    ...beModuleAllowlist,
+    {
+      name: 'api-unknown-module',
+      comment: 'B3: a backend module that is not in the graph of ARCHITECTURE §5.3 may not depend on other modules until the graph (and BE_MODULE_DEPS) says so.',
+      severity: 'error',
+      from: { path: `^apps/api/src/modules/(?!(${BE_MODULES.join('|')})/)([^/]+)/` },
+      to: { path: '^apps/api/src/modules/([^/]+)/', pathNot: '^apps/api/src/modules/$2/' },
+    },
+    {
+      name: 'api-application-npm-allowlist',
+      comment:
+        'L5: backend application code (ports, use cases, facades) uses no npm package or Node built-in except @nestjs/common and @riftroom/contracts; which names of @nestjs/common (Injectable, Inject) — oxlint no-restricted-imports in apps/api/.oxlintrc.json.',
+      severity: 'error',
+      from: { path: '^apps/api/src/modules/[^/]+/application/', pathNot: '\\.test\\.ts$' },
+      to: {
+        dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-no-pkg', 'npm-unknown', 'core'],
+        pathNot: ['(^|/)node_modules/@nestjs/common/', '(^|/)node_modules/@riftroom/contracts/', '(^|/)packages/contracts/'],
+      },
     },
     {
       name: 'api-prisma-only-in-database-or-infrastructure',

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.ts",
     "test:outage": "vitest run --config vitest.outage.config.ts",
+    "test:containers": "vitest run --config vitest.containers.config.ts",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status"
@@ -41,6 +42,7 @@
     "@riftroom/config": "*",
     "@types/node": "^26.6.6",
     "oxlint": "1.95.0",
+    "testcontainers": "12.2.2",
     "typescript": "6.0.3",
     "vitest": "5.1.1"
   }

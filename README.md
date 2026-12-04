@@ -146,10 +146,12 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 |---|---|
 | `prisma.config.ts` | Prisma CLI config: schema folder, migrations folder, `DATABASE_URL` from the environment (no `.env` loading) |
 | `prisma/schema/base.prisma` | generator (`prisma-client`, ESM) and datasource; one PostgreSQL schema per backend module (`multiSchema`). Modules add `prisma/schema/<module>.prisma` |
-| `prisma/migrations/` | Prisma Migrate history. The initial migration only creates the empty module schemas: no tables yet |
+| `prisma/schema/users.prisma` | the first model (Stage 5.6): `User` in schema `users` — id (UUIDv7 from the application), unique lower-case email, `created_at` |
+| `prisma/migrations/` | Prisma Migrate history: the empty module schemas, then `users.users` |
 | `src/platform/database/prisma-client.ts` | `createPrismaClient({ connectionString })` — the only place that builds a client; used only by `platform/database` and `modules/*/infrastructure` (rule B5, `check:arch`) |
 | `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
 | `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
+| `src/modules/users/` | the first backend module and the documented module template ([API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md)): domain, `UserRepository` port, Prisma adapter through `TransactionalPrisma`. **Internal**: no endpoints, registration, login, sessions or UI, and `AppModule` does not import it — the API still starts without `DATABASE_URL` |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -161,7 +163,7 @@ npm run db:migrate:status --workspace @riftroom/api
 npm run test:db                                       # needs a migrated database; Turbo builds @riftroom/contracts and generates the client first
 ~~~
 
-CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` row), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection; UnitOfWork with real writes in a test-only schema: commit, rollback, isolation of concurrent transactions, nesting), checks that the test schema is gone and there is still no drift, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
+CI (`.github/workflows/database.yml`) starts a fresh PostgreSQL 18 (the `postgres` service of `compose.dev.yml`) in a temporary compose project on a GitHub-hosted runner, checks that it starts empty, runs `prisma migrate deploy` from zero, runs it again (nothing re-applied, same `_prisma_migrations` rows), checks `migrate status` and that the database has no drift from `prisma/schema`, runs `test:db` (queries through PrismaClient and through the Nest-managed `PrismaService` of the whole API, then checks that `app.close()` ended its server-side connection; UnitOfWork with real writes in a test-only schema: commit, rollback, isolation of concurrent transactions, nesting), checks that the test schema is gone and there is still no drift, checks that no command output contains the password, and removes the project. `DATABASE_URL` is masked in the logs.
 
 ### Redis and readiness
 
@@ -184,6 +186,22 @@ npm run test:db                             # also needs DATABASE_URL; adds only
 ~~~
 
 CI (`.github/workflows/database.yml`, "Database (Prisma) and Redis") starts fresh PostgreSQL 18 and Redis in one throw-away compose project and, besides the database checks above, runs `test:db` with Redis (PING, `SET … EX` and `TTL`, readiness 200 with both stores up, the Redis connection gone after `app.close()`), then the outage tests (`npm run test:outage`, CI only — they refuse to run outside a `riftroom-db-ci-*` project): PostgreSQL and Redis each **stopped** and **frozen** under one running API — readiness turns 503 for exactly that store with every answer within 3 s, and returns to 200 by itself; Redis unavailable at start-up; no write backlog during a Redis outage; `app.close()` within its bound while Redis is frozen. Then it starts the real built API process without `DATABASE_URL` / `REDIS_URL` (`/api/health` 200, `/api/health/ready` 503 with both `inactive`, clean exit on SIGTERM), and re-checks migrations, drift and leftover test keys after the restarts.
+
+### Integration tests (Testcontainers)
+
+Integration tests run on **throw-away containers** (Stage 5.5): every `*.int.test.ts` file starts its own clean PostgreSQL 18 (all migrations applied from zero) and / or Redis from the images pinned in `compose.dev.yml`, and removes them afterwards. They need a Docker-compatible runtime and never touch your own database: `DATABASE_URL` and `REDIS_URL` are removed from the environment before the tests start; each container gets a random password and keeps its data on tmpfs.
+
+~~~bash
+npm run test:containers   # builds @riftroom/contracts, generates the Prisma Client, runs apps/api/vitest.containers.config.ts
+~~~
+
+| Path (`apps/api/`) | What |
+|---|---|
+| `test/containers/preset.ts` | `startPostgres()` (+ `prisma migrate deploy`), `startRedis()`, `migrateDeploy()`; `stop()` in `afterAll`. If the test process dies, the Testcontainers reaper removes the containers |
+| `src/modules/users/infrastructure/persistence/prisma-user.repository.int.test.ts` | the users repository on real PostgreSQL: port contract, unit of work, a race for one e-mail |
+| `test/containers/{postgres,redis}-preset.int.test.ts` | migrations from zero; Redis with AOF / `noeviction` and the Nest-managed client |
+
+CI runs them in the job "Integration tests (Testcontainers — PostgreSQL 18, Redis 8)" of `.github/workflows/database.yml`, with decoy `DATABASE_URL` / `REDIS_URL` that point nowhere, and then checks that no container or volume is left and that no URL with credentials was printed. Details: [API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md#3-інтеграційні-тести-на-testcontainers-stage-55).
 
 ### HTTP layer
 
@@ -215,7 +233,7 @@ npm run build
 npm run check:arch
 ~~~
 
-`npm run test:db` needs a real database and Redis and is not part of `npm run test` (see [Database](#database-prisma), [Redis](#redis-and-readiness)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
+`npm run check:arch` includes `scripts/check-prisma-boundaries.mjs` (rule B6: a module uses only the Prisma models of its own schema file). `npm run test:containers` needs Docker and is not part of `npm run test` (see [Integration tests](#integration-tests-testcontainers)). `npm run test:db` needs a real database and Redis and is not part of `npm run test` (see [Database](#database-prisma), [Redis](#redis-and-readiness)). On a shared database it only adds and removes its own objects: the Unit of Work tests create a schema with a unique per-run name (`riftroom_test_uow_<random>`, plain `CREATE SCHEMA`, nothing dropped beforehand) and drop only a schema that run created.
 
 ## Explore the project
 
@@ -227,6 +245,7 @@ npm run check:arch
 | [Architecture](docs/ARCHITECTURE.md) | Boundaries, composition, ports and adapters |
 | [Roadmap](docs/ROADMAP.md) | Incremental stage planning |
 | [Workspace Domain](docs/implementation/WORKSPACE_DOMAIN.md) | Current URL-driven Workspace implementation |
+| [Backend module template](docs/implementation/API_MODULE_TEMPLATE.md) | The `users` module as the template; Prisma boundaries (B6); integration tests on Testcontainers |
 | [Contribution guide](CONTRIBUTING.md) | Workflow and local checks |
 
 ## Project notes

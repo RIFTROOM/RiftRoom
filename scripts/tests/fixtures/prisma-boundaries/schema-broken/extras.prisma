@@ -1,0 +1,5 @@
+model Extra {
+  id String @id
+
+  @@schema("extras")
+}

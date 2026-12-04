@@ -7,7 +7,7 @@ import { createPrismaClient } from '../../src/platform/database/prisma-client.js
  * Every query goes through PrismaClient and the @prisma/adapter-pg driver adapter.
  */
 const MODULE_SCHEMAS = ['auth', 'chat', 'music', 'notifications', 'playlists', 'rooms', 'social', 'users'];
-const INITIAL_MIGRATION = '20261203000000_platform_module_schemas';
+const MIGRATIONS = ['20261203000000_platform_module_schemas', '20261204000000_users_first_model'];
 
 // A missing or invalid DATABASE_URL throws here and fails the run: these tests are never skipped.
 const prisma = createPrismaClient(loadDatabaseConfig(process.env));
@@ -28,21 +28,22 @@ describe('PrismaClient over @prisma/adapter-pg against PostgreSQL', () => {
     expect(row!.version).toBeLessThan(190_000);
   });
 
-  it('the initial migration is applied exactly once and finished', async () => {
+  it('every migration is applied exactly once and finished, in order', async () => {
     const rows = await prisma.$queryRaw<{ name: string; finished: boolean; rolledBack: boolean; steps: number }[]>`
       SELECT migration_name AS name, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS "rolledBack",
              applied_steps_count AS steps
       FROM _prisma_migrations ORDER BY started_at`;
-    expect(rows).toEqual([{ name: INITIAL_MIGRATION, finished: true, rolledBack: false, steps: 1 }]);
+    expect(rows).toEqual(MIGRATIONS.map((name) => ({ name, finished: true, rolledBack: false, steps: 1 })));
   });
 
-  it('created one schema per backend module, with no tables in them', async () => {
+  it('created one schema per backend module; the only table so far is users.users (Stage 5.6)', async () => {
     const schemas = await prisma.$queryRaw<{ name: string }[]>`
       SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name = ANY(${MODULE_SCHEMAS}) ORDER BY schema_name`;
     expect(schemas.map(({ name }) => name)).toEqual(MODULE_SCHEMAS);
 
-    const [tables] = await prisma.$queryRaw<{ count: number }[]>`
-      SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema = ANY(${MODULE_SCHEMAS})`;
-    expect(tables!.count).toBe(0);
+    const tables = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
+      WHERE table_schema = ANY(${MODULE_SCHEMAS}) ORDER BY 1`;
+    expect(tables.map(({ name }) => name)).toEqual(['users.users']);
   });
 });

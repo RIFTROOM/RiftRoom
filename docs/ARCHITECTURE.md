@@ -268,6 +268,7 @@ modules/rooms/
    └─ jobs/            BullMQ-процесори (AdvanceTrack)
 ```
 
+- Документований зразок модуля (генератора немає) — `users` ([API_MODULE_TEMPLATE.md](implementation/API_MODULE_TEMPLATE.md)): шари, явна активація БД в `infrastructure`, контрактний набір порту, інтеграційний тест адаптера на Testcontainers.
 - Inbound-адаптери валідують вхід Zod-схемами з `contracts` (NestJS 12 `StandardSchemaValidationPipe`, перевірено в `@nestjs/common@12.6.0`) і викликають use cases. Жодної бізнес-логіки в контролерах і gateway-ях.
 - **Application** — межа транзакції. Use case отримує порт `UnitOfWork` (`run(fn)`); реалізація в infrastructure — через `@nestjs-cls/transactional` з Prisma-адаптером. Фасади інших модулів, викликані всередині, приєднуються до тієї самої ambient-транзакції. Savepoints не використовуються: невдача вкладеного `run` робить усю одиницю роботи rollback-only, навіть якщо помилку перехоплено (контракт — `apps/api/src/shared/unit-of-work.ts`).
 - Помилки домену — типізовані (`RoomControlDenied`, `VersionConflict`…); inbound-шар мапить їх на коди `ErrorCode` з `contracts` і HTTP-статуси.

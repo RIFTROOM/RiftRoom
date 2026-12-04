@@ -6,9 +6,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    // test/ — the platform and the app; src/modules/<module>/** — each module's own tests, next to its code.
+    include: ['test/**/*.test.ts', 'src/modules/**/*.test.ts'],
     // Need real PostgreSQL / Redis: `npm run test:db` (vitest.db.config.ts) and the CI-only outage tests
-    // (vitest.outage.config.ts), both run by the "Database (Prisma) and Redis" workflow.
-    exclude: ['test/db/**', 'test/outage/**'],
+    // (vitest.outage.config.ts), both run by the "Database (Prisma) and Redis" workflow; and *.int.test.ts —
+    // throw-away containers of `npm run test:containers` (vitest.containers.config.ts, needs Docker).
+    exclude: ['test/db/**', 'test/outage/**', '**/*.int.test.ts'],
   },
 });

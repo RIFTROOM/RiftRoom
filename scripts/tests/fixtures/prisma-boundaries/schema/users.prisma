@@ -1,0 +1,14 @@
+model User {
+  id    String @id @db.Uuid
+  email String @unique // a comment with @@schema("chat") is ignored
+
+  @@map("users")
+  @@schema("users")
+}
+
+model UserProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  @@map("profiles")
+  @@schema("users")
+}
