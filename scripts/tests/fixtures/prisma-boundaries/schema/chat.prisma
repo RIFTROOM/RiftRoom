@@ -1,6 +1,9 @@
 model Message {
-  id   String      @id @db.Uuid
-  kind MessageKind
+  id        String      @id @db.Uuid
+  kind      MessageKind
+  authorId  String      @map("author_id") @db.Uuid
+  /// A foreign key to the reference entity User — allowed, never navigated.
+  fk_author User        @relation(fields: [authorId], references: [id], onDelete: Restrict, map: "messages_author_id_fkey")
 
   @@map("messages")
   @@schema("chat")

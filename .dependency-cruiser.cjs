@@ -299,6 +299,24 @@ module.exports = {
       to: { path: '^apps/api/src/modules/([^/]+)/', pathNot: ['^apps/api/src/modules/$1/', '^apps/api/src/modules/[^/]+/index\\.ts$'] },
     },
     {
+      name: 'api-module-index-only-from-adapters',
+      comment:
+        "B2: another backend module's index.ts is imported only from infrastructure/** (adapters to its facade) and from <module>.module.ts (the Nest import); domain, inbound, tests and the rest go through the module's own ports.",
+      severity: 'error',
+      from: {
+        path: '^apps/api/src/modules/([^/]+)/',
+        pathNot: ['^apps/api/src/modules/[^/]+/(infrastructure|application)/', '^apps/api/src/modules/[^/]+/[^/]+\\.module\\.ts$'],
+      },
+      to: { path: '^apps/api/src/modules/[^/]+/index\\.ts$', pathNot: '^apps/api/src/modules/$1/' },
+    },
+    {
+      name: 'api-module-index-in-application-types-only',
+      comment: "B2: application/** may take only types (events) from another backend module's index.ts — `import type`.",
+      severity: 'error',
+      from: { path: '^apps/api/src/modules/([^/]+)/application/' },
+      to: { path: '^apps/api/src/modules/[^/]+/index\\.ts$', pathNot: '^apps/api/src/modules/$1/', dependencyTypesNot: ['type-only'] },
+    },
+    {
       name: 'api-platform-not-to-modules',
       comment: 'B4: API platform and shared kernel know nothing about business modules.',
       severity: 'error',

@@ -18,6 +18,19 @@ export class RedisTtlError extends Error {
   }
 }
 
+/** A MULTI / EXEC transaction was discarded or one of its commands failed. Carries no key or value. */
+export class RedisTransactionError extends Error {
+  override readonly name = 'RedisTransactionError';
+
+  constructor() {
+    super('The Redis transaction was not executed completely');
+  }
+}
+
+function assertTtl(ttlSeconds: number): void {
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_KEY_TTL_SECONDS) throw new RedisTtlError();
+}
+
 /** How long shutdown waits for a graceful QUIT. */
 const QUIT_TIMEOUT_MS = 1_000;
 /** How long shutdown waits for the socket to close: the client destroys it after REDIS_DISCONNECT_TIMEOUT_MS. */
@@ -38,7 +51,8 @@ const END_TIMEOUT_MS = REDIS_DISCONNECT_TIMEOUT_MS + 500;
  *   Redis longer than QUIT_TIMEOUT_MS + END_TIMEOUT_MS, even when Redis is unreachable or frozen.
  *
  * TTL rule (ARCHITECTURE §9.2): Redis runs with `maxmemory-policy noeviction`, so nothing is ever evicted.
- * Every cache key therefore must expire: write cache entries with `setWithTtl`, never with a bare SET.
+ * Every cache key therefore must expire: write cache entries with `setWithTtl`, `setWithTtlIfAbsent` or
+ * `setManyWithTtl`, never with a bare SET.
  */
 @Injectable()
 export class RedisService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -56,8 +70,28 @@ export class RedisService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** SET with a mandatory expiry (`EX`), in one atomic command: the key can never exist without a TTL. */
   async setWithTtl(key: string, value: string, ttlSeconds: number): Promise<void> {
-    if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_KEY_TTL_SECONDS) throw new RedisTtlError();
+    assertTtl(ttlSeconds);
     await this.client.set(key, value, 'EX', ttlSeconds);
+  }
+
+  /** SET … EX … NX: writes only if the key does not exist. Resolves to whether it was written. */
+  async setWithTtlIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    assertTtl(ttlSeconds);
+    return (await this.client.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
+  }
+
+  /**
+   * Several SET … EX in one MULTI / EXEC transaction: all keys are written or — if the transaction cannot be
+   * executed — none, and the promise rejects. (Redis does not roll back a transaction whose single command
+   * fails at run time; a plain SET with a valid TTL does not fail that way.)
+   */
+  async setManyWithTtl(entries: readonly (readonly [key: string, value: string])[], ttlSeconds: number): Promise<void> {
+    assertTtl(ttlSeconds);
+    if (entries.length === 0) return;
+    const transaction = this.client.multi();
+    for (const [key, value] of entries) transaction.set(key, value, 'EX', ttlSeconds);
+    const results = await transaction.exec();
+    if (results === null || results.some(([error]) => error !== null)) throw new RedisTransactionError();
   }
 
   async onApplicationShutdown(): Promise<void> {

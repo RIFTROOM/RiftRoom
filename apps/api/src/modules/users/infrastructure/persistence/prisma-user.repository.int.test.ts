@@ -7,6 +7,7 @@ import { createPrismaClient, type PrismaClient } from '../../../../platform/data
 import { DATABASE_ENV } from '../../../../platform/database/prisma.service.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../../shared/unit-of-work.js';
 import { USER_REPOSITORY, type UserRepository } from '../../application/ports/user-repository.port.js';
+import { normalizeDisplayName, normalizeHandle } from '../../domain/profile.js';
 import { EmailAlreadyRegisteredError, normalizeEmail } from '../../domain/user.js';
 import { describeUserRepositoryContract } from '../../tests/user-repository.contract.js';
 import { UsersPersistenceModule } from '../users-persistence.module.js';
@@ -48,12 +49,16 @@ afterAll(async () => {
 const repository = (): UserRepository => moduleRef!.get(USER_REPOSITORY);
 const unitOfWork = (): UnitOfWork => moduleRef!.get(UNIT_OF_WORK, { strict: false });
 const freshEmail = () => normalizeEmail(`user-${randomUUIDv7()}@example.test`);
+const freshProfile = () => ({
+  handle: normalizeHandle(`u${randomUUIDv7().replaceAll('-', '').slice(-20)}`),
+  displayName: normalizeDisplayName('Test User'),
+});
 
 describeUserRepositoryContract('Prisma on PostgreSQL 18', repository);
 
 describe('PrismaUserRepository on PostgreSQL 18', () => {
   it('writes exactly one row into users.users, with the canonical e-mail and a timestamptz', async () => {
-    const user = await repository().add({ id: randomUUIDv7(), email: normalizeEmail(' Row.Check@Example.TEST ') });
+    const user = await repository().add({ id: randomUUIDv7(), email: normalizeEmail(' Row.Check@Example.TEST '), profile: freshProfile() });
 
     const rows = await observer!.$queryRaw<{ id: string; email: string; createdAt: Date; type: string }[]>`
       SELECT id::text AS id, email, created_at AS "createdAt", pg_typeof(created_at)::text AS type
@@ -65,7 +70,7 @@ describe('PrismaUserRepository on PostgreSQL 18', () => {
     const rolledBack = randomUUIDv7();
     await expect(
       unitOfWork().run(async () => {
-        await repository().add({ id: rolledBack, email: freshEmail() });
+        await repository().add({ id: rolledBack, email: freshEmail(), profile: freshProfile() });
         expect(await repository().findById(rolledBack)).not.toBeNull();
         throw new Error('abort');
       }),
@@ -73,7 +78,7 @@ describe('PrismaUserRepository on PostgreSQL 18', () => {
     expect(await repository().findById(rolledBack)).toBeNull();
 
     const committed = randomUUIDv7();
-    await unitOfWork().run(() => repository().add({ id: committed, email: freshEmail() }));
+    await unitOfWork().run(() => repository().add({ id: committed, email: freshEmail(), profile: freshProfile() }));
     const [row] = await observer!.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS count FROM users.users WHERE id = ${committed}::uuid`;
     expect(row!.count).toBe(1);
@@ -82,8 +87,8 @@ describe('PrismaUserRepository on PostgreSQL 18', () => {
   it('lets the database decide a race for one e-mail: exactly one user is stored', async () => {
     const email = freshEmail();
     const results = await Promise.allSettled([
-      repository().add({ id: randomUUIDv7(), email }),
-      repository().add({ id: randomUUIDv7(), email }),
+      repository().add({ id: randomUUIDv7(), email, profile: freshProfile() }),
+      repository().add({ id: randomUUIDv7(), email, profile: freshProfile() }),
     ]);
 
     expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
@@ -95,10 +100,10 @@ describe('PrismaUserRepository on PostgreSQL 18', () => {
 
   it('does not mistake a clash of ids (a bug, not a taken e-mail) for EmailAlreadyRegisteredError', async () => {
     const id = randomUUIDv7();
-    await repository().add({ id, email: freshEmail() });
+    await repository().add({ id, email: freshEmail(), profile: freshProfile() });
 
     const error: unknown = await repository()
-      .add({ id, email: freshEmail() })
+      .add({ id, email: freshEmail(), profile: freshProfile() })
       .then(() => undefined, (caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(EmailAlreadyRegisteredError);
