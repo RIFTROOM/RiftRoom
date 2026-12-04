@@ -1,5 +1,6 @@
 // RIFTROOM — Prisma base schema (Stage 5.3a). Multi-file: every module adds `prisma/schema/<module>.prisma`
-// with its own models, each marked `@@schema("<module>")` (ARCHITECTURE §5.5). No models yet.
+// with its own models, each marked `@@schema("<module>")` (ARCHITECTURE §5.5). No models here: base.prisma
+// holds only the generator and the datasource (checked by scripts/check-prisma-boundaries.mjs, rule B6).
 
 generator client {
   provider            = "prisma-client"

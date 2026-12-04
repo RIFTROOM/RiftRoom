@@ -1,5 +1,5 @@
-// Proves that the API Prisma boundary (B5) and the Redis boundary (B7) in .dependency-cruiser.cjs catch real
-// violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
+// Proves that the API rules in .dependency-cruiser.cjs — the Prisma boundary (B5), the Redis boundary (B7), the
+// application npm allowlist (L5) and the module graph (B3) — catch real violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
 // directory and given a node_modules with empty stand-in packages (node_modules is never committed).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,10 +13,22 @@ import { cruise } from 'dependency-cruiser';
 const require = createRequire(import.meta.url);
 const config = require('../../.dependency-cruiser.cjs');
 
-const STAND_IN_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg', 'nestjs-cls', '@nestjs-cls/transactional', 'ioredis', 'bullmq'];
+const STAND_IN_PACKAGES = [
+  '@prisma/client',
+  '@prisma/adapter-pg',
+  'pg',
+  'nestjs-cls',
+  '@nestjs-cls/transactional',
+  'ioredis',
+  'bullmq',
+  '@nestjs/common',
+  '@riftroom/contracts',
+  'zod',
+];
 const RULE = 'api-prisma-only-in-database-or-infrastructure';
 const REDIS_CLIENT_RULE = 'api-redis-client-only-in-platform-or-adapters';
 const REDIS_MODULE_RULE = 'api-redis-module-only-from-redis-or-infrastructure';
+const L5 = 'api-application-npm-allowlist';
 
 // realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'riftroom-api-arch-')));
@@ -36,7 +48,7 @@ const { output } = await cruise(['apps'], {
   ruleSet: { forbidden: config.forbidden },
 });
 const violations = output.summary.violations.map((v) => ({ rule: v.rule.name, from: v.from, to: v.to }));
-const rulesFrom = (from) => violations.filter((v) => v.from === from).map((v) => v.rule);
+const rulesFrom = (from) => violations.filter((v) => v.from === from).map((v) => v.rule).toSorted();
 const API = 'apps/api/src';
 
 test('the stand-in packages resolve, so the npm part of the rule is really exercised', () => {
@@ -44,8 +56,8 @@ test('the stand-in packages resolve, so the npm part of the rule is really exerc
   assert.deepEqual(unresolvable, []);
 });
 
-test('@prisma/client in application code is rejected (B5)', () => {
-  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-prisma-client.ts`), [RULE]);
+test('@prisma/client in application code is rejected (B5, and L5 as an npm package)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-prisma-client.ts`), [L5, RULE].toSorted());
 });
 
 test('platform/database from the domain is rejected (B5)', () => {
@@ -62,7 +74,7 @@ test('the composition root importing DatabaseModule is rejected (B5)', () => {
 });
 
 test('transaction machinery in application, domain or shared code is rejected (B5)', () => {
-  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-transaction-host.ts`), [RULE]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-transaction-host.ts`), [L5, RULE].toSorted());
   // The domain also gets domain-no-npm (L1); B5 must fire on its own as well.
   assert.ok(rulesFrom(`${API}/modules/rooms/domain/to-cls.ts`).includes(RULE));
   assert.deepEqual(rulesFrom(`${API}/shared/to-transaction-host.ts`), [RULE]);
@@ -80,8 +92,8 @@ test('platform/database and a module infrastructure adapter may use Prisma (B5)'
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/persistence/prisma-room.repository.ts`), []);
 });
 
-test('ioredis in application, shared or start-up code is rejected (B7)', () => {
-  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-ioredis.ts`), [REDIS_CLIENT_RULE]);
+test('ioredis in application, shared or start-up code is rejected (B7; in application also L5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-ioredis.ts`), [L5, REDIS_CLIENT_RULE].toSorted());
   assert.deepEqual(rulesFrom(`${API}/shared/to-ioredis.ts`), [REDIS_CLIENT_RULE]);
   assert.deepEqual(rulesFrom(`${API}/main-to-ioredis.ts`), [REDIS_CLIENT_RULE]);
 });
@@ -96,4 +108,18 @@ test('platform/redis, a module infrastructure adapter and an inbound job adapter
   assert.deepEqual(rulesFrom(`${API}/platform/redis/redis.module.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/rooms-cache.module.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/inbound/track-end.processor.ts`), []);
+});
+
+test('application code takes only @nestjs/common and @riftroom/contracts from npm (L5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/allowed-nest-and-contracts.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-node-builtin.ts`), [L5]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-zod.ts`), [L5]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/uses-unit-of-work.ts`), []);
+});
+
+test('modules depend on each other only along the graph of ARCHITECTURE §5.3 (B3)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/modules/allowed-to-users.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/users/infrastructure/to-rooms.ts`), ['api-module-allowlist-users']);
+  assert.deepEqual(rulesFrom(`${API}/modules/music/infrastructure/to-social.ts`), ['api-module-allowlist-music']);
+  assert.deepEqual(rulesFrom(`${API}/modules/reports/infrastructure/to-users.ts`), ['api-unknown-module']);
 });

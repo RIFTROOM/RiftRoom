@@ -22,8 +22,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:db": "turbo run test:db --filter=@riftroom/api",
+    "test:containers": "turbo run build --filter=@riftroom/contracts --output-logs=errors-only && npm run db:generate --workspace @riftroom/api && npm run test:containers --workspace @riftroom/api",
     "test:e2e": "npm run build --workspace @riftroom/web && npm run test:e2e --workspace @riftroom/web",
-    "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
+    "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-prisma-boundaries.mjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
   },
   "devDependencies": {
     "dependency-cruiser": "18.9.0",
@@ -32,12 +33,16 @@
   },
   "allowScripts": {
     "@prisma/engines": false,
+    "cpu-features": false,
     "esbuild": false,
     "fsevents": false,
-    "prisma": false
+    "prisma": false,
+    "protobufjs": false,
+    "ssh2": false
   },
   "overrides": {
     "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "glob": "14.0.7"
   }
 }
