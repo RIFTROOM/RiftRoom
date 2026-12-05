@@ -33,4 +33,9 @@ export interface UserRepository {
    * role, status, verification or privacy. Malformed and unknown ids are skipped.
    */
   findProfiles(ids: readonly UserId[]): Promise<StoredProfile[]>;
+  /**
+   * Marks the e-mail address of the user as verified at `at`, unless it already is (the first time is kept).
+   * Resolves to whether this call marked it: false for an already verified, unknown or malformed id.
+   */
+  markEmailVerified(id: UserId, at: Date): Promise<boolean>;
 }

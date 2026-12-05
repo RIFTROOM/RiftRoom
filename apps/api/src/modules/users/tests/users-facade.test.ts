@@ -56,6 +56,54 @@ describe('UsersFacade.create', () => {
   });
 });
 
+describe('UsersFacade — registration helpers (Stage 6.3)', () => {
+  it('normalizeNewAccount returns the canonical fields create would store, and stores nothing', async () => {
+    expect(facade.normalizeNewAccount({ email: ' Ann@Example.TEST ', handle: 'Ann_K', displayName: '  Анна   К. ' })).toEqual({
+      email: 'ann@example.test',
+      handle: 'ann_k',
+      displayName: 'Анна К.',
+    });
+    expect(await facade.getByEmail('ann@example.test')).toBeNull();
+  });
+
+  it.each([
+    ['e-mail first', { email: 'bad', handle: 'Анна', displayName: 'A\u202E' }, InvalidEmailError],
+    ['then the handle', { email: 'a@example.test', handle: 'Анна', displayName: 'A\u202E' }, InvalidHandleError],
+    ['then the display name', { email: 'a@example.test', handle: 'anna', displayName: 'A\u202E' }, InvalidDisplayNameError],
+  ])('normalizeNewAccount checks the %s', (_order, input, error) => {
+    expect(() => facade.normalizeNewAccount(input)).toThrow(error);
+  });
+
+  it('canonicalEmail and getByEmail: any letter case; null for a malformed or unknown address', async () => {
+    const account = await facade.create({ email: 'ann@example.test', handle: 'ann_k', displayName: 'Анна' });
+
+    expect(facade.canonicalEmail(' ANN@Example.test ')).toBe('ann@example.test');
+    expect(facade.canonicalEmail('not an address')).toBeNull();
+    expect(await facade.getByEmail(' ANN@Example.test ')).toEqual(account);
+    expect(await facade.getByEmail('not an address')).toBeNull();
+    expect(await facade.getByEmail('other@example.test')).toBeNull();
+  });
+
+  it('isHandleAvailable: case-insensitive; an invalid handle is an error, not an answer', async () => {
+    await facade.create({ email: 'ann@example.test', handle: 'ann_k', displayName: 'Анна' });
+
+    expect(await facade.isHandleAvailable('ANN_K')).toBe(false);
+    expect(await facade.isHandleAvailable('ann_l')).toBe(true);
+    await expect(facade.isHandleAvailable('Анна')).rejects.toBeInstanceOf(InvalidHandleError);
+  });
+
+  it('markEmailVerified marks once and keeps the first time; unknown ids are not marked', async () => {
+    const { id } = await facade.create({ email: 'ann@example.test', handle: 'ann_k', displayName: 'Анна' });
+    const first = new Date('2026-12-04T10:00:00.000Z');
+
+    expect(await facade.markEmailVerified(id, first)).toBe(true);
+    expect(await facade.markEmailVerified(id, new Date('2026-12-05T10:00:00.000Z'))).toBe(false);
+    expect((await facade.getById(id))!.emailVerified).toBe(true);
+    expect((await repository.findById(id))!.emailVerifiedAt).toEqual(first);
+    expect(await facade.markEmailVerified(randomUUIDv7(), first)).toBe(false);
+  });
+});
+
 describe('UsersFacade.getPublicProfiles — the public projection', () => {
   it('returns exactly id, handle and display name — no e-mail, role, status, verification or privacy', async () => {
     const account = await facade.create({ email: 'private-marker@example.test', handle: 'anna', displayName: 'Анна' });

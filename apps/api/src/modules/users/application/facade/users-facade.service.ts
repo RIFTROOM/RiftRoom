@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/id-generator.js';
 import { effectivePrivacy, type PrivacySettings } from '../../domain/privacy.js';
-import { normalizeDisplayName, normalizeHandle } from '../../domain/profile.js';
-import { normalizeEmail, type User } from '../../domain/user.js';
+import { normalizeDisplayName, normalizeHandle, type DisplayName, type Handle } from '../../domain/profile.js';
+import { InvalidEmailError, normalizeEmail, type Email, type User } from '../../domain/user.js';
 import { USER_REPOSITORY, type UserRepository } from '../ports/user-repository.port.js';
 import {
   MAX_PUBLIC_PROFILES,
@@ -25,13 +25,39 @@ export class UsersFacadeService implements UsersFacade {
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
   ) {}
 
-  async create({ email, handle, displayName }: CreateUserInput): Promise<UserAccount> {
+  async create(input: CreateUserInput): Promise<UserAccount> {
     // Validation first, all of it: nothing is stored for invalid input.
-    const user = {
-      email: normalizeEmail(email),
-      profile: { handle: normalizeHandle(handle), displayName: normalizeDisplayName(displayName) },
-    };
-    return toAccount(await this.users.add({ id: this.ids.next(), ...user }));
+    const { email, handle, displayName } = canonical(input);
+    return toAccount(await this.users.add({ id: this.ids.next(), email, profile: { handle, displayName } }));
+  }
+
+  normalizeNewAccount(input: CreateUserInput): CreateUserInput {
+    const { email, handle, displayName } = canonical(input);
+    return { email, handle, displayName };
+  }
+
+  canonicalEmail(email: string): string | null {
+    try {
+      return normalizeEmail(email);
+    } catch (error) {
+      if (error instanceof InvalidEmailError) return null;
+      throw error;
+    }
+  }
+
+  async getByEmail(email: string): Promise<UserAccount | null> {
+    const canonicalEmail = this.canonicalEmail(email);
+    if (canonicalEmail === null) return null;
+    const user = await this.users.findByEmail(canonicalEmail as Email);
+    return user === null ? null : toAccount(user);
+  }
+
+  async isHandleAvailable(handle: string): Promise<boolean> {
+    return (await this.users.findByHandle(normalizeHandle(handle))) === null;
+  }
+
+  markEmailVerified(id: string, at: Date): Promise<boolean> {
+    return this.users.markEmailVerified(id, at);
   }
 
   async getById(id: string): Promise<UserAccount | null> {
@@ -56,6 +82,11 @@ export class UsersFacadeService implements UsersFacade {
     const { whoCanMessage, whoCanInvite, presenceVisibility } = effectivePrivacy(user.privacy);
     return { whoCanMessage, whoCanInvite, presenceVisibility };
   }
+}
+
+/** The canonical fields of a new account, checked in the order e-mail, handle, display name. */
+function canonical({ email, handle, displayName }: CreateUserInput): { email: Email; handle: Handle; displayName: DisplayName } {
+  return { email: normalizeEmail(email), handle: normalizeHandle(handle), displayName: normalizeDisplayName(displayName) };
 }
 
 function toAccount({ id, email, role, status, emailVerifiedAt, createdAt, profile }: User): UserAccount {

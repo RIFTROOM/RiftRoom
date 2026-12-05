@@ -50,6 +50,14 @@ export interface NewUser {
 export const EMAIL_MAX_LENGTH = 254;
 
 /**
+ * Characters an address may not contain: whitespace and controls, and the separators and quoting characters of
+ * address lists and headers (`,` `;` `<` `>` `(` `)` `[` `]` `"` `\` `:`). RFC 5322 admits some of them inside a
+ * quoted local part, but no real mailbox needs them, and a mailer could read `a@b.test,c@d.test` as two
+ * recipients (Stage 6.3 sends mail to the address).
+ */
+const FORBIDDEN_IN_EMAIL = /[\s\p{Cc},;<>()[\]"\\:]/u;
+
+/**
  * The canonical form of an e-mail address: surrounding whitespace removed, lower-case, so that
  * `Ann@Example.com` and `ann@example.com` are one account. Only a sanity check of the shape — whether the
  * address is real is proven by e-mail verification (Stage 6.3), not here.
@@ -62,7 +70,7 @@ export function normalizeEmail(raw: string): Email {
     at > 0 &&
     at === email.lastIndexOf('@') &&
     at < email.length - 1 &&
-    !/\s/.test(email);
+    !FORBIDDEN_IN_EMAIL.test(email);
   if (!valid) throw new InvalidEmailError();
   return email as Email;
 }

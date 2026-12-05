@@ -70,8 +70,9 @@ model User {
   profile         Profile?
   privacy         Privacy?
   /// Back-relations of the auth foreign keys (auth.prisma) — required by Prisma, never navigated (B6).
-  fk_auth_credential Credential?
-  fk_auth_sessions   Session[]
+  fk_auth_credential   Credential?
+  fk_auth_sessions     Session[]
+  fk_auth_email_tokens EmailToken[]
 
   @@map("users")
   @@schema("users")

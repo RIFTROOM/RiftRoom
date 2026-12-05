@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Machine-readable error codes of the RIFTROOM API. Clients branch on the code, never on the message.
- * Platform-level codes only (Stage 5.4): business modules add their own codes with their endpoints.
+ * Platform-level codes (Stage 5.4), then the codes business modules add with their endpoints.
  */
 export const ErrorCodeSchema = z.enum([
   'BAD_REQUEST',
@@ -15,6 +15,14 @@ export const ErrorCodeSchema = z.enum([
   'RATE_LIMITED',
   'INTERNAL',
   'SERVICE_UNAVAILABLE',
+  // Registration and e-mail verification (Stage 6.3). None of them tells whether an e-mail address has an account.
+  'INVALID_EMAIL',
+  'INVALID_HANDLE',
+  'INVALID_DISPLAY_NAME',
+  'INVALID_PASSWORD',
+  'PASSWORD_TOO_COMMON',
+  'HANDLE_TAKEN',
+  'INVALID_VERIFICATION_TOKEN',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
