@@ -29,7 +29,7 @@ Backend реєстрації, підтвердження адреси однор
 | `RIFTROOM_PUBLIC_WEB_ORIGIN` | лише з `enabled` | точний origin web-застосунку без шляху; `https://…`, `http://` — лише для loopback |
 
 - **Безпечний opt-in.** За замовчуванням (`disabled`) `AppModule.forRoot` не імпортує `AuthHttpModule`: не створюються ні Prisma, ні Redis, ні пошта; API, `/api/health`, readiness (`inactive`) і демо-старт — як до Stage 6.3. Перевіряється тестом `api-without-database.http.test.ts` і кроком `database.yml` зі справжнім процесом.
-- `enabled` без налаштувань — **fail fast**: старт зупиняється з `ApiConfigError`, яка називає ключі, але не значення (крок `database.yml`).
+- `enabled` без налаштувань — **fail fast**: старт зупиняється з `ApiConfigError`, яка називає ключі, але не значення: `main.ts` пише один запис `api.config_invalid` (`problems: [{ key, requirement }]`) і завершує процес з кодом 1, порт не відкривається (`platform/observability/startup-failure.ts`; інші помилки старту — фіксований `api.start_failed` без тексту помилки). Перевіряє крок `database.yml` на справжньому процесі.
 - Значення жодної змінної не логуються.
 
 Локально (лише синтетична пошта в Mailpit з `infrastructure/docker/compose.dev.yml`; Docker на цьому Mac не використовується — справжні контейнери лише в CI):

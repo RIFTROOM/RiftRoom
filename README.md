@@ -247,7 +247,7 @@ Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only wi
 | `RIFTROOM_MAIL_FROM` | `no-reply@riftroom.test` or `RiftRoom <no-reply@riftroom.test>` |
 | `RIFTROOM_PUBLIC_WEB_ORIGIN` | exact origin of the web app for links in mails; `https://`, or `http://` for a loopback host |
 
-A missing or invalid value stops the start with an `ApiConfigError` naming the keys, never the values.
+A missing or invalid value stops the start (exit code 1, no port opened) with one log record `api.config_invalid` naming the keys and their requirements, never the values.
 
 ### HTTP layer
 

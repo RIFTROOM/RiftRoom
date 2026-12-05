@@ -76,10 +76,17 @@ async function startApi(env: { redisUrl: string; smtpUrl: string; ready?: boolea
   await app.listen(0, '127.0.0.1');
   apps.push(app);
   const url = await app.getUrl();
-  if (env.ready !== false) {
-    await expect.poll(async () => (await fetch(`${url}/api/health/ready`)).status, { timeout: 15_000, interval: 100 }).toBe(200);
-  }
+  if (env.ready !== false) await untilReady(url);
   return { app, url };
+}
+
+/** Waits until readiness answers 200 (expect.poll works only inside a test, this runs in beforeAll). */
+async function untilReady(url: string): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while ((await fetch(`${url}/api/health/ready`)).status !== 200) {
+    if (Date.now() > deadline) throw new Error('the API did not become ready within 15 s');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 /** A TCP server that accepts SMTP connections and never says a word: a stuck mail server. */
