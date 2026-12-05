@@ -12,6 +12,8 @@ import { configureApp } from '../../src/app.setup.js';
 import { EMAIL_TOKEN_REPOSITORY, type EmailTokenRepository } from '../../src/modules/auth/application/ports/email-token-repository.port.js';
 import { EMAIL_TOKEN_TTL_MS } from '../../src/modules/auth/domain/email-token.js';
 import { MAIL_EVENTS, VERIFICATION_MAIL_POLICY, VerificationMailOutbox } from '../../src/modules/auth/infrastructure/mail/verification-mail-outbox.js';
+import { RedisLoginBackoff } from '../../src/modules/auth/infrastructure/redis/redis-login-backoff.js';
+import { rateLimitKey } from '../../src/modules/auth/infrastructure/redis/redis-rate-limiter.js';
 import { emailTokenLockKey } from '../../src/modules/auth/infrastructure/persistence/prisma-email-token.repository.js';
 import { describeEmailTokenRepositoryContract } from '../../src/modules/auth/tests/email-token-repository.contract.js';
 import { USERS_FACADE, type UsersFacade } from '../../src/modules/users/index.js';
@@ -121,11 +123,16 @@ afterAll(async () => {
 });
 
 let client = 0;
-async function post(base: string, path: string, body: unknown, ip?: string) {
+async function post(base: string, path: string, body: unknown, ip?: string, cookie?: string) {
   client += 1;
   const response = await fetch(`${base}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', 'x-forwarded-for': ip ?? `10.1.${Math.floor(client / 250)}.${(client % 250) + 1}` },
+    headers: {
+      'content-type': 'application/json',
+      'sec-fetch-site': 'same-origin',
+      'x-forwarded-for': ip ?? `10.1.${Math.floor(client / 250)}.${(client % 250) + 1}`,
+      ...(cookie === undefined ? {} : { cookie }),
+    },
     body: JSON.stringify(body),
   });
   return { status: response.status, text: await response.text(), headers: response.headers };
@@ -501,5 +508,79 @@ describe('one account, concurrent requests: serialised by the token lock, in a d
     const second = await tokenFromMail(email, 2);
     expect(sha256(second)).toBe(current!.hash);
     expect((await post(api, AUTH_ROUTES.verifyEmail, { token: second })).status).toBe(200);
+  });
+});
+
+describe('sign-in and sign-out over PostgreSQL and Redis', () => {
+  it('uses only an HttpOnly cookie and revokes the presented session, not the other sessions', async () => {
+    const { email, token: verification } = await registered('login.session');
+    const request = { email, password: PASSWORD };
+    const limited = await post(api, AUTH_ROUTES.login, request);
+    expect(limited.status).toBe(200);
+    expect(JSON.parse(limited.text)).toEqual({ status: 'verification_required' });
+    const setCookie = limited.headers.get('set-cookie')!;
+    expect(setCookie).toMatch(/^__Host-rr_session=[A-Za-z0-9_-]{43};/);
+    expect(setCookie).toContain('HttpOnly; Secure; SameSite=Lax');
+    expect(setCookie).not.toContain('Domain=');
+    const first = setCookie.split(';')[0]!;
+    const firstToken = first.slice('__Host-rr_session='.length);
+    expect((await post(api, AUTH_ROUTES.verifyEmail, { token: verification })).status).toBe(200);
+
+    const verified = await post(api, AUTH_ROUTES.login, request);
+    expect(verified.status).toBe(200);
+    expect(JSON.parse(verified.text)).toEqual({ status: 'authenticated' });
+    const secondToken = verified.headers.get('set-cookie')!.split(';')[0]!.slice('__Host-rr_session='.length);
+    expect(secondToken).not.toBe(firstToken);
+
+    const unavailable = await post(apiWithoutRedis, AUTH_ROUTES.logout, {}, undefined, first);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get('set-cookie')).toBeNull();
+
+    const logout = await post(api, AUTH_ROUTES.logout, {}, undefined, first);
+    expect(logout.status).toBe(204);
+    expect(logout.text).toBe('');
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
+    const sessions = await sql!.$queryRaw<{ hash: string; revoked: boolean }[]>`
+      SELECT token_hash AS hash, revoked_at IS NOT NULL AS revoked
+      FROM auth.sessions WHERE token_hash IN (${sha256(firstToken)}, ${sha256(secondToken)})`;
+    expect(sessions).toHaveLength(2);
+    expect(sessions).toContainEqual({ hash: sha256(firstToken), revoked: true });
+    expect(sessions).toContainEqual({ hash: sha256(secondToken), revoked: false });
+    expect(await redis!.get(`session:${sha256(firstToken)}`)).toBe('revoked');
+    expect((await post(api, AUTH_ROUTES.logout, {}, undefined, first)).status).toBe(204);
+    expect((await post(api, AUTH_ROUTES.logout, {})).status).toBe(204);
+    expect(logs.join('\n')).not.toContain(firstToken);
+    expect(logs.join('\n')).not.toContain(secondToken);
+  });
+
+  it('returns the same wrong-credentials response and keeps cooldown state without raw email or IP', async () => {
+    const { email } = await registered('login.cooldown');
+    const peer = '198.51.100.44';
+    const unknown = await post(api, AUTH_ROUTES.login, { email: 'missing.user@example.test', password: PASSWORD }, peer);
+    expect(unknown.status).toBe(401);
+    expect(unknown.headers.get('set-cookie')).toBeNull();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const wrong = await post(api, AUTH_ROUTES.login, { email, password: 'incorrect test password' }, peer);
+      expect(wrong.status).toBe(401);
+      expect(wrong.text).toBe(unknown.text);
+      expect(wrong.headers.get('set-cookie')).toBeNull();
+    }
+    const subject = JSON.stringify([email, peer]);
+    const failures = rateLimitKey('login-failures', subject);
+    expect(await redis!.get(failures)).toBe('3');
+    expect(await redis!.ttl(failures)).toBeGreaterThan(0);
+    // Exercise atomic escalation directly rather than racing the first, one-second HTTP cooldown.
+    const backoff = main!.get(RedisLoginBackoff);
+    await Promise.all(Array.from({ length: 6 }, () => backoff.failed(subject)));
+    expect(await redis!.get(failures)).toBe('9');
+    expect(await backoff.remaining(subject)).toBeGreaterThan(30);
+    const throttled = await post(api, AUTH_ROUTES.login, { email, password: PASSWORD }, peer);
+    expect(throttled.status).toBe(429);
+    expect(Number(throttled.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(throttled.headers.get('set-cookie')).toBeNull();
+    const keys = await redis!.keys('ratelimit:login-*');
+    expect(keys.join(' ')).not.toContain(email);
+    expect(keys.join(' ')).not.toContain(peer);
+    expect((await post(apiWithoutRedis, AUTH_ROUTES.login, { email, password: PASSWORD })).status).toBe(503);
   });
 });

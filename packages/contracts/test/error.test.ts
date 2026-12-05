@@ -17,7 +17,7 @@ describe('ApiErrorSchema', () => {
     expect(ApiErrorSchema.safeParse({ error: { code: 'INTERNAL', message: 'x' }, statusCode: 500 }).success).toBe(false);
   });
 
-  it('lists the platform codes, then the registration codes (Stage 6.3)', () => {
+  it('lists the platform and authentication codes', () => {
     expect(ErrorCodeSchema.options).toEqual([
       'BAD_REQUEST',
       'UNAUTHENTICATED',
@@ -36,6 +36,7 @@ describe('ApiErrorSchema', () => {
       'PASSWORD_TOO_COMMON',
       'HANDLE_TAKEN',
       'INVALID_VERIFICATION_TOKEN',
+      'INVALID_CREDENTIALS',
     ]);
   });
 });

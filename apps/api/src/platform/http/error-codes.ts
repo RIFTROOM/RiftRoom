@@ -20,6 +20,7 @@ export const ERRORS: Readonly<Record<ErrorCode, { readonly status: number; reado
   INVALID_PASSWORD: { status: HttpStatus.BAD_REQUEST, message: 'The password does not meet the requirements.' },
   PASSWORD_TOO_COMMON: { status: HttpStatus.BAD_REQUEST, message: 'The password is too common. Choose another one.' },
   HANDLE_TAKEN: { status: HttpStatus.CONFLICT, message: 'The handle is taken.' },
+  INVALID_CREDENTIALS: { status: HttpStatus.UNAUTHORIZED, message: 'The e-mail or password is incorrect.' },
   INVALID_VERIFICATION_TOKEN: { status: HttpStatus.BAD_REQUEST, message: 'The link is invalid or has expired.' },
 };
 

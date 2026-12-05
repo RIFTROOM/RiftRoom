@@ -9,8 +9,10 @@ import { z } from 'zod';
  * e-mail address already has an account — the address owner learns the outcome from the mail, nobody else.
  */
 
-/** Routes under the API prefix. All three are POST with `Content-Type: application/json`. */
+/** Routes under the API prefix. All are POST with `Content-Type: application/json`. */
 export const AUTH_ROUTES = Object.freeze({
+  login: '/api/auth/login',
+  logout: '/api/auth/logout',
   register: '/api/auth/register',
   resendVerification: '/api/auth/email/resend',
   verifyEmail: '/api/auth/email/verify',
@@ -48,3 +50,17 @@ export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequestSchema>;
 /** 200 of verify — also for a repeated request with a token that was already used (idempotent). */
 export const VerifyEmailResponseSchema = z.object({ status: z.literal('verified') }).strict();
 export type VerifyEmailResponse = z.infer<typeof VerifyEmailResponseSchema>;
+
+/** Sign-in uses the stored password, not the policy for choosing a new one. */
+export const LoginRequestSchema = z.object({
+  email: z.string().max(320),
+  password: z.string().max(1024),
+}).strict();
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const LoginResponseSchema = z.object({
+  status: z.enum(['authenticated', 'verification_required']),
+}).strict();
+export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+
+export const LogoutRequestSchema = z.strictObject({});

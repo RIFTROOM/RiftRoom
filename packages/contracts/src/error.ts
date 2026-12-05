@@ -23,6 +23,7 @@ export const ErrorCodeSchema = z.enum([
   'PASSWORD_TOO_COMMON',
   'HANDLE_TAKEN',
   'INVALID_VERIFICATION_TOKEN',
+  'INVALID_CREDENTIALS',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
