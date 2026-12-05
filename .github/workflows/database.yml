@@ -142,7 +142,7 @@ jobs:
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-2.txt"
           # Same rows, same timestamps: no migration was applied a second time.
           diff "$RUNNER_TEMP/migrations-1.txt" "$RUNNER_TEMP/migrations-2.txt"
-          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 5
+          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 6
 
       - name: prisma migrate status, and no drift between the database and prisma/schema
         working-directory: apps/api
