@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const DEFAULT_API_PORT = 3000;
 
 const PORT_REQUIREMENT = 'must be an integer from 1 to 65535';
+const AUTH_HTTP_PRODUCTION_REQUIREMENT = 'must be disabled in production until verified credential ownership is supported';
 const AUTH_HTTP_REQUIREMENT = 'must be enabled or disabled';
 const ORIGINS_REQUIREMENT =
   'must be a comma-separated list of origins such as https://riftroom.example or http://localhost:5173 (http or https, no path)';
@@ -30,7 +31,7 @@ const blankToUndefined = (value: unknown) => (typeof value === 'string' && value
  * - `RIFTROOM_ALLOWED_ORIGINS` — the strict Origin allowlist for state-changing requests (SECURITY §4),
  *   comma-separated exact origins. Unset means none: a state-changing request then passes only without
  *   an Origin header and with `Sec-Fetch-Site: same-origin`.
- * - `RIFTROOM_AUTH_HTTP` — `enabled` turns on the auth endpoints (Stage 6.3: registration and e-mail verification),
+ * - `RIFTROOM_AUTH_HTTP` — `enabled` turns on the auth endpoints for local testing (Stage 6.3–6.4),
  *   which activate PostgreSQL, Redis and mail and so require DATABASE_URL, REDIS_URL and the mail settings
  *   (platform/config/mail-config.ts). Default `disabled`: the API, /api/health and the demo start with none of them.
  */
@@ -53,6 +54,7 @@ export const ApiEnvSchema = z.object({
       .optional()
       .transform((origins) => origins ?? []),
   ),
+  NODE_ENV: z.string().optional(),
   RIFTROOM_AUTH_HTTP: z.preprocess(blankToUndefined, z.enum(['enabled', 'disabled'], { error: AUTH_HTTP_REQUIREMENT }).default('disabled')),
 });
 
@@ -85,6 +87,9 @@ export function loadApiConfig(env: Readonly<Record<string, string | undefined>>)
     // Only the variable name: an issue inside RIFTROOM_ALLOWED_ORIGINS has the list index in its path.
     const problems = result.error.issues.map((issue) => ({ key: String(issue.path[0]), requirement: issue.message }));
     throw new ApiConfigError([...new Map(problems.map((problem) => [problem.key, problem])).values()]);
+  }
+  if (result.data.RIFTROOM_AUTH_HTTP === 'enabled' && result.data.NODE_ENV === 'production') {
+    throw new ApiConfigError([{ key: 'RIFTROOM_AUTH_HTTP', requirement: AUTH_HTTP_PRODUCTION_REQUIREMENT }]);
   }
   return Object.freeze({
     port: result.data.RIFTROOM_API_PORT,

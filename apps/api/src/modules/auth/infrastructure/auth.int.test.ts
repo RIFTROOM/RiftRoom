@@ -113,9 +113,10 @@ const sha256 = (token: string) => createHash('sha256').update(token).digest('hex
 const me = (token: string) => fetch(`${baseUrl}/api/auth-test/me`, { headers: { Cookie: `${COOKIE}=${token}` } });
 
 let counter = 0;
-async function newUser(): Promise<string> {
+async function newUser({ verified = true }: { verified?: boolean } = {}): Promise<string> {
   counter += 1;
   const account = await users().create({ email: `user${counter}-${randomUUIDv7()}@example.test`, handle: `user_${counter}_${Date.now()}`, displayName: 'Тест' });
+  if (verified) await users().markEmailVerified(account.id, clock.now());
   return account.id;
 }
 
@@ -189,6 +190,14 @@ describe('sessions on PostgreSQL 18 + Redis 8', () => {
     expect(await redis!.exists(`session:${sha256(token)}`)).toBe(1);
     expect(await redisDump()).not.toContain(token);
     expect(logLines.join('\n')).not.toContain(token);
+  });
+
+  it('a limited session never grants access to guarded routes while email is unverified', async () => {
+    const userId = await newUser({ verified: false });
+    const { token } = await sessions().start(userId);
+    expect((await me(token)).status).toBe(401);
+    await users().markEmailVerified(userId, clock.now());
+    expect((await me(token)).status).toBe(200);
   });
 
   it('the cache entry lives at most 5 minutes', async () => {

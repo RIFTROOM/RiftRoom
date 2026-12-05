@@ -1,5 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionsService } from '../application/sessions.service.js';
 import {
   SESSION_ABSOLUTE_LIFETIME_MS,
@@ -251,5 +251,24 @@ describe('SessionsService.revoke / revokeUserSessions', () => {
     expect(await service.validate(other.token)).not.toBeNull();
     expect(await service.revokeUserSessions(userId, { exceptSessionId: keep.sessionId })).toBe(0);
     expect(await service.revokeUserSessions(userId)).toBe(1);
+  });
+});
+
+
+describe('SessionsService.revokeToken', () => {
+  it('persists revocation on retry even when a cache marker from an earlier attempt exists', async () => {
+    const userId = users.add();
+    const { token, sessionId } = await service.start(userId);
+    const other = await service.start(userId);
+    const save = vi.spyOn(repository, 'markRevoked').mockRejectedValueOnce(new Error('temporary write failure'));
+    await expect(service.revokeToken(token)).rejects.toThrow();
+    expect(await service.validate(token)).toBeNull();
+    expect(rowOf(sessionId).revokedAt).toBeNull();
+    await service.revokeToken(token);
+    expect(rowOf(sessionId).revokedAt).toEqual(clock.now());
+    expect(rowOf(other.sessionId).revokedAt).toBeNull();
+    expect(save).toHaveBeenCalledTimes(2);
+    await service.revokeToken(token);
+    expect(save).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AcceptedResponseSchema,
   AUTH_ROUTES,
+  LoginRequestSchema,
+  LoginResponseSchema,
+  LogoutRequestSchema,
   RegisterRequestSchema,
   ResendVerificationRequestSchema,
   VERIFY_EMAIL_PAGE,
@@ -39,10 +42,27 @@ describe('registration contract (Stage 6.3)', () => {
 
   it('routes and the verification page', () => {
     expect(AUTH_ROUTES).toEqual({
+      login: '/api/auth/login',
+      logout: '/api/auth/logout',
       register: '/api/auth/register',
       resendVerification: '/api/auth/email/resend',
       verifyEmail: '/api/auth/email/verify',
     });
     expect(VERIFY_EMAIL_PAGE).toBe('/verify-email');
+  });
+});
+
+
+describe('login and logout contracts', () => {
+  it('bounds input, without using the password rules for a newly chosen password', () => {
+    expect(LoginRequestSchema.safeParse({ email: 'a@example.test', password: 'old' }).success).toBe(true);
+    expect(LoginRequestSchema.safeParse({ email: 'a@example.test', password: 'x'.repeat(1025) }).success).toBe(false);
+  });
+
+  it('does not hand a token to JavaScript and only accepts an empty logout body', () => {
+    expect(LoginResponseSchema.safeParse({ status: 'verification_required' }).success).toBe(true);
+    expect(LoginResponseSchema.safeParse({ status: 'authenticated', token: 'synthetic' }).success).toBe(false);
+    expect(LogoutRequestSchema.safeParse({}).success).toBe(true);
+    expect(LogoutRequestSchema.safeParse({ userId: 'other' }).success).toBe(false);
   });
 });

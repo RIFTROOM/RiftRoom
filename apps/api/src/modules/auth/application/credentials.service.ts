@@ -7,6 +7,8 @@ import { USER_DIRECTORY, type UserDirectory } from './ports/user-directory.port.
 
 /** Hashed once per process, never stored: the stand-in a missing credential is verified against. */
 const TIMING_STAND_IN = 'riftroom timing stand-in, matches no account' as Password;
+/** Runs a normally shaped lookup for an unknown account too; never use any hash returned for this placeholder. */
+const MISSING_USER_LOOKUP = '00000000-0000-7000-8000-000000000000';
 
 /**
  * Credentials (SECURITY §2): Argon2id hashes of passwords. Used by registration, sign-in and password reset
@@ -39,20 +41,27 @@ export class CredentialsService {
    * hash), so the time taken does not tell whether the account has a password (SECURITY §2). A hash made with
    * older parameters is replaced after a successful check.
    */
-  async verifyPassword(userId: string, password: string): Promise<boolean> {
-    const stored = await this.credentials.findHash(userId);
+  async verifyPassword(userId: string | null, password: string): Promise<boolean> {
+    const lookup = await this.credentials.findHash(userId ?? MISSING_USER_LOOKUP);
+    const stored = userId === null ? null : lookup;
+    // All paths share cold-start work; subsequent attempts each verify one hash.
+    const dummyHash = await this.standInHash();
     const candidate = policyConforming(password);
     if (stored === null || candidate === null) {
-      await this.hasher.verify(await this.standInHash(), candidate ?? TIMING_STAND_IN);
+      await this.hasher.verify(dummyHash, candidate ?? TIMING_STAND_IN);
       return false;
     }
     const matches = await this.hasher.verify(stored, candidate);
-    if (matches && this.hasher.needsRehash(stored)) await this.credentials.save(userId, await this.hasher.hash(candidate));
+    if (matches && userId !== null && this.hasher.needsRehash(stored)) await this.credentials.save(userId, await this.hasher.hash(candidate));
     return matches;
   }
 
   private standInHash(): Promise<string> {
-    this.standIn ??= this.hasher.hash(TIMING_STAND_IN);
+    this.standIn ??= this.hasher.hash(TIMING_STAND_IN).catch((error: unknown) => {
+      // A full Argon2id queue is temporary; a failed first calculation must not poison later logins.
+      this.standIn = undefined;
+      throw error;
+    });
     return this.standIn;
   }
 }
