@@ -279,7 +279,7 @@ modules/rooms/
 |---|---|---|
 | **Фасад** (синхронно, через порт споживача) | потрібна відповідь зараз | `rooms` перевіряє `SocialGraphPort.isBlockedEitherWay` перед запрошенням |
 | **Доменна подія** (in-process, **після коміту**) | побічна реакція, яка не повинна блокувати | `MessageCreated` → `notifications` |
-| **BullMQ job** | відкладені, повторювані, довгі дії, що мають пережити рестарт | кінець треку в кімнаті, листи auth, доставка сповіщень |
+| **BullMQ job** | відкладені, повторювані, довгі дії, що мають пережити рестарт | кінець треку в кімнаті, листи auth, доставка сповіщень. *Stage 6.3:* лист верифікації — фонова доставка в процесі з повторами без BullMQ (job тримав би токен у Redis); втрачений лист відновлюється через resend — [AUTH_REGISTRATION.md §9](implementation/AUTH_REGISTRATION.md#9-конфлікти-документів-і-прийняті-рішення) |
 
 Заборонено: імпорт репозиторіїв, сервісів, Prisma-моделей чи внутрішніх файлів іншого модуля; запити до чужих таблиць; спільні таблиці.
 
@@ -308,6 +308,7 @@ music ──▶ —
 | `database` | `PrismaService` (`@prisma/adapter-pg`), CLS-транзакції; доступний лише `modules/*/infrastructure/**` |
 | `redis` | ioredis-клієнти за ролями, завантаження Lua-скриптів |
 | `queue` | BullMQ-з'єднання й реєстрація черг |
+| `mail` | SMTP-транспорт (`nodemailer`, B8) з таймаутами, без доступу до файлів і URL; лише локальний SMTP до A-6. Активується явно з `modules/*/infrastructure` (Stage 6.3) |
 | `realtime` | Socket.IO-сервер, Redis-adapter, автентифікація handshake через порт `SessionValidator` (реалізує модуль auth), приєднання до `user:{id}` і `session:{id}` |
 | `http` | префікс `/api`, Helmet, ліміти тіла, Origin-guard, глобальний фільтр помилок |
 | `observability` | pino (redact), Sentry |
