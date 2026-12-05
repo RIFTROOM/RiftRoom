@@ -15,7 +15,7 @@ const nest = vi.hoisted(() => {
     enableShutdownHooks: vi.fn(),
     listen: vi.fn(async () => undefined),
   };
-  return { app, create: vi.fn(async () => app) };
+  return { app, create: vi.fn(async (): Promise<typeof app> => app) };
 });
 
 vi.mock('@nestjs/core', async (importOriginal) => ({
@@ -56,7 +56,7 @@ describe('API start-up (src/main.ts)', () => {
     expect(nest.create).toHaveBeenCalledTimes(1);
     expect(nest.app.setGlobalPrefix).toHaveBeenCalledWith('api');
     // Structured logging (Stage 5.1b): Nest's own messages through Pino, plus the request middleware.
-    expect(nest.create).toHaveBeenCalledWith(expect.anything(), { logger: expect.objectContaining({ log: expect.any(Function) }) });
+    expect(nest.create).toHaveBeenCalledWith(expect.anything(), { logger: expect.objectContaining({ log: expect.any(Function) }), abortOnError: false });
     expect(nest.app.use).toHaveBeenCalledWith(expect.any(Function));
     // platform/http (Stage 5.4): body limits and the global error filter.
     expect(nest.app.useBodyParser).toHaveBeenCalledWith('json', { limit: '1mb' });
@@ -68,6 +68,20 @@ describe('API start-up (src/main.ts)', () => {
 
     await expect(import('../src/main.js')).rejects.toThrow(expect.objectContaining({ name: 'ApiConfigError' }));
     expect(nest.create).not.toHaveBeenCalled();
+  });
+
+  it('a configuration error while the application is created (an activated module) exits with 1, no port opened', async () => {
+    vi.stubEnv('RIFTROOM_AUTH_HTTP', 'enabled');
+    const { ApiConfigError } = await import('../src/platform/config/api-config.js');
+    nest.create.mockRejectedValueOnce(new ApiConfigError([{ key: 'RIFTROOM_SMTP_URL', requirement: 'is required' }]));
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    try {
+      await import('../src/main.js');
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+      expect(nest.app.listen).not.toHaveBeenCalled();
+    } finally {
+      exit.mockRestore();
+    }
   });
 
   it('without RIFTROOM_API_PORT listens on the default 3000', async () => {

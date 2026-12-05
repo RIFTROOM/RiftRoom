@@ -9,8 +9,8 @@ import { promisify } from 'node:util';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 
 /*
- * Testcontainers preset for integration tests (Stage 5.5): throw-away PostgreSQL 18 and Redis containers
- * per test file, started from the same pinned images as infrastructure/docker/compose.dev.yml (a unit test
+ * Testcontainers preset for integration tests (Stage 5.5): throw-away PostgreSQL 18, Redis and — since Stage
+ * 6.3 — Mailpit containers per test file, started from the same pinned images as infrastructure/docker/compose.dev.yml (a unit test
  * keeps the two in step: test/containers-preset.test.ts).
  *
  * - Isolation: every container is new and empty; its data lives on tmpfs (no Docker volume is created),
@@ -24,6 +24,8 @@ import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainer
 export const POSTGRES_IMAGE =
   'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 export const REDIS_IMAGE = 'redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed';
+/** The local mail catcher of compose.dev.yml (Stage 6.3): synthetic mail only, nothing leaves the machine. */
+export const MAILPIT_IMAGE = 'axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d';
 /** As in compose.dev.yml (ARCHITECTURE): AOF with fsync every second, and noeviction. */
 export const REDIS_COMMAND = ['redis-server', '--appendonly', 'yes', '--appendfsync', 'everysec', '--maxmemory-policy', 'noeviction'];
 
@@ -34,6 +36,8 @@ const POSTGRES_USER = 'riftroom';
 const POSTGRES_DB = 'riftroom';
 const POSTGRES_PORT = 5432;
 const REDIS_PORT = 6379;
+const MAILPIT_SMTP_PORT = 1025;
+const MAILPIT_HTTP_PORT = 8025;
 /** First start on a fresh runner pulls the image; later starts take a few seconds. */
 const STARTUP_TIMEOUT_MS = 180_000;
 const MIGRATE_TIMEOUT_MS = 120_000;
@@ -170,6 +174,40 @@ export async function startRedis(): Promise<TestRedis> {
   const host = container.getHost();
   const port = container.getMappedPort(REDIS_PORT);
   return { url: `redis://${host}:${port}`, host, port, stop: stopper(container) };
+}
+
+export interface TestMailpit {
+  /** `smtp://<host>:<port>` — what RIFTROOM_SMTP_URL takes. No credentials. */
+  readonly smtpUrl: string;
+  /** Base URL of Mailpit's HTTP API (`/api/v1/…`). */
+  readonly apiUrl: string;
+  stop(): Promise<void>;
+}
+
+/**
+ * A fresh Mailpit (SMTP + HTTP API), empty, its data on tmpfs. The SMTP URL must point at a loopback host (the API
+ * accepts no other mail server, platform/config/mail-config.ts); on a local Docker the mapped host is `localhost`.
+ */
+export async function startMailpit(): Promise<TestMailpit> {
+  const container = await new GenericContainer(MAILPIT_IMAGE)
+    .withLabels(CONTAINER_LABELS)
+    .withExposedPorts(MAILPIT_SMTP_PORT, MAILPIT_HTTP_PORT)
+    .withTmpFs({ '/tmp': 'rw' })
+    .withHealthCheck({ test: ['CMD', '/mailpit', 'readyz'], interval: 1_000, timeout: 3_000, retries: 60 })
+    .withWaitStrategy(Wait.forHealthCheck())
+    .withStartupTimeout(STARTUP_TIMEOUT_MS)
+    .start();
+  const host = container.getHost();
+  const stop = stopper(container);
+  if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
+    await stop();
+    throw new Error('Mailpit is not reachable on a loopback address; the API accepts only a local mail server');
+  }
+  return {
+    smtpUrl: `smtp://${host}:${container.getMappedPort(MAILPIT_SMTP_PORT)}`,
+    apiUrl: `http://${host}:${container.getMappedPort(MAILPIT_HTTP_PORT)}`,
+    stop,
+  };
 }
 
 function postgresOf(container: StartedTestContainer, password: string): TestPostgres {

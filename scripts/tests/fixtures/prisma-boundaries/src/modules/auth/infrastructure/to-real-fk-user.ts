@@ -4,3 +4,4 @@ declare const prisma: any;
 
 export const sessionOwners = () => prisma.session.findMany({ include: { fk_user: true } });
 export const credentialOwner = (userId: string) => prisma.credential.findUnique({ where: { userId }, select: { fk_user: true } });
+export const tokenOwner = (tokenHash: string) => prisma.emailToken.findUnique({ where: { tokenHash }, include: { fk_user: true } });

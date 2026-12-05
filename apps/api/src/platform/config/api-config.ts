@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const DEFAULT_API_PORT = 3000;
 
 const PORT_REQUIREMENT = 'must be an integer from 1 to 65535';
+const AUTH_HTTP_REQUIREMENT = 'must be enabled or disabled';
 const ORIGINS_REQUIREMENT =
   'must be a comma-separated list of origins such as https://riftroom.example or http://localhost:5173 (http or https, no path)';
 
@@ -29,6 +30,9 @@ const blankToUndefined = (value: unknown) => (typeof value === 'string' && value
  * - `RIFTROOM_ALLOWED_ORIGINS` — the strict Origin allowlist for state-changing requests (SECURITY §4),
  *   comma-separated exact origins. Unset means none: a state-changing request then passes only without
  *   an Origin header and with `Sec-Fetch-Site: same-origin`.
+ * - `RIFTROOM_AUTH_HTTP` — `enabled` turns on the auth endpoints (Stage 6.3: registration and e-mail verification),
+ *   which activate PostgreSQL, Redis and mail and so require DATABASE_URL, REDIS_URL and the mail settings
+ *   (platform/config/mail-config.ts). Default `disabled`: the API, /api/health and the demo start with none of them.
  */
 export const ApiEnvSchema = z.object({
   RIFTROOM_API_PORT: z.preprocess(
@@ -49,6 +53,7 @@ export const ApiEnvSchema = z.object({
       .optional()
       .transform((origins) => origins ?? []),
   ),
+  RIFTROOM_AUTH_HTTP: z.preprocess(blankToUndefined, z.enum(['enabled', 'disabled'], { error: AUTH_HTTP_REQUIREMENT }).default('disabled')),
 });
 
 /** Typed, validated API configuration. Read once at start-up, before the Nest application exists. */
@@ -56,6 +61,8 @@ export interface ApiConfig {
   readonly port: number;
   /** Exact origins allowed to send state-changing requests (platform/http Origin guard). */
   readonly allowedOrigins: readonly string[];
+  /** RIFTROOM_AUTH_HTTP=enabled: the auth endpoints and the stores they need are activated. */
+  readonly authHttp: boolean;
 }
 
 /**
@@ -82,5 +89,6 @@ export function loadApiConfig(env: Readonly<Record<string, string | undefined>>)
   return Object.freeze({
     port: result.data.RIFTROOM_API_PORT,
     allowedOrigins: Object.freeze([...new Set(result.data.RIFTROOM_ALLOWED_ORIGINS)]),
+    authHttp: result.data.RIFTROOM_AUTH_HTTP === 'enabled',
   });
 }

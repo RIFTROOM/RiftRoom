@@ -1,4 +1,4 @@
-// Proves that the API rules in .dependency-cruiser.cjs — the Prisma boundary (B5), the Redis boundary (B7), the
+// Proves that the API rules in .dependency-cruiser.cjs — the Prisma boundary (B5), the Redis boundary (B7), the mail boundary (B8), the
 // application npm allowlist (L5), the module graph (B3) and where another module's index may be imported (B2) — catch real violations and let the allowed imports through. npm rules need resolvable packages, so the fixture is copied to a temporary
 // directory and given a node_modules with empty stand-in packages (node_modules is never committed).
 import { after, test } from 'node:test';
@@ -21,6 +21,7 @@ const STAND_IN_PACKAGES = [
   '@nestjs-cls/transactional',
   'ioredis',
   'bullmq',
+  'nodemailer',
   '@nestjs/common',
   '@riftroom/contracts',
   'zod',
@@ -29,6 +30,8 @@ const RULE = 'api-prisma-only-in-database-or-infrastructure';
 const REDIS_CLIENT_RULE = 'api-redis-client-only-in-platform-or-adapters';
 const REDIS_MODULE_RULE = 'api-redis-module-only-from-redis-or-infrastructure';
 const L5 = 'api-application-npm-allowlist';
+const MAILER_RULE = 'api-mailer-only-in-platform-mail';
+const MAIL_MODULE_RULE = 'api-mail-module-only-from-mail-or-infrastructure';
 
 // realpath: on macOS tmpdir() is a symlink (/var -> /private/var), which dependency-cruiser rejects as baseDir.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'riftroom-api-arch-')));
@@ -138,4 +141,22 @@ test("another module's index.ts is imported only from infrastructure and <module
 test('application code may take only types (events) from another module (B2)', () => {
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/allowed-users-event-type.ts`), []);
   assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-users-index.ts`), [B2_APPLICATION]);
+});
+
+test('nodemailer outside platform/mail is rejected — also in a module adapter (B8; in application also L5)', () => {
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/to-nodemailer.ts`), [MAILER_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-nodemailer.ts`), [L5, MAILER_RULE].toSorted());
+  assert.deepEqual(rulesFrom(`${API}/platform/redis/to-nodemailer.ts`), [MAILER_RULE]);
+});
+
+test('platform/mail from the composition root, inbound or application code is rejected (B8, explicit activation)', () => {
+  assert.deepEqual(rulesFrom(`${API}/app-to-mail.module.ts`), [MAIL_MODULE_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/inbound/to-mail-module.ts`), [MAIL_MODULE_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-mail-transport.ts`), [MAIL_MODULE_RULE]);
+});
+
+test('platform/mail uses nodemailer; a module infrastructure adapter activates mail (B8)', () => {
+  assert.deepEqual(rulesFrom(`${API}/platform/mail/mail-transport.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/platform/mail/mail.module.ts`), []);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/infrastructure/rooms-mail.module.ts`), []);
 });

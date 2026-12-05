@@ -76,6 +76,8 @@ describe.each([
       WHERE contype = 'f' AND connamespace = 'auth'::regnamespace ORDER BY conname`;
     expect(rows).toEqual([
       { name: 'credentials_user_id_fkey', definition: `FOREIGN KEY (user_id) REFERENCES users.users(id) ${RESTRICT}` },
+      // Stage 6.3 (20261204120000_auth_email_tokens; tested in auth-email-tokens.int.test.ts).
+      { name: 'email_tokens_user_id_fkey', definition: `FOREIGN KEY (user_id) REFERENCES users.users(id) ${RESTRICT}` },
       { name: 'sessions_user_id_fkey', definition: `FOREIGN KEY (user_id) REFERENCES users.users(id) ${RESTRICT}` },
     ]);
   });

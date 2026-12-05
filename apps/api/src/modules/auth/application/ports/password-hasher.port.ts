@@ -15,3 +15,16 @@ export interface PasswordHasher {
   /** Whether `hash` was made with other parameters than the current ones (rehash after a successful verify). */
   needsRehash(hash: string): boolean;
 }
+
+/**
+ * The hasher is at capacity: too many hashes are running or waiting (Argon2id is memory- and CPU-heavy by design).
+ * The request is refused at once instead of queueing without bound — 503, try again later.
+ */
+export class PasswordHasherBusyError extends Error {
+  readonly code = 'AUTH_PASSWORD_HASHER_BUSY';
+
+  constructor() {
+    super('Password hashing is at capacity');
+    this.name = 'PasswordHasherBusyError';
+  }
+}

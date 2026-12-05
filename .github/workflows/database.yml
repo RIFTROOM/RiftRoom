@@ -5,7 +5,8 @@ name: Database (Prisma) and Redis
 # GitHub-hosted Linux runner: a fresh, throw-away compose project per run (the postgres and redis services
 # of infrastructure/docker/compose.dev.yml, the same pinned images as Stage 5.2), removed at the end.
 # A second job runs the integration tests on Testcontainers (Stage 5.5): every test file starts and removes
-# its own containers from the same pinned images.
+# its own containers from the same pinned images — PostgreSQL, Redis and, since Stage 6.3, Mailpit (synthetic mail
+# to a local catcher only; no external SMTP).
 # No `branches` filter on pull_request, so stacked PRs are covered too (ci.yml only runs for PRs into
 # main / dev / mvp).
 on:
@@ -120,15 +121,16 @@ jobs:
           grep -q '20261204000000_users_first_model' "$RUNNER_TEMP/deploy-1.log"
           grep -q '20261204100000_users_account_profile' "$RUNNER_TEMP/deploy-1.log"
           grep -q '20261204110000_auth_credentials_sessions' "$RUNNER_TEMP/deploy-1.log"
+          grep -q '20261204120000_auth_email_tokens' "$RUNNER_TEMP/deploy-1.log"
           grep -q 'All migrations have been successfully applied' "$RUNNER_TEMP/deploy-1.log"
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "4"
-          for table in users.users users.profiles users.privacy auth.credentials auth.sessions; do
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "5"
+          for table in users.users users.profiles users.privacy auth.credentials auth.sessions auth.email_tokens; do
             test "$(sql "SELECT to_regclass('${table}') IS NOT NULL")" = "t"
           done
           # auth refers to users.users through real foreign keys that never cascade (ON DELETE / UPDATE RESTRICT).
           test "$(sql "SELECT string_agg(conname || ':' || conrelid::regclass || '->' || confrelid::regclass || ':' || confdeltype::text || confupdtype::text, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'auth'::regnamespace")" \
-            = "credentials_user_id_fkey:auth.credentials->users.users:rr,sessions_user_id_fkey:auth.sessions->users.users:rr"
+            = "credentials_user_id_fkey:auth.credentials->users.users:rr,email_tokens_user_id_fkey:auth.email_tokens->users.users:rr,sessions_user_id_fkey:auth.sessions->users.users:rr"
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-1.txt"
 
       - name: prisma migrate deploy — again, nothing is re-applied
@@ -139,7 +141,7 @@ jobs:
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-2.txt"
           # Same rows, same timestamps: no migration was applied a second time.
           diff "$RUNNER_TEMP/migrations-1.txt" "$RUNNER_TEMP/migrations-2.txt"
-          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 4
+          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 5
 
       - name: prisma migrate status, and no drift between the database and prisma/schema
         working-directory: apps/api
@@ -174,11 +176,24 @@ jobs:
           timeout 10 tail --pid="$api_pid" -f /dev/null
           wait "$api_pid" || test $? -eq 143
 
+      - name: The real API process with RIFTROOM_AUTH_HTTP=enabled but no mail settings — refuses to start, names keys only
+        # The auth endpoints (Stage 6.3) are opt-in; enabled, the start fails fast without the mail settings instead of
+        # running half-configured. The message names the missing keys, never a value (DATABASE_URL is set here).
+        run: |
+          set +e
+          env -u REDIS_URL RIFTROOM_AUTH_HTTP=enabled RIFTROOM_API_PORT=3101 timeout 20 node apps/api/dist/main.js > "$RUNNER_TEMP/api-auth-misconfigured.log" 2>&1
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test "$status" -ne 124
+          grep -q 'RIFTROOM_SMTP_URL' "$RUNNER_TEMP/api-auth-misconfigured.log" || grep -q 'REDIS_URL' "$RUNNER_TEMP/api-auth-misconfigured.log"
+          ! curl --silent --max-time 1 http://127.0.0.1:3101/api/health
+
       - name: After the tests and outages — no test schemas or keys left, migrations unchanged, still no drift
         run: |
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
           test "$(sql "SELECT count(*) FROM information_schema.schemata WHERE schema_name LIKE 'riftroom_test_%'")" = "0"
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "4"
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "5"
           test "$(docker compose exec -T redis redis-cli --scan --pattern 'riftroom_test:*' | wc -l)" -eq 0
           npm run db:migrate:status --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/status-after-tests.log"
           grep -q 'Database schema is up to date' "$RUNNER_TEMP/status-after-tests.log"
@@ -230,7 +245,7 @@ jobs:
           test -z "$(docker ps --all --quiet --filter label=org.testcontainers=true)"
           docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-before.txt"
 
-      - name: users and auth modules, migrations from zero and from Stage 5 data, Redis (npm run test:containers)
+      - name: users and auth modules, registration with real delivery to Mailpit, migrations from zero and from earlier data, Redis (npm run test:containers)
         # Builds @riftroom/contracts, generates the Prisma Client, then runs vitest.containers.config.ts.
         run: npm run test:containers 2>&1 | tee "$RUNNER_TEMP/test-containers.log"
 

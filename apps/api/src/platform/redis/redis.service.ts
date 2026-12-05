@@ -94,6 +94,19 @@ export class RedisService implements OnApplicationBootstrap, OnApplicationShutdo
     if (results === null || results.some(([error]) => error !== null)) throw new RedisTransactionError();
   }
 
+  /**
+   * A counter in a fixed window: INCR, then EXPIRE … NX and TTL, in one MULTI / EXEC transaction. The first hit
+   * creates the key with the window as its TTL; later hits only count, so the window is not extended. The key can
+   * never exist without a TTL. Resolves to the count after this hit and the seconds left in the window (≥ 1).
+   */
+  async incrementWithTtl(key: string, windowSeconds: number): Promise<{ count: number; ttlSeconds: number }> {
+    assertTtl(windowSeconds);
+    const results = await this.client.multi().incr(key).expire(key, windowSeconds, 'NX').ttl(key).exec();
+    if (results === null || results.some(([error]) => error !== null)) throw new RedisTransactionError();
+    const [[, count], , [, ttl]] = results as [[null, number], [null, number], [null, number]];
+    return { count, ttlSeconds: Math.max(1, ttl) };
+  }
+
   async onApplicationShutdown(): Promise<void> {
     const { client } = this;
     if (client.status === 'ready') {

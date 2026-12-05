@@ -1,29 +1,10 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
-import type { ApiError, ErrorCode } from '@riftroom/contracts';
+import type { ApiError } from '@riftroom/contracts';
 import type { Logger } from 'pino';
+import { ApiErrorException } from './api-error.exception.js';
+import { ERRORS, errorCodeFor } from './error-codes.js';
 
-/** HTTP status and fixed client message of each code. */
-const ERRORS: Readonly<Record<ErrorCode, { readonly status: number; readonly message: string }>> = {
-  BAD_REQUEST: { status: HttpStatus.BAD_REQUEST, message: 'The request is invalid.' },
-  UNAUTHENTICATED: { status: HttpStatus.UNAUTHORIZED, message: 'Authentication is required.' },
-  FORBIDDEN: { status: HttpStatus.FORBIDDEN, message: 'The request is not allowed.' },
-  NOT_FOUND: { status: HttpStatus.NOT_FOUND, message: 'The resource was not found.' },
-  CONFLICT: { status: HttpStatus.CONFLICT, message: 'The request conflicts with the current state.' },
-  PAYLOAD_TOO_LARGE: { status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'The request body is too large.' },
-  UNSUPPORTED_MEDIA_TYPE: { status: HttpStatus.UNSUPPORTED_MEDIA_TYPE, message: 'The request body format is not supported.' },
-  RATE_LIMITED: { status: HttpStatus.TOO_MANY_REQUESTS, message: 'Too many requests. Try again later.' },
-  INTERNAL: { status: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Something went wrong.' },
-  SERVICE_UNAVAILABLE: { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'The service is temporarily unavailable.' },
-};
-
-const CODE_BY_STATUS: ReadonlyMap<number, ErrorCode> = new Map(
-  (Object.entries(ERRORS) as [ErrorCode, { status: number }][]).map(([code, { status }]) => [status, code]),
-);
-
-/** The code for an HTTP status: known statuses map 1:1, any other 4xx is BAD_REQUEST, anything else INTERNAL. */
-export function errorCodeFor(status: number): ErrorCode {
-  return CODE_BY_STATUS.get(status) ?? (status >= 400 && status < 500 ? 'BAD_REQUEST' : 'INTERNAL');
-}
+export { errorCodeFor } from './error-codes.js';
 
 /**
  * The log record of an error answered with 500, and its only variable field: a finite, static category
@@ -60,7 +41,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<JsonResponse>();
     const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
-    const code = errorCodeFor(status);
+    // An ApiErrorException names its code; any other exception gets the platform code of its status.
+    const code = exception instanceof ApiErrorException ? exception.code : errorCodeFor(status);
     if (code === 'INTERNAL') {
       const category: UnhandledErrorCategory = exception instanceof HttpException ? 'http_exception' : 'unexpected';
       this.logger.error({ event: UNHANDLED_ERROR_EVENT, code, category }, UNHANDLED_ERROR_MESSAGE);
@@ -72,6 +54,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
     }
     const body: ApiError = { error: { code, message: ERRORS[code].message } };
     response.setHeader('Cache-Control', 'no-store');
+    if (exception instanceof ApiErrorException && exception.retryAfterSeconds !== undefined) {
+      response.setHeader('Retry-After', String(Math.max(1, Math.ceil(exception.retryAfterSeconds))));
+    }
     response.status(ERRORS[code].status).json(body);
   }
 }

@@ -87,6 +87,14 @@ export class PrismaUserRepository implements UserRepository {
     });
     return rows.map(({ userId, handle, displayName }) => ({ id: userId, profile: toProfile({ handle, displayName }) }));
   }
+
+  async markEmailVerified(id: UserId, at: Date): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    // One conditional UPDATE: of two concurrent calls exactly one changes the row (the other waits for its lock,
+    // then finds the column set), so the first verification time is never overwritten.
+    const { count } = await this.prisma.client.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: at } });
+    return count === 1;
+  }
 }
 
 function toUser({ id, email, role, status, emailVerifiedAt, createdAt, profile, privacy }: UserRow): User {

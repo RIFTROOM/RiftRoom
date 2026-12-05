@@ -108,13 +108,14 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | `socket.io` | 4.8.4 | |
 | `@socket.io/redis-adapter` | 8.3.0 | peer `socket.io-adapter ^2.5.4` |
 | `ioredis` | 6.1.0 | |
-| `bullmq` | 6.7.8 | **реальна потреба з'являється в Stage 12 (Rooms)** (кінець треку) і Auth (листи) — не раніше |
+| `bullmq` | 6.7.8 | **реальна потреба з'являється в Stage 12 (Rooms)** (кінець треку). Листи auth у Stage 6.3 надсилаються без BullMQ (job зберігав би токен у відкритому вигляді в Redis) — [AUTH_REGISTRATION.md §9](implementation/AUTH_REGISTRATION.md#9-конфлікти-документів-і-прийняті-рішення) |
 | `@nestjs/bullmq` | 12.0.2 | peer `bullmq ^…\|\| ^6`, Nest `^12` ✓ |
 | `@nestjs/throttler` | 6.8.0 | peer Nest `^12` ✓; Redis-сховище лімітів |
 | `nestjs-cls` | 7.0.2 | |
 | `@nestjs-cls/transactional` | 4.0.2 | peer Nest `>=10 <13` ✓ |
 | `@nestjs-cls/transactional-adapter-prisma` | 2.0.2 | peer `prisma >4 <9`, `@prisma/client >4 <9` ✓ |
 | Argon2id | **`@node-rs/argon2` 2.2.2 (точний пін) — обрано в Stage 6.2** | бінарники через optional-залежності `@node-rs/argon2-<platform>` без install-скриптів, runtime-залежностей немає, MIT, SLSA provenance; `npm ci` зі строгою політикою npm 12 — ✓, `npm audit` — 0. Реальні hash / verify: macOS arm64 (локально) і Linux x64 glibc (CI) ✓; **musl (Alpine) не перевірено** — разом із Docker-образом (Stage 14). `argon2` 0.45.2 відхилено: потребує install-скрипта (node-gyp / prebuild) — [USERS_AUTH_FOUNDATION.md §7](implementation/USERS_AUTH_FOUNDATION.md#7-вибір-node-rsargon2-222-і-його-перевірка) |
+| `nodemailer` | **10.6.3 (точний пін) — додано в Stage 6.3** | SMTP-клієнт для `platform/mail` (B8: лише там). MIT-0, без runtime-залежностей, власні типи, SLSA provenance, без install-скриптів; `npm audit` — 0, `npm ci` зі строгою політикою — ✓. Використовується лише з локальним SMTP (Mailpit) до вибору провайдера (A-6) — [AUTH_REGISTRATION.md §7](implementation/AUTH_REGISTRATION.md#7-доставка-листів) |
 | `pino` / `nestjs-pino` | 10.4.0 / 5.3.2 | redact секретів |
 | `helmet` | 8.3.0 | |
 | `@sentry/nestjs` | 11.17.0 | peer Nest `^12` ✓ |
@@ -158,7 +159,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | Redis | 8.12 | `appendonly yes`, `noeviction`. **Ліцензія** Redis 8 — RSALv2 / SSPLv1 / AGPLv3 (на вибір): для самостійного хостингу без модифікацій зазвичай прийнятно, але це рішення власника |
 | Valkey (альтернатива Redis) | 9.2 | BSD-ліцензія, сумісний протокол; код RIFTROOM працює з обома (лише `REDIS_URL`) |
 | Nginx | 1.30.x (stable) | reverse proxy, TLS, CSP |
-| Mailpit | 1.34.1 (Docker Hub, 2026-12-03) | SMTP-пастка для dev; `infrastructure/docker/compose.dev.yml` (Stage 5.2) |
+| Mailpit | 1.34.1 (Docker Hub, 2026-12-03) | SMTP-пастка для dev; `infrastructure/docker/compose.dev.yml` (Stage 5.2); з Stage 6.3 — також у Testcontainers (той самий образ), справжня доставка листів верифікації в CI |
 | Docker / Docker Compose | актуальні на хості | dev-інфраструктура з Stage 5 |
 | GitHub Actions | — | CI з Stage 1 |
 | S3-compatible storage | вендор не обрано | аватари, аудіо `local-audio`, бекапи |
@@ -216,6 +217,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 |---|---|---|
 | `fsevents` 2.3.3 (опційна залежність Vite, лише macOS) | `node-gyp rebuild` | **заборонено** (`"fsevents": false`): пакет містить готовий `fsevents.node`, на Linux не встановлюється — Stage 1 |
 | `prisma` 7.10.1 (`preinstall`), `@prisma/engines` 7.10.1 (`postinstall`) | `prisma`: лише перевірка версії Node (її вже забезпечують `engines` + `engine-strict`); `@prisma/engines`: **мережеве завантаження** бінарника schema-engine з `binaries.prisma.sh` | **обидва заборонено** (`"prisma": false`, `"@prisma/engines": false`) — Stage 5.3a, 2026-12-03. Скрипти не потрібні: `prisma generate` (генератор `prisma-client`, без рушія запитів) працює без них, а CLI сам завантажує schema-engine під час першої команди (`generate` / `migrate`), що перевірено локально й у CI (`database.yml`). **Для production-образу (етап Docker):** завантажити рушій на етапі збірки образу (наприклад, `prisma generate` у build-стадії), щоб `migrate deploy` не ходив у мережу під час rollout |
+| `nodemailer` 10.6.3 | — | install-скриптів немає (`prepare` не виконується для пакетів із реєстру; у lockfile немає `hasInstallScript`) — Stage 6.3; `allowScripts` не змінено |
 | `argon2` | збірка / завантаження нативного модуля | **не використовується** — Stage 6.2 обрано `@node-rs/argon2` 2.2.2, який install-скриптів не має (ні основний, ні платформні пакети); `allowScripts` не змінено |
 | `esbuild` 0.28.2 (транзитивно через Storybook) | `postinstall: node install.js` — перевірка й оптимізація бінарника; **мережеве завантаження**, якщо немає `@esbuild/<platform>` | **заборонено** (`"esbuild": false`): платформний бінарник постачається optionalDependency; Storybook dev / build / tests працюють — UI tooling, 2026-11-25 |
 | `msw` | копіювання service worker | Stage 4 |
@@ -248,6 +250,7 @@ Prisma 7.10.1 (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) встанов�
 | npm 12 `allowScripts` / linked ↔ `esbuild`, Storybook 10.6, Vitest browser + `playwright` 1.65, Three.js / R3F / drei | ✅ перевірено (UI tooling): `esbuild` — deny; Storybook потребує `getAbsolutePath`; R3F JSX-типи і `tunnel-rat` потребують обходів ([UI_TOOLING.md §7](implementation/UI_TOOLING.md#7-npm-12-install-strategylinked-результати-сумісності)) |
 | npm 12 `allowScripts` / linked ↔ Prisma 7.10.1 | ✅ перевірено (Stage 5.3a): `npm ci` зі строгою політикою, обидва install-скрипти заборонені; `prisma generate` у linked-дереві, `migrate deploy` і PrismaClient + adapter-pg на PostgreSQL 18 у CI |
 | npm 12 `allowScripts` / linked ↔ `@node-rs/argon2` 2.2.2 | ✅ перевірено (Stage 6.2): install-скриптів немає, `npm ci` зі строгою політикою, платформні пакети в lockfile; hash / verify на macOS arm64 і Linux x64 glibc (CI). **musl не перевірено** |
+| npm 12 `allowScripts` / linked ↔ `nodemailer` 10.6.3 | ✅ перевірено (Stage 6.3): без залежностей і install-скриптів, `npm ci` зі строгою політикою; SMTP-доставка до Mailpit на Linux x64 (CI, Testcontainers) |
 | npm 12 `allowScripts` / linked ↔ `msw` | **не перевірено** — пакет ще не встановлений; перевірка при додаванні |
 | npm 12 `allowScripts` / linked ↔ `@playwright/test` (e2e) | ✓ Stage 4 PR C: install-скриптів немає, `npm ci` зі строгою політикою проходить |
 | shadcn CLI 4.23 ↔ Tailwind 4.3, monorepo-розміщення в `packages/ui` | ✅ перевірено; CLI генерує імпорти `cn` / `radix-ui`, що нормалізуються ([UI_TOOLING.md §4](implementation/UI_TOOLING.md#4-shadcnui)) |

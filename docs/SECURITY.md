@@ -38,6 +38,8 @@
 - Після скидання пароля — revoke усіх сесій, лист-сповіщення на email.
 - Неверифікований акаунт має доступ лише до виходу й повторного надсилання листа.
 
+**Реалізація (Stage 6.3, [AUTH_REGISTRATION.md](implementation/AUTH_REGISTRATION.md)):** реєстрація, resend і верифікація — за opt-in `RIFTROOM_AUTH_HTTP=enabled`. Реєстрація й resend відповідають однаковим 202 незалежно від існування акаунта (для зайнятої адреси хеш пароля теж обчислюється, нічого не зберігається, лист не надсилається); сесія під час реєстрації не створюється (cookie лише для нової адреси розкрила б її) — доступ неверифікованого акаунта після входу визначає 6.4. Список поширених паролів — локальний (`modules/auth/domain/common-passwords.ts`) з перевіркою шаблонів і контексту (email, handle). Токен верифікації — 256 біт, SHA-256 у `auth.email_tokens`, 24 год, атомарне погашення, новіший замінює старі; посилання лише з `RIFTROOM_PUBLIC_WEB_ORIGIN`, токен у фрагменті URL, відкриття посилання стан не змінює. Ліміти — §6.
+
 ## 3. Авторизація
 
 ### 3.1 Глобальні ролі (RBAC)
@@ -95,7 +97,7 @@ Guard `@RequirePermission('room:moderate')` у inbound-шарі перевіря
 |---|---|
 | Валідація | усі входи (body, query, params, WS payload) — Zod-схеми з `contracts`; невідомі поля відхиляються (`strict`) |
 | Розміри | тіло запиту ≤ 1 МБ; upload — окремий ліміт; довжини полів — у схемах |
-| Rate limiting | `@nestjs/throttler` з Redis-сховищем: глобальний ліміт + суворі ліміти на login, register, reset, resend-verify, створення повідомлень, заявки в друзі, запрошення, команди кімнат; прогресивна затримка після невдалих входів |
+| Rate limiting | `@nestjs/throttler` з Redis-сховищем: глобальний ліміт + суворі ліміти на login, register, reset, resend-verify, створення повідомлень, заявки в друзі, запрошення, команди кімнат; прогресивна затримка після невдалих входів. **Stage 6.3:** для register / resend / verify — власний fixed-window лімітер на `RedisService` (ключі — лише SHA-256 від IP / email, з TTL; Redis недоступний → 503), бо перевіреного Redis-сховища для `@nestjs/throttler` немає; глобальний ліміт і ліміти входу — 6.4 ([AUTH_REGISTRATION.md §6](implementation/AUTH_REGISTRATION.md#6-ліміти)) |
 | Пагінація | лише курсорна, з максимальним `limit` |
 | Помилки | формат `{ code, message, details? }`; без stack trace і внутрішніх деталей у відповідях |
 | Заголовки | Helmet: HSTS (production), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (вимкнути камеру, мікрофон, геолокацію), `frame-ancestors 'none'` |
