@@ -86,7 +86,7 @@ RIFTROOM_PUBLIC_WEB_ORIGIN=http://localhost:5173
 | verify | 30 / 10 хв | — |
 
 - Ключ — `ratelimit:{bucket}:{sha256(суб'єкт)}`: ні email, ні IP у Redis немає. `INCR` + `EXPIRE … NX` + `TTL` в одній `MULTI` (`RedisService.incrementWithTtl`): ключ ніколи не існує без TTL (`noeviction`).
-- **Fail closed:** Redis недоступний → 503, запит не пропускається без ліміту.
+- **Fail closed:** Redis недоступний → 503, запит не пропускається без ліміту. Це стосується й короткого вікна після старту: `RedisService` підключається, не блокуючи старт, тож поки з'єднання не встановлене, маршрути відповідають 503, а `GET /api/health/ready` — `down`. Трафік слід пускати лише після 200 від readiness (так роблять і Testcontainers-тести).
 - **Хешування:** крім ліміту за IP, `BoundedPasswordHasher` обмежує Argon2id для всього процесу: 4 одночасно, 64 в черзі, далі — одразу 503 (`PasswordHasherBusyError`) замість необмеженої черги (~19 MiB пам'яті на хеш).
 - IP — адреса сокета: довіреного проксі ще немає (див. §9, конфлікт 7).
 

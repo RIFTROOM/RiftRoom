@@ -100,7 +100,7 @@ describe.each([
     expect(await verdict(tokenRow(userId, { used: `now() - interval '1 hour'` }))).toBe('23514 email_tokens_times_valid');
     expect(await verdict(tokenRow(userId, { used: 'now()', superseded: 'now()' }))).toBe('23514 email_tokens_single_end');
     expect(await verdict(`INSERT INTO auth.email_tokens (id, user_id, purpose, token_hash, created_at, expires_at)
-      VALUES ('${randomUUIDv7()}', '${userId}', 'reset_password', '${sha('p')}', now(), now() + interval '1 day')`)).toMatch(/^22P02 /);
+      VALUES ('${randomUUIDv7()}', '${userId}', 'reset_password', '${sha('p')}', now(), now() + interval '1 day')`)).toBe('22P02'); // invalid enum value: no constraint name
   });
 });
 

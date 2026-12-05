@@ -51,7 +51,12 @@ const clock = new FakeClock(new Date());
 const logs: string[] = [];
 const sentTokens: string[] = [];
 
-async function startApi(env: { redisUrl: string; smtpUrl: string }): Promise<{ app: INestApplication; url: string }> {
+/**
+ * Starts an API. The Redis connection opens after the start without blocking it (RedisService), and until it is up the
+ * limiter fails closed (503) — so, as a deployment does, wait until `GET /api/health/ready` says 200 before the tests talk
+ * to it. `ready: false` for the API whose Redis is a closed port: it never becomes ready.
+ */
+async function startApi(env: { redisUrl: string; smtpUrl: string; ready?: boolean }): Promise<{ app: INestApplication; url: string }> {
   const logger = createApiLogger({ write: (line: string) => void logs.push(line) });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot({ logger, authHttp: true })] })
     .overrideProvider(DATABASE_ENV)
@@ -70,7 +75,11 @@ async function startApi(env: { redisUrl: string; smtpUrl: string }): Promise<{ a
   (app as NestExpressApplication).set('trust proxy', 'loopback');
   await app.listen(0, '127.0.0.1');
   apps.push(app);
-  return { app, url: await app.getUrl() };
+  const url = await app.getUrl();
+  if (env.ready !== false) {
+    await expect.poll(async () => (await fetch(`${url}/api/health/ready`)).status, { timeout: 15_000, interval: 100 }).toBe(200);
+  }
+  return { app, url };
 }
 
 /** A TCP server that accepts SMTP connections and never says a word: a stuck mail server. */
@@ -92,7 +101,7 @@ beforeAll(async () => {
   await redis.connect();
   ({ app: main, url: api } = await startApi({ redisUrl: redisServer.url, smtpUrl: mailpit.smtpUrl }));
   ({ url: apiWithStuckMail } = await startApi({ redisUrl: redisServer.url, smtpUrl: blackhole.url }));
-  ({ url: apiWithoutRedis } = await startApi({ redisUrl: CLOSED_PORT_REDIS, smtpUrl: mailpit.smtpUrl }));
+  ({ url: apiWithoutRedis } = await startApi({ redisUrl: CLOSED_PORT_REDIS, smtpUrl: mailpit.smtpUrl, ready: false }));
 });
 
 afterAll(async () => {

@@ -42,6 +42,7 @@ describe('Testcontainers preset — PostgreSQL', () => {
       '20261204000000_users_first_model',
       '20261204100000_users_account_profile',
       '20261204110000_auth_credentials_sessions',
+      '20261204120000_auth_email_tokens',
     ]);
     const rows = await prisma!.$queryRaw<{ name: string; finished: boolean; rolledBack: boolean }[]>`
       SELECT migration_name AS name, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS "rolledBack"
@@ -53,7 +54,7 @@ describe('Testcontainers preset — PostgreSQL', () => {
     expect(await migrateDeploy(database!)).toContain('No pending migrations to apply');
   });
 
-  it('has the module schemas, with the tables of users (Stage 5.6, 6.1) and auth (6.2) only', async () => {
+  it('has the module schemas, with the tables of users (Stage 5.6, 6.1) and auth (6.2, 6.3) only', async () => {
     const schemas = await prisma!.$queryRaw<{ name: string }[]>`
       SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name = ANY(${MODULE_SCHEMAS}) ORDER BY schema_name`;
     expect(schemas.map(({ name }) => name)).toEqual(MODULE_SCHEMAS);
@@ -61,7 +62,7 @@ describe('Testcontainers preset — PostgreSQL', () => {
     const tables = await prisma!.$queryRaw<{ name: string }[]>`
       SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
       WHERE table_schema = ANY(${MODULE_SCHEMAS}) ORDER BY 1`;
-    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.sessions', 'users.privacy', 'users.profiles', 'users.users']);
+    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.email_tokens', 'auth.sessions', 'users.privacy', 'users.profiles', 'users.users']);
   });
 
   it('starts empty: no user exists', async () => {
