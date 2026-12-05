@@ -13,8 +13,8 @@ function errorFor(env: Record<string, string | undefined>): ApiConfigError {
 
 describe('loadApiConfig', () => {
   it('reads a valid RIFTROOM_API_PORT as a number', () => {
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000' })).toEqual({ port: 4000, allowedOrigins: [] });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: ' 4000 ' })).toEqual({ port: 4000, allowedOrigins: [] });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000' })).toEqual({ port: 4000, allowedOrigins: [], authHttp: false });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: ' 4000 ' })).toEqual({ port: 4000, allowedOrigins: [], authHttp: false });
   });
 
   it.each(['1', '65535'])('accepts the boundary %s', (value) => {
@@ -23,19 +23,19 @@ describe('loadApiConfig', () => {
 
   it('defaults to 3000 when the variable is unset or blank', () => {
     expect(DEFAULT_API_PORT).toBe(3000);
-    expect(loadApiConfig({})).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '   ' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
+    expect(loadApiConfig({})).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [], authHttp: false });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [], authHttp: false });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '   ' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [], authHttp: false });
   });
 
   it('ignores the generic PORT used by other processes (e.g. the Vite dev server)', () => {
-    expect(loadApiConfig({ PORT: '5173' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [] });
-    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000', PORT: '5173' })).toEqual({ port: 4000, allowedOrigins: [] });
+    expect(loadApiConfig({ PORT: '5173' })).toEqual({ port: DEFAULT_API_PORT, allowedOrigins: [], authHttp: false });
+    expect(loadApiConfig({ RIFTROOM_API_PORT: '4000', PORT: '5173' })).toEqual({ port: 4000, allowedOrigins: [], authHttp: false });
   });
 
   it('returns only the typed configuration, frozen, with no other environment keys', () => {
     const config = loadApiConfig({ RIFTROOM_API_PORT: '4000', HOME: '/home/user', SECRET_TOKEN: 'x' });
-    expect(Object.keys(config)).toEqual(['port', 'allowedOrigins']);
+    expect(Object.keys(config)).toEqual(['port', 'allowedOrigins', 'authHttp']);
     expect(Object.isFrozen(config)).toBe(true);
   });
 
@@ -90,5 +90,22 @@ describe('loadApiConfig', () => {
       },
     ]);
     expect(`${error.message}\n${JSON.stringify(error)}`).not.toContain('p4ss');
+  });
+});
+
+describe('RIFTROOM_AUTH_HTTP — the opt-in of the auth endpoints (Stage 6.3)', () => {
+  it('is disabled unless set to `enabled`; blank means the default', () => {
+    expect(loadApiConfig({}).authHttp).toBe(false);
+    expect(loadApiConfig({ RIFTROOM_AUTH_HTTP: '' }).authHttp).toBe(false);
+    expect(loadApiConfig({ RIFTROOM_AUTH_HTTP: 'disabled' }).authHttp).toBe(false);
+    expect(loadApiConfig({ RIFTROOM_AUTH_HTTP: 'enabled' }).authHttp).toBe(true);
+  });
+
+  it('refuses anything else, naming only the key', () => {
+    for (const value of ['true', '1', 'ENABLED', 'yes']) {
+      expect(() => loadApiConfig({ RIFTROOM_AUTH_HTTP: value })).toThrow(
+        expect.objectContaining({ name: 'ApiConfigError', message: 'Invalid API configuration:\n  - RIFTROOM_AUTH_HTTP: must be enabled or disabled' }),
+      );
+    }
   });
 });

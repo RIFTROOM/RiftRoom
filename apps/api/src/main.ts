@@ -11,10 +11,10 @@ import { PinoNestLogger } from './platform/observability/nest-logger.js';
 // with a non-zero code without opening a port.
 const config = loadApiConfig(process.env);
 
-async function bootstrap({ port, allowedOrigins }: ApiConfig): Promise<void> {
+async function bootstrap({ port, allowedOrigins, authHttp }: ApiConfig): Promise<void> {
   // JSON logs on stdout: Nest's own messages and one record per completed request.
   const logger = createApiLogger();
-  const app = await NestFactory.create(AppModule, { logger: new PinoNestLogger(logger) });
+  const app = await NestFactory.create(AppModule.forRoot({ logger, authHttp }), { logger: new PinoNestLogger(logger) });
   configureApp(app, { logger, allowedOrigins });
   app.enableShutdownHooks();
   await app.listen(port);

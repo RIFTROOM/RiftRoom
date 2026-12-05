@@ -49,6 +49,13 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve([...this.byId.values()].find((user) => user.profile?.handle === handle) ?? null);
   }
 
+  markEmailVerified(id: UserId, at: Date): Promise<boolean> {
+    const user = this.byId.get(id);
+    if (user === undefined || user.emailVerifiedAt !== null) return Promise.resolve(false);
+    this.byId.set(id, { ...user, emailVerifiedAt: at });
+    return Promise.resolve(true);
+  }
+
   findProfiles(ids: readonly UserId[]): Promise<StoredProfile[]> {
     return Promise.resolve(
       ids.flatMap((id) => {

@@ -114,9 +114,10 @@ test('the real schema: users owns User, and apps/api/src has no violation', () =
   const real = checkPrismaBoundaries();
   assert.equal(real.owners.get('User'), 'users');
   assert.deepEqual(Object.fromEntries(real.crossModuleFields), {
-    fk_user: ['Credential.fk_user', 'Session.fk_user'],
+    fk_user: ['Credential.fk_user', 'Session.fk_user', 'EmailToken.fk_user'],
     fk_auth_credential: ['User.fk_auth_credential'],
     fk_auth_sessions: ['User.fk_auth_sessions'],
+    fk_auth_email_tokens: ['User.fk_auth_email_tokens'],
   });
   assert.deepEqual(real.violations, []);
   assert.ok(real.files > 0);
@@ -137,11 +138,12 @@ test('the real schema catches the fixture violations on its own models', () => {
 
 test('the real schema: the auth foreign keys cannot be navigated from auth or from users', () => {
   const real = byFile(checkPrismaBoundaries({ schemaDir: DEFAULT_SCHEMA_DIR, sourceDir }), sourceDir);
-  const auth = FK('module auth', 'Credential.fk_user, Session.fk_user');
-  assert.deepEqual(real['modules/auth/infrastructure/to-real-fk-user.ts'], [`5: ${auth}`, `6: ${auth}`]);
+  const auth = FK('module auth', 'Credential.fk_user, Session.fk_user, EmailToken.fk_user');
+  assert.deepEqual(real['modules/auth/infrastructure/to-real-fk-user.ts'], [`5: ${auth}`, `6: ${auth}`, `7: ${auth}`]);
   assert.deepEqual(real['modules/users/infrastructure/to-real-fk-auth.ts'], [
     `5: ${FK('module users', 'User.fk_auth_sessions')}`,
     `6: ${FK('module users', 'User.fk_auth_credential')}`,
+    `7: ${FK('module users', 'User.fk_auth_email_tokens')}`,
   ]);
 });
 
@@ -149,5 +151,8 @@ test('the command exits 0 on the repository and prints a summary', () => {
   const output = execFileSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
   assert.match(output, /no violations/);
   assert.match(output, /users: User/);
-  assert.match(output, /never named: Credential\.fk_user, Session\.fk_user, User\.fk_auth_credential, User\.fk_auth_sessions/);
+  assert.match(
+    output,
+    /never named: Credential\.fk_user, Session\.fk_user, EmailToken\.fk_user, User\.fk_auth_credential, User\.fk_auth_sessions, User\.fk_auth_email_tokens/,
+  );
 });

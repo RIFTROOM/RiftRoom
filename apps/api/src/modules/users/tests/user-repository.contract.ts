@@ -89,6 +89,17 @@ export function describeUserRepositoryContract(adapter: string, repository: () =
       expect((await repository().findById(stored.id))!.profile!.displayName).toBe(displayName);
     });
 
+    it('marks the e-mail verified once: the first time stays, a second call and unknown or malformed ids change nothing', async () => {
+      const stored = await repository().add(freshUser());
+      const first = new Date('2026-12-04T10:00:00.000Z');
+
+      expect(await repository().markEmailVerified(stored.id, first)).toBe(true);
+      expect(await repository().markEmailVerified(stored.id, new Date('2026-12-05T10:00:00.000Z'))).toBe(false);
+      expect(await repository().findById(stored.id)).toEqual({ ...stored, emailVerifiedAt: first });
+      expect(await repository().markEmailVerified(randomUUIDv7(), first)).toBe(false);
+      expect(await repository().markEmailVerified('not-a-uuid', first)).toBe(false);
+    });
+
     it('returns only the public profile for the requested ids, skipping unknown and malformed ids', async () => {
       const [a, b] = [await repository().add(freshUser()), await repository().add(freshUser())];
 

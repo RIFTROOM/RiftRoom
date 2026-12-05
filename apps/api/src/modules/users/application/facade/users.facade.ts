@@ -59,6 +59,24 @@ export interface UsersFacade {
   getPublicProfiles(ids: readonly string[]): Promise<PublicProfile[]>;
   /** The privacy settings in force (the defaults when the user never stored any), or null for an unknown user. */
   getPrivacy(id: string): Promise<PrivacySettings | null>;
+  /**
+   * The canonical form of a new account's fields, exactly as `create` would store them — validation only,
+   * nothing is read or stored. Throws InvalidEmailError, InvalidHandleError or InvalidDisplayNameError (checked
+   * in that order). Lets a caller validate before costly work (hashing a password) and key limits on the
+   * canonical e-mail address.
+   */
+  normalizeNewAccount(input: CreateUserInput): CreateUserInput;
+  /** The canonical form of an e-mail address, or null when it is not one (nothing is read). */
+  canonicalEmail(email: string): string | null;
+  /** The private account with this e-mail address in any letter case, or null (also for a malformed address). */
+  getByEmail(email: string): Promise<UserAccount | null>;
+  /** Whether nobody has this handle, in any letter case. Throws InvalidHandleError for an invalid handle. */
+  isHandleAvailable(handle: string): Promise<boolean>;
+  /**
+   * Marks the account's e-mail address as verified at `at` (e-mail verification, Stage 6.3). Idempotent: an
+   * already verified account keeps its first time. Resolves to whether this call marked it.
+   */
+  markEmailVerified(id: string, at: Date): Promise<boolean>;
 }
 
 /** Nest token of the facade; UsersModule exports it. */
