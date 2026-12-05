@@ -58,13 +58,14 @@ beforeEach(() => {
   clock = new FakeClock();
   users = new FakeUserDirectory();
   credentials = new InMemoryCredentialRepository();
-  emailTokens = new InMemoryEmailTokenRepository();
+  // The token store's clock (PostgreSQL's in production): the one source of token and verification times.
+  emailTokens = new InMemoryEmailTokenRepository(clock);
   tokens = new CryptoSessionTokens();
   hasher = new FakeHasher();
   limiter = new InMemoryRateLimiter(clock);
   mailer = new RecordingMailer();
   unitOfWork = new FakeUnitOfWork();
-  service = new RegistrationService(users, credentials, emailTokens, tokens, hasher, limiter, mailer, unitOfWork, clock, { next: () => randomUUIDv7() });
+  service = new RegistrationService(users, credentials, emailTokens, tokens, hasher, limiter, mailer, unitOfWork, { next: () => randomUUIDv7() });
 });
 
 const stored = () => ({ accounts: users.accounts.size, credentials: credentials.hashes.size, tokens: emailTokens.rows.size, mails: mailer.sent.length });
@@ -194,6 +195,44 @@ describe('RegistrationService.resendVerification (AUTH-2)', () => {
       await expect(service.resendVerification(email, IP)).resolves.toBeUndefined();
     }
     expect(mailer.sent).toHaveLength(before);
+  });
+
+  it('decides again under the lock: verified meanwhile (the link was used while this request waited) — no link, no mail', async () => {
+    const account = users.accountOf('anna@example.test')!;
+    const first = mailer.sent[0]!.token;
+    const before = { tokens: emailTokens.rows.size, mails: mailer.sent.length, runs: unitOfWork.runs };
+    // The look-up before the unit of work saw an unverified account; the verification commits before the lock is granted.
+    emailTokens.onLock = async () => {
+      emailTokens.onLock = undefined;
+      await service.verifyEmail(first, IP);
+    };
+
+    await expect(service.resendVerification('anna@example.test', IP)).resolves.toBeUndefined();
+    expect(users.accountOf('anna@example.test')!.verifiedAt).not.toBeNull();
+    expect(emailTokens.rows.size).toBe(before.tokens);
+    expect(emailTokens.liveOf(account.id)).toEqual([]);
+    expect(mailer.sent).toHaveLength(before.mails);
+    expect(unitOfWork.runs).toBe(before.runs + 2); // the verification and the resend, which issued nothing
+  });
+
+  it('decides again under the lock: suspended meanwhile — no link, no mail', async () => {
+    const account = users.accountOf('anna@example.test')!;
+    emailTokens.onLock = () => {
+      users.accounts.get(account.id)!.standing = 'suspended';
+    };
+    await expect(service.resendVerification('anna@example.test', IP)).resolves.toBeUndefined();
+    expect(mailer.sent).toHaveLength(1);
+    expect(emailTokens.rows.size).toBe(1);
+  });
+
+  it('the new link is never older than the one it supersedes, even when the store clock is behind it', async () => {
+    const account = users.accountOf('anna@example.test')!;
+    emailTokens.age(account.id, -60_000); // the first link was written by a clock one minute ahead
+    const [first] = emailTokens.liveOf(account.id);
+    await service.resendVerification('anna@example.test', IP);
+    const [second] = emailTokens.liveOf(account.id);
+    expect(second!.createdAt.getTime()).toBeGreaterThanOrEqual(first!.createdAt.getTime());
+    expect(first!.supersededAt).toEqual(second!.createdAt);
   });
 
   it(`limits per address (${RESEND_PER_EMAIL.limit}/h) — the same for addresses with and without an account`, async () => {

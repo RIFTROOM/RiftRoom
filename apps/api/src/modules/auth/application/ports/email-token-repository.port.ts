@@ -3,6 +3,7 @@ import type { EmailTokenPurpose } from '../../domain/email-token.js';
 /** Nest token of the port. */
 export const EMAIL_TOKEN_REPOSITORY = Symbol('EmailTokenRepository');
 
+/** A token to store. No times: the repository reads them from the store's clock once it holds the lock. */
 export interface NewEmailToken {
   /** UUIDv7. */
   readonly id: string;
@@ -10,13 +11,18 @@ export interface NewEmailToken {
   readonly purpose: EmailTokenPurpose;
   /** Lower-case hex SHA-256 of the token; the token itself never reaches the repository. */
   readonly tokenHash: string;
+}
+
+/** When a stored token was issued and when it stops working (`createdAt` + EMAIL_TOKEN_TTL_MS). */
+export interface IssuedEmailToken {
   readonly createdAt: Date;
   readonly expiresAt: Date;
 }
 
 /** What consuming a token found. Only `consumed` changed anything. */
 export type EmailTokenUse =
-  | { readonly kind: 'consumed'; readonly userId: string }
+  /** `at`: the store's time of the consumption — use it for what the consumption completes (`emailVerifiedAt`). */
+  | { readonly kind: 'consumed'; readonly userId: string; readonly at: Date }
   /** It had been consumed before (a repeated or concurrent request): nothing changes. */
   | { readonly kind: 'already-used'; readonly userId: string }
   /** Unknown, expired, superseded, or of another purpose. */
@@ -24,19 +30,33 @@ export type EmailTokenUse =
 
 /**
  * E-mail tokens (auth.email_tokens). Implemented by PrismaEmailTokenRepository and by an in-memory adapter in the
- * tests; both pass tests/email-token-repository.contract.ts. Inside `UnitOfWork.run` the adapter joins the
- * transaction.
+ * tests; both pass tests/email-token-repository.contract.ts. Meant to run inside `UnitOfWork.run`: the adapter joins
+ * the transaction, and its lock is held until the unit of work ends.
+ *
+ * **One lock per user and purpose** serialises everything that issues or consumes that user's tokens of that purpose
+ * (`lock`, `issue`, `consume` all take it; taking it again in the same unit of work is a no-op).
+ * **Lock order:** this lock first, then the token rows, then the account row (`users.users`, e.g. marking the address
+ * verified). A unit of work that creates the account takes the lock only after inserting it — no other transaction
+ * can know the new id before the commit, so no cycle can form.
+ *
+ * **Time:** one clock — the store's — read after the lock is held, so a request that waited for the lock cannot carry
+ * an older time than the work it waited for, and API instances with different clocks agree. An instant used for a
+ * token is never earlier than the newest token of the same user and purpose (nor, for a consumption, than the token
+ * itself): the time CHECKs hold even when a row was written by a clock running ahead.
  */
 export interface EmailTokenRepository {
+  /** Takes the lock of this user's tokens of this purpose, for the rest of the unit of work. */
+  lock(userId: string, purpose: EmailTokenPurpose): Promise<void>;
   /**
-   * Stores the token and supersedes (at `createdAt`) every other live token of the same user and purpose — only
-   * the newest one works. Concurrent issues for one user are serialised: afterwards exactly one token is live.
+   * Under the lock: supersedes every live token of the same user and purpose at the issue instant and stores the new
+   * one, valid for EMAIL_TOKEN_TTL_MS from that instant — only the newest one works. Afterwards exactly one token of
+   * the user and purpose is live, also with concurrent issues.
    */
-  issue(token: NewEmailToken): Promise<void>;
+  issue(token: NewEmailToken): Promise<IssuedEmailToken>;
   /**
-   * Consumes the live token with this hash and purpose, atomically: of concurrent calls exactly one gets
-   * `consumed`; the others — and any later call — get `already-used`. A token past `expiresAt` at `now`, superseded
-   * or unknown is `invalid`.
+   * Finds the token's user, takes that user's lock, then consumes the live token with this hash and purpose,
+   * atomically: of concurrent calls exactly one gets `consumed`; the others — and any later call — get
+   * `already-used`. A token expired at the consumption instant, superseded or unknown is `invalid`.
    */
-  consume(tokenHash: string, purpose: EmailTokenPurpose, now: Date): Promise<EmailTokenUse>;
+  consume(tokenHash: string, purpose: EmailTokenPurpose): Promise<EmailTokenUse>;
 }

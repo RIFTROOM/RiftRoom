@@ -1,9 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CLOCK, type Clock } from '../../../shared/clock.js';
 import { ID_GENERATOR, type IdGenerator } from '../../../shared/id-generator.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../shared/unit-of-work.js';
 import { isTooCommonPassword, PasswordTooCommonError } from '../domain/chosen-password.js';
-import { emailTokenExpiry, InvalidEmailTokenError } from '../domain/email-token.js';
+import { InvalidEmailTokenError } from '../domain/email-token.js';
 import { normalizePassword } from '../domain/password.js';
 import { CREDENTIAL_REPOSITORY, type CredentialRepository } from './ports/credential-repository.port.js';
 import { EMAIL_TOKEN_REPOSITORY, type EmailTokenRepository, type EmailTokenUse } from './ports/email-token-repository.port.js';
@@ -15,6 +14,7 @@ import {
   AccountFieldInvalidError,
   AccountHandleTakenError,
   USER_DIRECTORY,
+  type AccountSummary,
   type UserDirectory,
 } from './ports/user-directory.port.js';
 import { VERIFICATION_MAILER, type VerificationMailer } from './ports/verification-mailer.port.js';
@@ -38,6 +38,10 @@ export interface Registration {
  * too common password, a taken handle (handles are public), a used-up limit.
  *
  * No session is created here: signing in is Stage 6.4.
+ *
+ * Transactions: account, password and link are created in one unit of work; a resend and a verification of one
+ * account are serialised by the repository's per-user lock (lock order and the one clock: EmailTokenRepository).
+ * Mail is handed over only after the commit, and only when a link was really issued.
  */
 @Injectable()
 export class RegistrationService {
@@ -50,7 +54,6 @@ export class RegistrationService {
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
     @Inject(VERIFICATION_MAILER) private readonly mailer: VerificationMailer,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
   ) {}
 
@@ -96,6 +99,10 @@ export class RegistrationService {
    * AUTH-2: a new verification link for an active, unverified account — the older links stop working. Resolves the
    * same for an unknown, verified or suspended account (nothing is sent then). Throws RequestRateLimitedError /
    * RateLimitUnavailableError and AccountFieldInvalidError (`email`) for what is not an e-mail address.
+   *
+   * The first look-up only spares the transaction for the common cases. Eligibility is decided again inside the unit
+   * of work, after the account's token lock: a verification (or a suspension) that committed while this request
+   * waited is seen, and then no link is issued and no mail is sent.
    */
   async resendVerification(email: string, clientAddress: string): Promise<void> {
     await this.enforce(RESEND_PER_IP, clientAddress);
@@ -104,10 +111,15 @@ export class RegistrationService {
     await this.enforce(RESEND_PER_EMAIL, canonical);
 
     const account = await this.users.findByEmail(canonical);
-    if (account === null || account.standing !== 'active' || account.emailVerified) return;
+    if (!awaitsVerification(account)) return;
     const { token, hash: tokenHash } = this.tokens.issue();
-    await this.unitOfWork.run(() => this.issueVerification(account.id, tokenHash));
-    this.mailer.send({ to: canonical, token });
+    const issued = await this.unitOfWork.run(async () => {
+      await this.emailTokens.lock(account.id, 'verify_email');
+      if (!awaitsVerification(await this.users.findById(account.id))) return false;
+      await this.issueVerification(account.id, tokenHash);
+      return true;
+    });
+    if (issued) this.mailer.send({ to: canonical, token });
   }
 
   /**
@@ -120,24 +132,16 @@ export class RegistrationService {
     const tokenHash = this.tokens.hashOf(token);
     if (tokenHash === null) throw new InvalidEmailTokenError();
     const use = await this.unitOfWork.run(async (): Promise<EmailTokenUse> => {
-      const now = this.clock.now();
-      const found = await this.emailTokens.consume(tokenHash, 'verify_email', now);
-      if (found.kind === 'consumed') await this.users.markEmailVerified(found.userId, now);
+      // Lock order: the account's token lock (taken by consume), the token row, then the account row.
+      const found = await this.emailTokens.consume(tokenHash, 'verify_email');
+      if (found.kind === 'consumed') await this.users.markEmailVerified(found.userId, found.at);
       return found;
     });
     if (use.kind === 'invalid') throw new InvalidEmailTokenError();
   }
 
   private async issueVerification(userId: string, tokenHash: string): Promise<void> {
-    const createdAt = this.clock.now();
-    await this.emailTokens.issue({
-      id: this.ids.next(),
-      userId,
-      purpose: 'verify_email',
-      tokenHash,
-      createdAt,
-      expiresAt: emailTokenExpiry(createdAt),
-    });
+    await this.emailTokens.issue({ id: this.ids.next(), userId, purpose: 'verify_email', tokenHash });
   }
 
   private async enforce(limit: RateLimit, subject: string): Promise<void> {
@@ -150,4 +154,9 @@ export class RegistrationService {
     }
     if (!decision.allowed) throw new RequestRateLimitedError(decision.retryAfterSeconds);
   }
+}
+
+/** An active account whose address is not verified yet — the only kind a verification link is sent to. */
+function awaitsVerification(account: AccountSummary | null): account is AccountSummary {
+  return account !== null && account.standing === 'active' && !account.emailVerified;
 }

@@ -13,10 +13,10 @@ import {
   type NewAccount,
   type UserDirectory,
 } from '../application/ports/user-directory.port.js';
-import type { EmailTokenRepository, EmailTokenUse, NewEmailToken } from '../application/ports/email-token-repository.port.js';
+import type { EmailTokenRepository, EmailTokenUse, IssuedEmailToken, NewEmailToken } from '../application/ports/email-token-repository.port.js';
 import type { RateLimit, RateLimitDecision, RateLimiter } from '../application/ports/rate-limiter.port.js';
 import type { VerificationMail, VerificationMailer } from '../application/ports/verification-mailer.port.js';
-import type { EmailTokenPurpose } from '../domain/email-token.js';
+import { emailTokenExpiry, type EmailTokenPurpose } from '../domain/email-token.js';
 import type { UnitOfWork } from '../../../shared/unit-of-work.js';
 
 /*
@@ -108,6 +108,13 @@ export class FakeUserDirectory implements UserDirectory {
     });
   }
 
+  findById(userId: string): Promise<AccountSummary | null> {
+    return this.call(() => {
+      const account = this.accounts.get(userId);
+      return account === undefined ? null : { id: userId, standing: account.standing, emailVerified: account.verifiedAt !== null };
+    });
+  }
+
   markEmailVerified(userId: string, at: Date): Promise<void> {
     return this.call(() => {
       const account = this.accounts.get(userId);
@@ -136,33 +143,58 @@ function canonicalHandleOf(handle: string): string | null {
   return /^[a-z][a-z0-9_]{2,29}$/.test(canonical) ? canonical : null;
 }
 
-type StoredEmailToken = NewEmailToken & { usedAt: Date | null; supersededAt: Date | null };
+type StoredEmailToken = NewEmailToken & IssuedEmailToken & { usedAt: Date | null; supersededAt: Date | null };
 
-/** In-memory EmailTokenRepository; passes tests/email-token-repository.contract.ts. */
+/**
+ * In-memory EmailTokenRepository; passes tests/email-token-repository.contract.ts. `clock` stands in for the store's
+ * clock (PostgreSQL's in the real adapter) — the one source of token times. JavaScript runs one call at a time, so
+ * the lock itself is a no-op; `onLock` lets a test act at the moment a unit of work holds it (a verification that
+ * committed while a resend waited, say).
+ */
 export class InMemoryEmailTokenRepository implements EmailTokenRepository {
   readonly rows = new Map<string, StoredEmailToken>();
   failing = false;
+  /** Called on every `lock` (and so on every `issue` and `consume` of a known token). */
+  onLock: ((userId: string, purpose: EmailTokenPurpose) => void | Promise<void>) | undefined;
 
-  issue(token: NewEmailToken): Promise<void> {
-    if (this.failing) return Promise.reject(new Error('database unreachable'));
-    if ([...this.rows.values()].some((row) => row.tokenHash === token.tokenHash)) return Promise.reject(new Error('duplicate token hash'));
-    for (const row of this.rows.values()) {
-      if (row.userId === token.userId && row.purpose === token.purpose && row.usedAt === null && row.supersededAt === null) {
-        row.supersededAt = token.createdAt;
-      }
-    }
-    this.rows.set(token.id, { ...token, usedAt: null, supersededAt: null });
-    return Promise.resolve();
+  constructor(private readonly clock: Clock = new FakeClock()) {}
+
+  async lock(userId: string, purpose: EmailTokenPurpose): Promise<void> {
+    if (this.failing) throw new Error('database unreachable');
+    await this.onLock?.(userId, purpose);
   }
 
-  consume(tokenHash: string, purpose: EmailTokenPurpose, now: Date): Promise<EmailTokenUse> {
-    if (this.failing) return Promise.reject(new Error('database unreachable'));
+  async issue(token: NewEmailToken): Promise<IssuedEmailToken> {
+    await this.lock(token.userId, token.purpose);
+    if ([...this.rows.values()].some((row) => row.tokenHash === token.tokenHash)) throw new Error('duplicate token hash');
+    const mine = [...this.rows.values()].filter((row) => row.userId === token.userId && row.purpose === token.purpose);
+    // Never earlier than the newest token of the user and purpose — as PrismaEmailTokenRepository.
+    const createdAt = new Date(Math.max(this.clock.now().getTime(), ...mine.map((row) => row.createdAt.getTime())));
+    const expiresAt = emailTokenExpiry(createdAt);
+    for (const row of mine) if (row.usedAt === null && row.supersededAt === null) row.supersededAt = createdAt;
+    this.rows.set(token.id, { ...token, createdAt, expiresAt, usedAt: null, supersededAt: null });
+    return { createdAt, expiresAt };
+  }
+
+  async consume(tokenHash: string, purpose: EmailTokenPurpose): Promise<EmailTokenUse> {
+    if (this.failing) throw new Error('database unreachable');
     const row = [...this.rows.values()].find((candidate) => candidate.tokenHash === tokenHash);
-    if (row === undefined || row.purpose !== purpose) return Promise.resolve({ kind: 'invalid' });
-    if (row.usedAt !== null) return Promise.resolve({ kind: 'already-used', userId: row.userId });
-    if (row.supersededAt !== null || row.expiresAt.getTime() <= now.getTime()) return Promise.resolve({ kind: 'invalid' });
-    row.usedAt = now;
-    return Promise.resolve({ kind: 'consumed', userId: row.userId });
+    if (row === undefined || row.purpose !== purpose) return { kind: 'invalid' };
+    await this.lock(row.userId, purpose);
+    if (row.usedAt !== null) return { kind: 'already-used', userId: row.userId };
+    const now = this.clock.now();
+    if (row.supersededAt !== null || row.expiresAt.getTime() <= now.getTime()) return { kind: 'invalid' };
+    row.usedAt = new Date(Math.max(now.getTime(), row.createdAt.getTime()));
+    return { kind: 'consumed', userId: row.userId, at: row.usedAt };
+  }
+
+  /** Test set-up: makes the user's tokens `ms` older (negative: newer, as if written by a clock running ahead). */
+  age(userId: string, ms: number): void {
+    const shift = (date: Date | null) => (date === null ? null : new Date(date.getTime() - ms));
+    for (const row of this.rows.values()) {
+      if (row.userId !== userId) continue;
+      Object.assign(row, { createdAt: shift(row.createdAt), expiresAt: shift(row.expiresAt), usedAt: shift(row.usedAt), supersededAt: shift(row.supersededAt) });
+    }
   }
 
   /** Test checks: the live (unused, not superseded) tokens of a user. */

@@ -16,4 +16,4 @@ const anyUser = async () => randomUUIDv7();
 describeCredentialRepositoryContract('in-memory', () => credentials, anyUser);
 describeSessionRepositoryContract('in-memory', () => sessions, anyUser);
 describeSessionCacheContract('in-memory', () => cache);
-describeEmailTokenRepositoryContract('in-memory', () => emailTokens, anyUser);
+describeEmailTokenRepositoryContract('in-memory', () => emailTokens, anyUser, async (userId, ms) => emailTokens.age(userId, ms));

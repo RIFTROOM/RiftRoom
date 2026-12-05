@@ -37,6 +37,8 @@ export interface UserDirectory {
    */
   createAccount(account: NewAccount): Promise<string>;
   findByEmail(email: string): Promise<AccountSummary | null>;
+  /** Read inside the caller's unit of work: after a lock, it sees what committed before the lock was granted. */
+  findById(userId: string): Promise<AccountSummary | null>;
   /** Marks the e-mail address verified at `at`, unless it already is. */
   markEmailVerified(userId: string, at: Date): Promise<void>;
 }

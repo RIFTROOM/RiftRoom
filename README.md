@@ -238,6 +238,7 @@ Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only wi
 | `POST /api/auth/email/verify` `{ token }` | 200 `{ "status": "verified" }` | single use, atomic, idempotent (a used token answers 200 again); 400 `INVALID_VERIFICATION_TOKEN` when unknown, expired or superseded |
 
 - Verification links are `<RIFTROOM_PUBLIC_WEB_ORIGIN>/verify-email#token=…`: 256 random bits, valid 24 hours, only their SHA-256 is stored; the token sits in the URL fragment, and opening the link changes nothing (the page posts the token).
+- One account's resends and verifications are serialised by a per-account transaction lock (lock, then token rows, then the account row); token times come from PostgreSQL's clock, read after that lock. A resend re-checks under the lock: if the address was verified meanwhile, no link is issued and no mail is sent.
 - Passwords: 10–128 characters and a local list of common passwords with pattern checks — nothing is sent anywhere.
 - Limits (Redis, keys hold only hashes): register 10/h per IP and 5/h per address, resend 20/h per IP and 3/h per address, verify 30 per 10 min per IP; 429 with `Retry-After`. Redis down → 503 (fail closed). At most 4 Argon2id hashes run at once, 64 wait, more → 503.
 

@@ -53,6 +53,11 @@ export class UsersDirectoryAdapter implements UserDirectory {
     return account === null ? null : { id: account.id, standing: account.status, emailVerified: account.emailVerified };
   }
 
+  async findById(userId: string): Promise<AccountSummary | null> {
+    const account = await this.users.getById(userId);
+    return account === null ? null : { id: account.id, standing: account.status, emailVerified: account.emailVerified };
+  }
+
   async markEmailVerified(userId: string, at: Date): Promise<void> {
     await this.users.markEmailVerified(userId, at);
   }

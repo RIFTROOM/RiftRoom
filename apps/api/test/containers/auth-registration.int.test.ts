@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUIDv7 } from 'node:crypto';
 import { createServer, type Server, type Socket } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -11,16 +11,15 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { EMAIL_TOKEN_REPOSITORY, type EmailTokenRepository } from '../../src/modules/auth/application/ports/email-token-repository.port.js';
 import { EMAIL_TOKEN_TTL_MS } from '../../src/modules/auth/domain/email-token.js';
-import { MAIL_EVENTS, VERIFICATION_MAIL_POLICY } from '../../src/modules/auth/infrastructure/mail/verification-mail-outbox.js';
+import { MAIL_EVENTS, VERIFICATION_MAIL_POLICY, VerificationMailOutbox } from '../../src/modules/auth/infrastructure/mail/verification-mail-outbox.js';
+import { emailTokenLockKey } from '../../src/modules/auth/infrastructure/persistence/prisma-email-token.repository.js';
 import { describeEmailTokenRepositoryContract } from '../../src/modules/auth/tests/email-token-repository.contract.js';
-import { FakeClock } from '../../src/modules/auth/tests/fakes.js';
 import { USERS_FACADE, type UsersFacade } from '../../src/modules/users/index.js';
 import { createPrismaClient, type PrismaClient } from '../../src/platform/database/prisma-client.js';
 import { DATABASE_ENV } from '../../src/platform/database/prisma.service.js';
 import { MAIL_ENV } from '../../src/platform/mail/mail-transport.js';
 import { createApiLogger } from '../../src/platform/observability/logger.js';
 import { REDIS_ENV } from '../../src/platform/redis/redis.service.js';
-import { CLOCK } from '../../src/shared/clock.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/shared/unit-of-work.js';
 import { startMailpit, startPostgres, startRedis, type TestMailpit, type TestPostgres, type TestRedis } from './preset.js';
 
@@ -47,7 +46,6 @@ let api = '';
 let apiWithStuckMail = '';
 let apiWithoutRedis = '';
 let main: INestApplication | undefined;
-const clock = new FakeClock(new Date());
 const logs: string[] = [];
 const sentTokens: string[] = [];
 
@@ -67,8 +65,6 @@ async function startApi(env: { redisUrl: string; smtpUrl: string; ready?: boolea
     .useValue({ RIFTROOM_SMTP_URL: env.smtpUrl, RIFTROOM_MAIL_FROM: FROM, RIFTROOM_PUBLIC_WEB_ORIGIN: ORIGIN })
     .overrideProvider(VERIFICATION_MAIL_POLICY)
     .useValue({ retryDelaysMs: [100], maxPending: 50, drainTimeoutMs: 1_000 })
-    .overrideProvider(CLOCK)
-    .useValue(clock)
     .compile();
   const app = configureApp(moduleRef.createNestApplication({ logger: false }), { logger });
   // Test only: every request comes from 127.0.0.1; X-Forwarded-For lets each act as its own client (per-IP limits).
@@ -171,6 +167,18 @@ async function accountRows(email: string) {
     FROM users.users u WHERE u.email = ${email}`;
 }
 
+/**
+ * Makes a user's stored tokens `ms` older (negative: newer). Token times come from PostgreSQL's clock, read by the
+ * repository after its lock — they cannot be set, so the test moves the rows instead of the clock.
+ */
+async function ageTokens(userId: string, ms: number): Promise<void> {
+  const shift = `${ms} milliseconds`;
+  await sql!.$executeRaw`
+    UPDATE auth.email_tokens SET created_at = created_at - ${shift}::interval, expires_at = expires_at - ${shift}::interval,
+      used_at = used_at - ${shift}::interval, superseded_at = superseded_at - ${shift}::interval
+    WHERE user_id = ${userId}::uuid`;
+}
+
 describe('registration and verification over PostgreSQL, Redis and Mailpit', () => {
   it('registers: 202, one account + Argon2id credential + one hashed token, and a real mail with the link', async () => {
     const answer = await post(api, AUTH_ROUTES.register, { ...registration('anna.k'), email: ' Anna.K@Example.TEST ' });
@@ -268,7 +276,7 @@ describe('registration and verification over PostgreSQL, Redis and Mailpit', () 
   it('a link stops working 24 hours after issue', async () => {
     await post(api, AUTH_ROUTES.register, registration('late.click'));
     const token = await tokenFromMail('late.click@example.test');
-    clock.advance(EMAIL_TOKEN_TTL_MS);
+    await ageTokens((await accountRows('late.click@example.test'))[0]!.id, EMAIL_TOKEN_TTL_MS);
     const answer = await post(api, AUTH_ROUTES.verifyEmail, { token });
     expect(answer.status).toBe(400);
     expect(JSON.parse(answer.text)).toEqual({ error: { code: 'INVALID_VERIFICATION_TOKEN', message: 'The link is invalid or has expired.' } });
@@ -344,6 +352,154 @@ describe('PrismaEmailTokenRepository passes the port contract on PostgreSQL 18',
       const suffix = Math.random().toString(36).slice(2, 10);
       return (await users.create({ email: `contract.${suffix}@example.test`, handle: `contract_${suffix}`, displayName: 'Contract' })).id;
     },
+    ageTokens,
     (work) => main!.get<UnitOfWork>(UNIT_OF_WORK, { strict: false }).run(work),
   );
+});
+
+/** The client of an interactive transaction. */
+type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
+type HeldLock = { readonly tx: Promise<Tx>; release(): Promise<void> };
+
+function holdTokenLock(userId: string): HeldLock {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held!: (tx: Tx) => void;
+  const tx = new Promise<Tx>((resolve) => (held = resolve));
+  const done = sql!.$transaction(
+    async (locked) => {
+      await locked.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${emailTokenLockKey('verify_email', userId)}::text, 0))`;
+      held(locked);
+      await released;
+    },
+    { timeout: 30_000, maxWait: 5_000 },
+  );
+  return {
+    tx,
+    async release() {
+      release();
+      await done;
+    },
+  };
+}
+
+/** Transactions waiting for the user's token lock (a bigint advisory key: classid = high half, objid = low half). */
+async function lockWaiters(userId: string): Promise<number> {
+  const [row] = await sql!.$queryRaw<{ n: number }[]>`
+    WITH k AS (SELECT hashtextextended(${emailTokenLockKey('verify_email', userId)}::text, 0) AS key)
+    SELECT count(*)::int AS n FROM pg_locks, k
+    WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
+      AND classid = ((k.key >> 32) & 4294967295)::oid AND objid = (k.key & 4294967295)::oid`;
+  return row!.n;
+}
+
+const untilWaiting = (userId: string, count: number) =>
+  expect.poll(() => lockWaiters(userId), { timeout: 10_000, interval: 20 }).toBe(count);
+
+/** Every mail handed to the outbox has been delivered (or given up): Mailpit's count is final. */
+const mailSettled = () => main!.get(VerificationMailOutbox, { strict: false }).settled();
+
+async function registered(name: string): Promise<{ email: string; userId: string; token: string }> {
+  const email = `${name}@example.test`;
+  expect((await post(api, AUTH_ROUTES.register, registration(name))).status).toBe(202);
+  const token = await tokenFromMail(email);
+  return { email, userId: (await accountRows(email))[0]!.id, token };
+}
+
+async function tokensOf(userId: string) {
+  return sql!.$queryRaw<{ hash: string; created: Date; superseded: Date | null; used: Date | null }[]>`
+    SELECT token_hash AS hash, created_at AS created, superseded_at AS superseded, used_at AS used
+    FROM auth.email_tokens WHERE user_id = ${userId}::uuid`;
+}
+
+/*
+ * One account's resends and verifications are serialised by the repository's per-user advisory lock. To make the
+ * interleavings deterministic, the test holds that very lock in its own transaction, lets the requests queue up behind
+ * it — confirmed in pg_locks, in a known order — and only then releases it. PostgreSQL grants a contended lock to its
+ * waiters in the order they asked.
+ */
+describe('one account, concurrent requests: serialised by the token lock, in a deterministic order', () => {
+  it('a resend that waited for the lock takes its time after it: never older than a token committed meanwhile', async () => {
+    const { email, userId, token: first } = await registered('lock.time');
+    const lock = holdTokenLock(userId);
+    const tx = await lock.tx;
+
+    const resend = post(api, AUTH_ROUTES.resendVerification, { email });
+    await untilWaiting(userId, 1);
+    // A competing issue commits while the resend waits — at a time later than the resend's start.
+    const competing = sha256(randomUUIDv7());
+    await tx.$executeRaw`
+      UPDATE auth.email_tokens SET superseded_at = date_trunc('milliseconds', clock_timestamp())
+      WHERE user_id = ${userId}::uuid AND used_at IS NULL AND superseded_at IS NULL`;
+    await tx.$executeRaw`
+      INSERT INTO auth.email_tokens (id, user_id, purpose, token_hash, created_at, expires_at)
+      VALUES (${randomUUIDv7()}::uuid, ${userId}::uuid, 'verify_email', ${competing},
+              date_trunc('milliseconds', clock_timestamp()), date_trunc('milliseconds', clock_timestamp()) + interval '24 hours')`;
+    await lock.release();
+
+    expect((await resend).status).toBe(202);
+    const rows = await tokensOf(userId);
+    expect(rows).toHaveLength(3);
+    const theirs = rows.find((row) => row.hash === competing);
+    const ours = rows.find((row) => row.hash !== competing && row.hash !== sha256(first));
+    expect(ours!.created.getTime()).toBeGreaterThanOrEqual(theirs!.created.getTime());
+    expect(theirs!.superseded).toEqual(ours!.created);
+    expect(rows.filter((row) => row.used === null && row.superseded === null)).toEqual([ours]);
+
+    const mailed = await tokenFromMail(email, 2);
+    expect(sha256(mailed)).toBe(ours!.hash);
+    expect((await post(api, AUTH_ROUTES.verifyEmail, { token: first })).status).toBe(400);
+    expect((await post(api, AUTH_ROUTES.verifyEmail, { token: mailed })).status).toBe(200);
+  });
+
+  it('verification first, resend second: the resend decides again under the lock — no link, no mail, the same 202', async () => {
+    const { email, userId, token } = await registered('verify.first');
+    const lock = holdTokenLock(userId);
+    await lock.tx;
+
+    const verify = post(api, AUTH_ROUTES.verifyEmail, { token });
+    await untilWaiting(userId, 1);
+    // The resend has passed its first look-up (unverified) and waits inside its unit of work.
+    const resend = post(api, AUTH_ROUTES.resendVerification, { email });
+    await untilWaiting(userId, 2);
+    await lock.release();
+
+    const [verified, resent] = await Promise.all([verify, resend]);
+    expect(verified.status).toBe(200);
+    expect(resent.status).toBe(202);
+    expect(JSON.parse(resent.text)).toEqual({ status: 'accepted' });
+    expect((await accountRows(email))[0]).toMatchObject({ verified: true, tokens: 1, live: 0 });
+    const [row] = await tokensOf(userId);
+    const [user] = await sql!.$queryRaw<{ verified_at: Date }[]>`SELECT email_verified_at AS verified_at FROM users.users WHERE id = ${userId}::uuid`;
+    expect(user!.verified_at).toEqual(row!.used);
+
+    await mailSettled();
+    expect(await mailsTo(email)).toHaveLength(1);
+  });
+
+  it('resend first, verification second: the waiting link was superseded — 400, still unverified; the new link works', async () => {
+    const { email, userId, token: first } = await registered('resend.first');
+    const lock = holdTokenLock(userId);
+    await lock.tx;
+
+    const resend = post(api, AUTH_ROUTES.resendVerification, { email });
+    await untilWaiting(userId, 1);
+    const verify = post(api, AUTH_ROUTES.verifyEmail, { token: first });
+    await untilWaiting(userId, 2);
+    await lock.release();
+
+    const [resent, refused] = await Promise.all([resend, verify]);
+    expect(resent.status).toBe(202);
+    expect(refused.status).toBe(400);
+    expect(JSON.parse(refused.text)).toEqual({ error: { code: 'INVALID_VERIFICATION_TOKEN', message: 'The link is invalid or has expired.' } });
+    expect((await accountRows(email))[0]).toMatchObject({ verified: false, tokens: 2, live: 1 });
+    const rows = await tokensOf(userId);
+    const old = rows.find((row) => row.hash === sha256(first));
+    const current = rows.find((row) => row.hash !== sha256(first));
+    expect(old).toMatchObject({ hash: sha256(first), used: null, superseded: current!.created });
+
+    const second = await tokenFromMail(email, 2);
+    expect(sha256(second)).toBe(current!.hash);
+    expect((await post(api, AUTH_ROUTES.verifyEmail, { token: second })).status).toBe(200);
+  });
 });
