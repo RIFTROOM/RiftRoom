@@ -109,6 +109,17 @@ export class SessionsService {
     return authenticated(entry);
   }
 
+  /**
+   * Revokes the session presented for sign-out. Read PostgreSQL directly: if an earlier attempt wrote
+   * the Redis tombstone but failed to persist revocation, a retry still completes the database write.
+   */
+  async revokeToken(token: string): Promise<void> {
+    const hash = this.tokens.hashOf(token);
+    if (hash === null) return;
+    const session = await this.sessions.findByTokenHash(hash);
+    if (session !== null && session.revokedAt === null) await this.revokeAll([session]);
+  }
+
   /** Ends one session (sign-out, AUTH-4). Idempotent. Rejects — revoking nothing — when the cache is unreachable. */
   async revoke(sessionId: string, userId: string): Promise<void> {
     const sessions = (await this.sessions.findUnrevokedByUser(userId)).filter(({ id }) => id === sessionId);

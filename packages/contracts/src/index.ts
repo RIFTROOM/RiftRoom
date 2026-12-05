@@ -5,6 +5,9 @@ export type { DependencyState, HealthResponse, ReadinessDependency, ReadinessRes
 export {
   AcceptedResponseSchema,
   AUTH_ROUTES,
+  LoginRequestSchema,
+  LoginResponseSchema,
+  LogoutRequestSchema,
   RegisterRequestSchema,
   ResendVerificationRequestSchema,
   VERIFY_EMAIL_PAGE,
@@ -12,4 +15,4 @@ export {
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
 } from './auth.js';
-export type { AcceptedResponse, RegisterRequest, ResendVerificationRequest, VerifyEmailRequest, VerifyEmailResponse } from './auth.js';
+export type { AcceptedResponse, LoginRequest, LoginResponse, RegisterRequest, ResendVerificationRequest, VerifyEmailRequest, VerifyEmailResponse } from './auth.js';
