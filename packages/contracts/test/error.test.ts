@@ -37,6 +37,7 @@ describe('ApiErrorSchema', () => {
       'HANDLE_TAKEN',
       'INVALID_VERIFICATION_TOKEN',
       'INVALID_CREDENTIALS',
+      'INVALID_RESET_TOKEN',
     ]);
   });
 });

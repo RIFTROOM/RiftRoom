@@ -16,6 +16,8 @@ export const AUTH_ROUTES = Object.freeze({
   register: '/api/auth/register',
   resendVerification: '/api/auth/email/resend',
   verifyEmail: '/api/auth/email/verify',
+  forgotPassword: '/api/auth/password/forgot',
+  resetPassword: '/api/auth/password/reset',
 });
 
 /**
@@ -64,3 +66,33 @@ export const LoginResponseSchema = z.object({
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
 export const LogoutRequestSchema = z.strictObject({});
+
+/*
+ * Password reset (Stage 6.5, AUTH-5). Asking for a reset answers the same 202 `accepted` whether or not the
+ * address has an account (the mail is the only outcome); the reset itself sets the new password, ends every
+ * session of the account and signs nobody in — the user signs in with the new password afterwards.
+ */
+
+/**
+ * The web page the reset mail links to: `<public web origin>/reset-password#token=<token>`. As with verification,
+ * the token is in the fragment (never in a server log or a Referer header) and opening the link changes nothing —
+ * the page sends the token and the new password to `AUTH_ROUTES.resetPassword` (POST).
+ */
+export const RESET_PASSWORD_PAGE = '/reset-password';
+export const RESET_PASSWORD_TOKEN_PARAMETER = 'token';
+
+export const ForgotPasswordRequestSchema = z.object({ email: z.string().min(1).max(320) }).strict();
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+/** The new password is checked against the same policy as at registration. */
+export const ResetPasswordRequestSchema = z
+  .object({
+    token: z.string().min(1).max(128),
+    password: z.string().min(1).max(1024),
+  })
+  .strict();
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+/** 200 of a reset: no session, no cookie, no account data. */
+export const PasswordResetResponseSchema = z.object({ status: z.literal('password_reset') }).strict();
+export type PasswordResetResponse = z.infer<typeof PasswordResetResponseSchema>;

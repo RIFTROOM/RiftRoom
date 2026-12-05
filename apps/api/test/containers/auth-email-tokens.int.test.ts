@@ -67,11 +67,11 @@ describe.each([
 ])('auth.email_tokens — %s', (_name, database) => {
   const verdict = (statement: string) => sqlVerdict(database().sql, statement);
 
-  it('all five migrations are applied, in order', async () => {
+  it('every migration is applied, in order (Stage 6.5 included)', async () => {
     const rows = await database().sql.$queryRaw<{ name: string }[]>`
       SELECT migration_name AS name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name`;
     expect(rows.map(({ name }) => name)).toEqual(await migrationNames());
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
   });
 
   it('accepts a valid token of an existing account', async () => {
@@ -100,7 +100,7 @@ describe.each([
     expect(await verdict(tokenRow(userId, { used: `now() - interval '1 hour'` }))).toBe('23514 email_tokens_times_valid');
     expect(await verdict(tokenRow(userId, { used: 'now()', superseded: 'now()' }))).toBe('23514 email_tokens_single_end');
     expect(await verdict(`INSERT INTO auth.email_tokens (id, user_id, purpose, token_hash, created_at, expires_at)
-      VALUES ('${randomUUIDv7()}', '${userId}', 'reset_password', '${sha('p')}', now(), now() + interval '1 day')`)).toBe('22P02'); // invalid enum value: no constraint name
+      VALUES ('${randomUUIDv7()}', '${userId}', 'sign_in', '${sha('p')}', now(), now() + interval '1 day')`)).toBe('22P02'); // invalid enum value: no constraint name
   });
 });
 

@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   AcceptedResponseSchema,
   AUTH_ROUTES,
+  ForgotPasswordRequestSchema,
   LoginRequestSchema,
   LoginResponseSchema,
   LogoutRequestSchema,
+  PasswordResetResponseSchema,
   RegisterRequestSchema,
   ResendVerificationRequestSchema,
+  RESET_PASSWORD_PAGE,
+  RESET_PASSWORD_TOKEN_PARAMETER,
+  ResetPasswordRequestSchema,
   VERIFY_EMAIL_PAGE,
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
@@ -47,6 +52,8 @@ describe('registration contract (Stage 6.3)', () => {
       register: '/api/auth/register',
       resendVerification: '/api/auth/email/resend',
       verifyEmail: '/api/auth/email/verify',
+      forgotPassword: '/api/auth/password/forgot',
+      resetPassword: '/api/auth/password/reset',
     });
     expect(VERIFY_EMAIL_PAGE).toBe('/verify-email');
   });
@@ -64,5 +71,28 @@ describe('login and logout contracts', () => {
     expect(LoginResponseSchema.safeParse({ status: 'authenticated', token: 'synthetic' }).success).toBe(false);
     expect(LogoutRequestSchema.safeParse({}).success).toBe(true);
     expect(LogoutRequestSchema.safeParse({ userId: 'other' }).success).toBe(false);
+  });
+});
+
+describe('password reset contracts (Stage 6.5)', () => {
+  it('the request takes only an e-mail address, bounded like registration', () => {
+    expect(ForgotPasswordRequestSchema.parse({ email: 'reset@example.test' })).toEqual({ email: 'reset@example.test' });
+    expect(ForgotPasswordRequestSchema.safeParse({ email: 'reset@example.test', redirect: 'https://evil.test' }).success).toBe(false);
+    expect(ForgotPasswordRequestSchema.safeParse({ email: `${'a'.repeat(320)}@x.test` }).success).toBe(false);
+  });
+
+  it('the reset takes a bounded token and a bounded new password, nothing else', () => {
+    const body = { token: 'x'.repeat(43), password: 'новий довгий пароль 2026' };
+    expect(ResetPasswordRequestSchema.parse(body)).toEqual(body);
+    expect(ResetPasswordRequestSchema.safeParse({ ...body, token: 'x'.repeat(129) }).success).toBe(false);
+    expect(ResetPasswordRequestSchema.safeParse({ ...body, password: 'x'.repeat(1025) }).success).toBe(false);
+    expect(ResetPasswordRequestSchema.safeParse({ ...body, userId: 'other' }).success).toBe(false);
+  });
+
+  it('the answer carries no session, cookie value or account data; the link keeps the token in the fragment', () => {
+    expect(PasswordResetResponseSchema.parse({ status: 'password_reset' })).toEqual({ status: 'password_reset' });
+    expect(PasswordResetResponseSchema.safeParse({ status: 'password_reset', session: 'synthetic' }).success).toBe(false);
+    expect(RESET_PASSWORD_PAGE).toBe('/reset-password');
+    expect(RESET_PASSWORD_TOKEN_PARAMETER).toBe('token');
   });
 });

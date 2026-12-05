@@ -15,22 +15,39 @@ export function describeCredentialRepositoryContract(
   existingUser: () => Promise<string>,
 ): void {
   describe(`CredentialRepository contract — ${adapter}`, () => {
-    it('stores a hash and finds it by user id', async () => {
+    it('stores a first password as version 1 and finds it by user id', async () => {
       const userId = await existingUser();
       await repository().save(userId, fakeHash('one'));
-      expect(await repository().findHash(userId)).toBe(fakeHash('one'));
+      expect(await repository().find(userId)).toEqual({ passwordHash: fakeHash('one'), version: 1 });
+      expect(await repository().lockVersion(userId)).toBe(1);
     });
 
-    it('replaces the hash of the same user (one password per user)', async () => {
+    it('a new password replaces the old one and raises the version (one password per user)', async () => {
       const userId = await existingUser();
       await repository().save(userId, fakeHash('old'));
       await repository().save(userId, fakeHash('new'));
-      expect(await repository().findHash(userId)).toBe(fakeHash('new'));
+      expect(await repository().find(userId)).toEqual({ passwordHash: fakeHash('new'), version: 2 });
+      expect(await repository().lockVersion(userId)).toBe(2);
+    });
+
+    it('a rehash replaces the hash only while it is still the expected one, and keeps the version', async () => {
+      const userId = await existingUser();
+      await repository().save(userId, fakeHash('first'));
+      expect(await repository().rehash(userId, fakeHash('first'), fakeHash('rehashed'))).toBe(true);
+      expect(await repository().find(userId)).toEqual({ passwordHash: fakeHash('rehashed'), version: 1 });
+
+      // A new password arrived after the old one was checked: the late rehash of the old password writes nothing.
+      await repository().save(userId, fakeHash('reset'));
+      expect(await repository().rehash(userId, fakeHash('rehashed'), fakeHash('old-again'))).toBe(false);
+      expect(await repository().find(userId)).toEqual({ passwordHash: fakeHash('reset'), version: 2 });
     });
 
     it('finds nothing for a user without a password or a malformed id', async () => {
-      expect(await repository().findHash(randomUUIDv7())).toBeNull();
-      expect(await repository().findHash('not-a-uuid')).toBeNull();
+      expect(await repository().find(randomUUIDv7())).toBeNull();
+      expect(await repository().find('not-a-uuid')).toBeNull();
+      expect(await repository().lockVersion(randomUUIDv7())).toBeNull();
+      expect(await repository().lockVersion('not-a-uuid')).toBeNull();
+      expect(await repository().rehash(randomUUIDv7(), fakeHash('a'), fakeHash('b'))).toBe(false);
     });
   });
 }
