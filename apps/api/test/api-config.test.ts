@@ -93,7 +93,14 @@ describe('loadApiConfig', () => {
   });
 });
 
-describe('RIFTROOM_AUTH_HTTP — the opt-in of the auth endpoints (Stage 6.3)', () => {
+describe('RIFTROOM_AUTH_HTTP — the opt-in of the auth endpoints', () => {
+  it('refuses production exposure while verified credential ownership is pending', () => {
+    expect(loadApiConfig({ NODE_ENV: 'production' }).authHttp).toBe(false);
+    expect(() => loadApiConfig({ NODE_ENV: 'production', RIFTROOM_AUTH_HTTP: 'enabled' })).toThrow(
+      /RIFTROOM_AUTH_HTTP: must be disabled in production/,
+    );
+  });
+
   it('is disabled unless set to `enabled`; blank means the default', () => {
     expect(loadApiConfig({}).authHttp).toBe(false);
     expect(loadApiConfig({ RIFTROOM_AUTH_HTTP: '' }).authHttp).toBe(false);
