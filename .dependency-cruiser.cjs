@@ -366,6 +366,22 @@ module.exports = {
       from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/redis|modules/[^/]+/infrastructure)/' },
       to: { path: '^apps/api/src/platform/redis/' },
     },
+    {
+      name: 'api-mailer-only-in-platform-mail',
+      comment:
+        'B8 (Stage 6.3): the SMTP client (nodemailer) is used only by platform/mail — one place owns the mail server settings, timeouts and the no-file / no-URL access policy.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/platform/mail/' },
+      to: { path: '(^|/)node_modules/nodemailer/' },
+    },
+    {
+      name: 'api-mail-module-only-from-mail-or-infrastructure',
+      comment:
+        'B8 (activation, Stage 6.3): platform/mail (MailModule, MailTransport) is imported only by platform/mail itself and modules/*/infrastructure — explicit activation, as with DatabaseModule (B5) and RedisModule (B7). The composition root, inbound and application code do not reach the mail server.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform/mail|modules/[^/]+/infrastructure)/' },
+      to: { path: '^apps/api/src/platform/mail/' },
+    },
   ],
   options: {
     // The generated Prisma Client (prisma generate, gitignored) is Prisma's code, with its own internal

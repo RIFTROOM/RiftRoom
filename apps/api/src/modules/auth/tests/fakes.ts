@@ -4,7 +4,20 @@ import type { Session } from '../domain/session.js';
 import type { CredentialRepository } from '../application/ports/credential-repository.port.js';
 import type { CachedSession, SessionCache, SessionCacheLookup } from '../application/ports/session-cache.port.js';
 import type { NewSession, SessionRepository } from '../application/ports/session-repository.port.js';
-import type { AccountStanding, UserDirectory } from '../application/ports/user-directory.port.js';
+import {
+  AccountEmailTakenError,
+  AccountFieldInvalidError,
+  AccountHandleTakenError,
+  type AccountStanding,
+  type AccountSummary,
+  type NewAccount,
+  type UserDirectory,
+} from '../application/ports/user-directory.port.js';
+import type { EmailTokenRepository, EmailTokenUse, IssuedEmailToken, NewEmailToken } from '../application/ports/email-token-repository.port.js';
+import type { RateLimit, RateLimitDecision, RateLimiter } from '../application/ports/rate-limiter.port.js';
+import type { VerificationMail, VerificationMailer } from '../application/ports/verification-mailer.port.js';
+import { emailTokenExpiry, type EmailTokenPurpose } from '../domain/email-token.js';
+import type { UnitOfWork } from '../../../shared/unit-of-work.js';
 
 /*
  * Test doubles of the `auth` ports (ARCHITECTURE §8: in-memory adapters, fake clock). Test code only — never
@@ -25,10 +38,25 @@ export class FakeClock implements Clock {
   }
 }
 
+interface FakeAccount {
+  readonly email: string;
+  readonly handle: string;
+  standing: Exclude<AccountStanding, 'unknown'>;
+  verifiedAt: Date | null;
+}
+
+/**
+ * UserDirectory over a map. Its own simple rules stand in for the `users` module's (lower-case trimmed e-mail with
+ * one @; handle of 3–30 lower-case letters, digits and `_`; display name of 2–40 characters) — enough for the
+ * use cases; the real rules are tested in `users` and through the real adapter in the integration tests.
+ */
 export class FakeUserDirectory implements UserDirectory {
   readonly standings = new Map<string, AccountStanding>();
+  readonly accounts = new Map<string, FakeAccount>();
+  /** Set to make every call reject, like an unreachable database. */
+  failing = false;
 
-  /** A new user id with the given standing. */
+  /** A new user id with the given standing (no e-mail or handle — Stage 6.2 tests). */
   add(standing: AccountStanding = 'active'): string {
     const id = randomUUIDv7();
     this.standings.set(id, standing);
@@ -36,7 +64,182 @@ export class FakeUserDirectory implements UserDirectory {
   }
 
   standingOf(userId: string): Promise<AccountStanding> {
-    return Promise.resolve(this.standings.get(userId) ?? 'unknown');
+    return Promise.resolve(this.accounts.get(userId)?.standing ?? this.standings.get(userId) ?? 'unknown');
+  }
+
+  normalizeNewAccount({ email, handle, displayName }: NewAccount): NewAccount {
+    const canonical = this.canonicalEmail(email);
+    if (canonical === null) throw new AccountFieldInvalidError('email');
+    const canonicalHandle = canonicalHandleOf(handle);
+    if (canonicalHandle === null) throw new AccountFieldInvalidError('handle');
+    const name = displayName.trim();
+    if ([...name].length < 2 || [...name].length > 40) throw new AccountFieldInvalidError('displayName');
+    return { email: canonical, handle: canonicalHandle, displayName: name };
+  }
+
+  canonicalEmail(email: string): string | null {
+    const canonical = email.trim().toLowerCase();
+    return /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(canonical) ? canonical : null;
+  }
+
+  isHandleAvailable(handle: string): Promise<boolean> {
+    const canonical = canonicalHandleOf(handle);
+    if (canonical === null) return Promise.reject(new AccountFieldInvalidError('handle'));
+    return this.call(() => ![...this.accounts.values()].some((account) => account.handle === canonical));
+  }
+
+  createAccount(account: NewAccount): Promise<string> {
+    return this.call(() => {
+      const { email, handle } = this.normalizeNewAccount(account);
+      const existing = [...this.accounts.values()];
+      if (existing.some((other) => other.email === email)) throw new AccountEmailTakenError();
+      if (existing.some((other) => other.handle === handle)) throw new AccountHandleTakenError();
+      const id = randomUUIDv7();
+      this.accounts.set(id, { email, handle, standing: 'active', verifiedAt: null });
+      return id;
+    });
+  }
+
+  findByEmail(email: string): Promise<AccountSummary | null> {
+    return this.call(() => {
+      const canonical = this.canonicalEmail(email);
+      const found = [...this.accounts.entries()].find(([, account]) => account.email === canonical);
+      return found === undefined ? null : { id: found[0], standing: found[1].standing, emailVerified: found[1].verifiedAt !== null };
+    });
+  }
+
+  findById(userId: string): Promise<AccountSummary | null> {
+    return this.call(() => {
+      const account = this.accounts.get(userId);
+      return account === undefined ? null : { id: userId, standing: account.standing, emailVerified: account.verifiedAt !== null };
+    });
+  }
+
+  markEmailVerified(userId: string, at: Date): Promise<void> {
+    return this.call(() => {
+      const account = this.accounts.get(userId);
+      if (account !== undefined && account.verifiedAt === null) account.verifiedAt = at;
+    });
+  }
+
+  /** Test set-up and checks: the stored account of an e-mail address. */
+  accountOf(email: string): (FakeAccount & { readonly id: string }) | undefined {
+    const found = [...this.accounts.entries()].find(([, account]) => account.email === email);
+    return found === undefined ? undefined : { id: found[0], ...found[1] };
+  }
+
+  private call<T>(work: () => T): Promise<T> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    try {
+      return Promise.resolve(work());
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error('failed'));
+    }
+  }
+}
+
+function canonicalHandleOf(handle: string): string | null {
+  const canonical = handle.trim().toLowerCase();
+  return /^[a-z][a-z0-9_]{2,29}$/.test(canonical) ? canonical : null;
+}
+
+type StoredEmailToken = NewEmailToken & IssuedEmailToken & { usedAt: Date | null; supersededAt: Date | null };
+
+/**
+ * In-memory EmailTokenRepository; passes tests/email-token-repository.contract.ts. `clock` stands in for the store's
+ * clock (PostgreSQL's in the real adapter) — the one source of token times. JavaScript runs one call at a time, so
+ * the lock itself is a no-op; `onLock` lets a test act at the moment a unit of work holds it (a verification that
+ * committed while a resend waited, say).
+ */
+export class InMemoryEmailTokenRepository implements EmailTokenRepository {
+  readonly rows = new Map<string, StoredEmailToken>();
+  failing = false;
+  /** Called on every `lock` (and so on every `issue` and `consume` of a known token). */
+  onLock: ((userId: string, purpose: EmailTokenPurpose) => void | Promise<void>) | undefined;
+
+  constructor(private readonly clock: Clock = new FakeClock()) {}
+
+  async lock(userId: string, purpose: EmailTokenPurpose): Promise<void> {
+    if (this.failing) throw new Error('database unreachable');
+    await this.onLock?.(userId, purpose);
+  }
+
+  async issue(token: NewEmailToken): Promise<IssuedEmailToken> {
+    await this.lock(token.userId, token.purpose);
+    if ([...this.rows.values()].some((row) => row.tokenHash === token.tokenHash)) throw new Error('duplicate token hash');
+    const mine = [...this.rows.values()].filter((row) => row.userId === token.userId && row.purpose === token.purpose);
+    // Never earlier than the newest token of the user and purpose — as PrismaEmailTokenRepository.
+    const createdAt = new Date(Math.max(this.clock.now().getTime(), ...mine.map((row) => row.createdAt.getTime())));
+    const expiresAt = emailTokenExpiry(createdAt);
+    for (const row of mine) if (row.usedAt === null && row.supersededAt === null) row.supersededAt = createdAt;
+    this.rows.set(token.id, { ...token, createdAt, expiresAt, usedAt: null, supersededAt: null });
+    return { createdAt, expiresAt };
+  }
+
+  async consume(tokenHash: string, purpose: EmailTokenPurpose): Promise<EmailTokenUse> {
+    if (this.failing) throw new Error('database unreachable');
+    const row = [...this.rows.values()].find((candidate) => candidate.tokenHash === tokenHash);
+    if (row === undefined || row.purpose !== purpose) return { kind: 'invalid' };
+    await this.lock(row.userId, purpose);
+    if (row.usedAt !== null) return { kind: 'already-used', userId: row.userId };
+    const now = this.clock.now();
+    if (row.supersededAt !== null || row.expiresAt.getTime() <= now.getTime()) return { kind: 'invalid' };
+    row.usedAt = new Date(Math.max(now.getTime(), row.createdAt.getTime()));
+    return { kind: 'consumed', userId: row.userId, at: row.usedAt };
+  }
+
+  /** Test set-up: makes the user's tokens `ms` older (negative: newer, as if written by a clock running ahead). */
+  age(userId: string, ms: number): void {
+    const shift = (date: Date | null) => (date === null ? null : new Date(date.getTime() - ms));
+    for (const row of this.rows.values()) {
+      if (row.userId !== userId) continue;
+      Object.assign(row, { createdAt: shift(row.createdAt), expiresAt: shift(row.expiresAt), usedAt: shift(row.usedAt), supersededAt: shift(row.supersededAt) });
+    }
+  }
+
+  /** Test checks: the live (unused, not superseded) tokens of a user. */
+  liveOf(userId: string): StoredEmailToken[] {
+    return [...this.rows.values()].filter((row) => row.userId === userId && row.usedAt === null && row.supersededAt === null);
+  }
+}
+
+/** In-memory fixed-window RateLimiter on a FakeClock; records the subjects it saw. */
+export class InMemoryRateLimiter implements RateLimiter {
+  private readonly windows = new Map<string, { count: number; endsAt: number }>();
+  readonly subjects: string[] = [];
+  failing = false;
+
+  constructor(private readonly clock: Clock) {}
+
+  hit({ bucket, limit, windowSeconds }: RateLimit, subject: string): Promise<RateLimitDecision> {
+    if (this.failing) return Promise.reject(new Error('redis unreachable'));
+    this.subjects.push(subject);
+    const key = `${bucket}|${subject}`;
+    const now = this.clock.now().getTime();
+    const current = this.windows.get(key);
+    const window = current === undefined || current.endsAt <= now ? { count: 0, endsAt: now + windowSeconds * 1000 } : current;
+    window.count += 1;
+    this.windows.set(key, window);
+    return Promise.resolve(window.count <= limit ? { allowed: true } : { allowed: false, retryAfterSeconds: Math.ceil((window.endsAt - now) / 1000) });
+  }
+}
+
+/** Records the mails handed over. */
+export class RecordingMailer implements VerificationMailer {
+  readonly sent: VerificationMail[] = [];
+
+  send(mail: VerificationMail): void {
+    this.sent.push(mail);
+  }
+}
+
+/** Runs the work as it is (the in-memory adapters have no transactions); counts the units of work. */
+export class FakeUnitOfWork implements UnitOfWork {
+  runs = 0;
+
+  run<T>(work: () => Promise<T>): Promise<T> {
+    this.runs += 1;
+    return work();
   }
 }
 

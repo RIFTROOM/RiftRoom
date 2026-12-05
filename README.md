@@ -95,6 +95,7 @@ The API validates its environment once at start-up, before the Nest application 
 |---|---|---|
 | `RIFTROOM_API_PORT` | `3000` (also when empty) | integer from 1 to 65535 |
 | `RIFTROOM_ALLOWED_ORIGINS` | none | comma-separated exact origins (`https://riftroom.example,http://localhost:5173`): scheme, host, optional port, no path. The Origin allowlist for state-changing requests ([HTTP layer](#http-layer)) |
+| `RIFTROOM_AUTH_HTTP` | `disabled` (also when empty) | `enabled` or `disabled`. `enabled` turns on the registration and e-mail verification endpoints ([Registration and e-mail verification](#registration-and-e-mail-verification)), which then require `DATABASE_URL`, `REDIS_URL` and the mail settings |
 
 The generic `PORT` is ignored on purpose: tools set it for other processes (e.g. Vite), so the API would race for their port. The Vite dev proxy follows `RIFTROOM_API_PORT` too.
 
@@ -153,7 +154,7 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 | `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
 | `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
 | `src/modules/users/` | accounts, profiles and privacy, and the documented module template ([API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md)): domain, `UserRepository` port, Prisma adapter through `TransactionalPrisma`, `UsersFacade` for other modules. **Internal**: no endpoints or UI, and `AppModule` does not import it — the API still starts without `DATABASE_URL` |
-| `src/modules/auth/` | credentials and sessions (Stage 6.2, [Accounts and sessions](#accounts-and-sessions-backend-internal)). Internal like `users` |
+| `src/modules/auth/` | credentials and sessions (Stage 6.2, [Accounts and sessions](#accounts-and-sessions-backend-internal)); registration and e-mail verification (Stage 6.3, opt-in, [Registration and e-mail verification](#registration-and-e-mail-verification)) |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -199,19 +200,21 @@ npm run test:containers   # builds @riftroom/contracts, generates the Prisma Cli
 
 | Path (`apps/api/`) | What |
 |---|---|
-| `test/containers/preset.ts` | `startPostgres()` (+ `prisma migrate deploy`), `startRedis()`, `migrateDeploy()` (optionally only `upTo` a given migration, to test an upgrade); `stop()` in `afterAll`. If the test process dies, the Testcontainers reaper removes the containers |
+| `test/containers/preset.ts` | `startPostgres()` (+ `prisma migrate deploy`), `startRedis()`, `startMailpit()` (Stage 6.3), `migrateDeploy()` (optionally only `upTo` a given migration, to test an upgrade); `stop()` in `afterAll`. If the test process dies, the Testcontainers reaper removes the containers |
 | `src/modules/users/infrastructure/persistence/prisma-user.repository.int.test.ts` | the users repository on real PostgreSQL: port contract, unit of work, a race for one e-mail |
 | `src/modules/users/infrastructure/persistence/users-constraints.int.test.ts` | `UsersFacade` end to end; handle uniqueness in any letter case (also a race), Ukrainian display names, the CHECK constraints, nothing private in public profiles |
 | `src/modules/users/infrastructure/persistence/users-migration.int.test.ts` | the upgrade from Stage 5 data: migrations up to Stage 5.6, existing users inserted, then the rest — rows unchanged, no made-up profiles |
 | `test/containers/auth-users-foreign-keys.int.test.ts` | the foreign keys `auth → users.users` at the database level, on a fresh install and on an upgrade from Stage 5 data: refused for a missing account, accepted for an existing one, no delete of an account that still has a password or a session, no orphans |
 | `src/modules/auth/infrastructure/auth.int.test.ts` | `auth` on PostgreSQL + Redis: port contracts, Argon2id credentials, sessions through `SessionGuard`, cache, expiry, revocation, Redis and PostgreSQL outages |
+| `test/containers/auth-registration.int.test.ts` | registration and verification through the real API on PostgreSQL + Redis + **Mailpit**: real SMTP delivery read back through Mailpit's API, neutral answers, concurrency, expiry, limits, a stuck mail server, Redis down, no secrets in logs |
+| `test/containers/auth-email-tokens.int.test.ts` | `auth.email_tokens` on a fresh install and on an upgrade from Stage 6.2 data: foreign key, CHECK constraints |
 | `test/containers/{postgres,redis}-preset.int.test.ts` | migrations from zero; Redis with AOF / `noeviction` and the Nest-managed client |
 
 CI runs them in the job "Integration tests (Testcontainers — PostgreSQL 18, Redis 8)" of `.github/workflows/database.yml`, with decoy `DATABASE_URL` / `REDIS_URL` that point nowhere, and then checks that no container or volume is left and that no URL with credentials was printed. Details: [API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md#3-інтеграційні-тести-на-testcontainers-stage-55).
 
 ### Accounts and sessions (backend, internal)
 
-Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **without endpoints**: sign-up, sign-in, sign-out and e-mail flows arrive with Stage 6.3+, and the web app still runs on its demo adapters. Neither module is imported by `AppModule`, so the API, `/api/health`, `/api/health/ready` (503 `inactive`) and the demo start exactly as before. Details: [USERS_AUTH_FOUNDATION.md](docs/implementation/USERS_AUTH_FOUNDATION.md).
+Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **without endpoints**: registration and e-mail verification arrive with Stage 6.3 (opt-in, see below), sign-in and sign-out with Stage 6.4, and the web app still runs on its demo adapters. Neither module is imported by `AppModule`, so the API, `/api/health`, `/api/health/ready` (503 `inactive`) and the demo start exactly as before. Details: [USERS_AUTH_FOUNDATION.md](docs/implementation/USERS_AUTH_FOUNDATION.md).
 
 | Piece | What |
 |---|---|
@@ -224,6 +227,29 @@ Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **witho
 |---|---|---|
 | `RIFTROOM_SESSION_COOKIE_SECURE` | `true` | `true` — cookie `__Host-rr_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); `false` — `rr_session` without `Secure`, for plain-http localhost development only, refused when `NODE_ENV=production`. Read only when the `auth` module is activated |
 
+### Registration and e-mail verification
+
+Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only with `RIFTROOM_AUTH_HTTP=enabled`. By default nothing changes: no database, Redis or mail is touched, and `/api/health`, readiness and the demo start as before. There is still no sign-in, sign-out or password reset (Stage 6.4–6.5), and the web app keeps its demo adapters until Stage 6.7. Details: [AUTH_REGISTRATION.md](docs/implementation/AUTH_REGISTRATION.md).
+
+| Route (JSON only, else 415) | Success | Notes |
+|---|---|---|
+| `POST /api/auth/register` `{ email, handle, password, displayName? }` | 202 `{ "status": "accepted" }` | the same answer whether or not the address already has an account; account, password hash and verification token are created in one transaction, the mail is sent afterwards in the background. 400 for an invalid field or a too common password, 409 `HANDLE_TAKEN` |
+| `POST /api/auth/email/resend` `{ email }` | 202 `{ "status": "accepted" }` | the same answer for any address; a new link supersedes the old one |
+| `POST /api/auth/email/verify` `{ token }` | 200 `{ "status": "verified" }` | single use, atomic, idempotent (a used token answers 200 again); 400 `INVALID_VERIFICATION_TOKEN` when unknown, expired or superseded |
+
+- Verification links are `<RIFTROOM_PUBLIC_WEB_ORIGIN>/verify-email#token=…`: 256 random bits, valid 24 hours, only their SHA-256 is stored; the token sits in the URL fragment, and opening the link changes nothing (the page posts the token).
+- One account's resends and verifications are serialised by a per-account transaction lock (lock, then token rows, then the account row); token times come from PostgreSQL's clock, read after that lock. A resend re-checks under the lock: if the address was verified meanwhile, no link is issued and no mail is sent.
+- Passwords: 10–128 characters and a local list of common passwords with pattern checks — nothing is sent anywhere.
+- Limits (Redis, keys hold only hashes): register 10/h per IP and 5/h per address, resend 20/h per IP and 3/h per address, verify 30 per 10 min per IP; 429 with `Retry-After`. Redis down → 503 (fail closed). At most 4 Argon2id hashes run at once, 64 wait, more → 503.
+
+| Variable (only read with `RIFTROOM_AUTH_HTTP=enabled`) | Requirement |
+|---|---|
+| `RIFTROOM_SMTP_URL` | `smtp://<loopback host>:<port>` — `127.0.0.1`, `localhost` or `[::1]`, no credentials. External SMTP is refused until the mail provider is chosen (A-6): use Mailpit (`smtp://127.0.0.1:1025`, UI on `http://127.0.0.1:8025`) |
+| `RIFTROOM_MAIL_FROM` | `no-reply@riftroom.test` or `RiftRoom <no-reply@riftroom.test>` |
+| `RIFTROOM_PUBLIC_WEB_ORIGIN` | exact origin of the web app for links in mails; `https://`, or `http://` for a loopback host |
+
+A missing or invalid value stops the start (exit code 1, no port opened) with one log record `api.config_invalid` naming the keys and their requirements, never the values.
+
 ### HTTP layer
 
 `apps/api/src/platform/http/` (Stage 5.4), applied by `configureApp()` to every request, in this order:
@@ -234,7 +260,7 @@ Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **witho
 | Origin guard | for every method except GET / HEAD / OPTIONS, **before the body is read**: an `Origin` header must exactly match an origin in `RIFTROOM_ALLOWED_ORIGINS`; without `Origin`, only `Sec-Fetch-Site: same-origin` passes; with neither the request is rejected. Rejection: 403 `FORBIDDEN`. Default allowlist: empty |
 | Paths outside `/api` | 404 `NOT_FOUND` (an `ApiError`, not Express's HTML page) |
 | Body limits | JSON up to 1 MB; URL-encoded up to 16 kB, parsed flat (no endpoint uses forms). Larger: 413 `PAYLOAD_TOO_LARGE`; malformed JSON: 400 `BAD_REQUEST` |
-| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)) |
+| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)); with `RIFTROOM_AUTH_HTTP=enabled` also the [registration routes](#registration-and-e-mail-verification) |
 | Error filter | every error response is `{ "error": { "code": "NOT_FOUND", "message": "The resource was not found." } }` — `ApiError` / `ErrorCode` in `@riftroom/contracts`, `Cache-Control: no-store`. The message is fixed per code: never the exception's message, stack, path, query or input. Unknown errors are 500 `INTERNAL`, logged as one fixed record — `event: http.unhandled_error`, `code: INTERNAL` and a static `category` (`unexpected` / `http_exception`); nothing is read from the exception (no name, message, stack or cause) |
 
 For `npm run dev`, allow the Vite origin so that state-changing requests through the dev proxy pass (there are none yet):

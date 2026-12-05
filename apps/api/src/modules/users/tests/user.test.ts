@@ -15,6 +15,12 @@ describe('normalizeEmail', () => {
     ['nothing after @', 'ann@'],
     ['two @', 'ann@lee@example.com'],
     ['inner whitespace', 'ann lee@example.com'],
+    ['a list separator (two recipients)', 'ann@example.com,eve@example.com'],
+    ['a semicolon', 'ann;eve@example.com'],
+    ['angle brackets', '<ann@example.com>'],
+    ['a quote', '"ann"@example.com'],
+    ['a line break', 'ann@example.com\r\nBcc: eve@example.com'],
+    ['a control character', 'ann\u0000@example.com'],
   ])('rejects an address with %s', (_case, raw) => {
     expect(() => normalizeEmail(raw)).toThrow(InvalidEmailError);
   });

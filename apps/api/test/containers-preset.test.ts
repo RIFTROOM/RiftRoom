@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CONTAINER_LABELS, POSTGRES_IMAGE, REDIS_COMMAND, REDIS_IMAGE } from './containers/preset.js';
+import { CONTAINER_LABELS, MAILPIT_IMAGE, POSTGRES_IMAGE, REDIS_COMMAND, REDIS_IMAGE } from './containers/preset.js';
 
 /*
  * Runs without Docker (regular unit tests): the Testcontainers preset must use exactly the images and the
@@ -15,6 +15,11 @@ describe('Testcontainers preset', () => {
     expect(REDIS_IMAGE).toMatch(/^redis:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
     expect(compose).toContain(`image: ${POSTGRES_IMAGE}\n`);
     expect(compose).toContain(`image: ${REDIS_IMAGE}\n`);
+  });
+
+  it('pins the Mailpit image of compose.dev.yml, by tag and digest (Stage 6.3)', () => {
+    expect(MAILPIT_IMAGE).toMatch(/^axllent\/mailpit:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
+    expect(compose).toContain(`image: ${MAILPIT_IMAGE}\n`);
   });
 
   it('starts Redis with the command of compose.dev.yml (AOF, noeviction)', () => {

@@ -17,7 +17,7 @@ describe('ApiErrorSchema', () => {
     expect(ApiErrorSchema.safeParse({ error: { code: 'INTERNAL', message: 'x' }, statusCode: 500 }).success).toBe(false);
   });
 
-  it('lists the platform codes', () => {
+  it('lists the platform codes, then the registration codes (Stage 6.3)', () => {
     expect(ErrorCodeSchema.options).toEqual([
       'BAD_REQUEST',
       'UNAUTHENTICATED',
@@ -29,6 +29,13 @@ describe('ApiErrorSchema', () => {
       'RATE_LIMITED',
       'INTERNAL',
       'SERVICE_UNAVAILABLE',
+      'INVALID_EMAIL',
+      'INVALID_HANDLE',
+      'INVALID_DISPLAY_NAME',
+      'INVALID_PASSWORD',
+      'PASSWORD_TOO_COMMON',
+      'HANDLE_TAKEN',
+      'INVALID_VERIFICATION_TOKEN',
     ]);
   });
 });
