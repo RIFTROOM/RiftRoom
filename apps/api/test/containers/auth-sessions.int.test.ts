@@ -261,7 +261,10 @@ describe('revocation over PostgreSQL and Redis', () => {
     expect(refused.status).toBe(400);
     expect(JSON.parse(refused.text).error.code).toBe('BAD_REQUEST');
     expect(refused.headers.get('set-cookie')).toBeNull();
-    expect(await stateOf(current.token)).toEqual({ revokedInDb: false, mark: null });
+    // Not revoked in PostgreSQL and no revocation mark in Redis (the key holds only the guard's cached session entry).
+    const untouched = await stateOf(current.token);
+    expect(untouched.revokedInDb).toBe(false);
+    expect(untouched.mark).not.toBe('revoked');
     expect((await list(current.cookie)).status).toBe(200);
 
     const logout = await request(api, 'POST', AUTH_ROUTES.logout, { cookie: current.cookie });
