@@ -46,6 +46,8 @@
 
 **Stage 6.6:** [список і завершення сесій](implementation/AUTH_SESSIONS.md) — лише для підтвердженого акаунта (`SessionGuard`). Список містить тільки власні активні сесії: id, поточна, `createdAt` / `lastSeenAt` і пристрій із фіксованих значень. Без сирого User-Agent, IP, геолокації, токенів і хешів; не більше 50. Завершення однієї сесії відповідає 204 для будь-якого id (чужі й невідомі не розрізняються, ownership — `user_id` в умові `UPDATE`). Поточна сесія завершується лише через `POST /api/auth/logout` (повтор після збою PostgreSQL можливий); `revoke` з її id дає 400 без змін. «Усі інші» завжди зберігає поточну. Відкликання йде за протоколом §2 (Redis → PostgreSQL), збій дає 503 без часткового успіху. `disconnectSockets()` — Stage 7.
 
+**Stage 6.7:** [web auth](implementation/WEB_AUTH.md) — лише локальний opt-in (`vite` dev + `VITE_RIFTROOM_AUTH_HTTP=enabled`), production-збірка без коду адаптера. `GET /api/auth/session` лише читає (без `last_seen_at`, кешу й cookie), `no-store`, повертає тільки `{id, handle, displayName}` або статус; збій — 503. Клієнт: same-origin `/api`, HttpOnly cookie, Zod-перевірка кожної відповіді, нічого в Web Storage чи логах; токени посилань лише у fragment, прибираються з URL та історії, POST лише після дії користувача; 503 не трактується як вихід.
+
 ## 3. Авторизація
 
 ### 3.1 Глобальні ролі (RBAC)

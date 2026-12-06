@@ -12,6 +12,7 @@ import {
   AccountEmailTakenError,
   AccountFieldInvalidError,
   AccountHandleTakenError,
+  type AccountProfile,
   type AccountStanding,
   type AccountSummary,
   type NewAccount,
@@ -56,6 +57,12 @@ export class UsersDirectoryAdapter implements UserDirectory {
   async findById(userId: string): Promise<AccountSummary | null> {
     const account = await this.users.getById(userId);
     return account === null ? null : { id: account.id, email: account.email, standing: account.status, emailVerified: account.emailVerified };
+  }
+
+  async findProfile(userId: string): Promise<AccountProfile | null> {
+    // The public projection of `users` (id, handle, display name) — never the private account.
+    const [profile] = await this.users.getPublicProfiles([userId]);
+    return profile === undefined ? null : { handle: profile.handle, displayName: profile.displayName };
   }
 
   async markEmailVerified(userId: string, at: Date): Promise<void> {

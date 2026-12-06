@@ -28,7 +28,7 @@ describe('routes', () => {
 
   it('every screen is a lazy route (no screen code in the initial chunk)', () => {
     const children = createAppRoutes(routesConfig)[0]?.children ?? [];
-    expect(children.map((route) => route.path ?? route.id)).toEqual(['workspace', 'login', 'register', 'verify', 'forgot-password', 'reset-password', 'account', '*']);
+    expect(children.map((route) => route.path ?? route.id)).toEqual(['workspace', 'login', 'register', 'verify', 'verify-email', 'forgot-password', 'reset-password', 'account', '*']);
     // Workspace surfaces: one lazy layout route, its children only carry the URL.
     expect(children[0]?.children?.map((route) => route.path ?? '(index)')).toEqual(['(index)', 'chat', 'chat/:conversationId', 'music']);
     for (const route of children) {

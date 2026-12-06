@@ -20,6 +20,12 @@ export interface AccountSummary {
   readonly emailVerified: boolean;
 }
 
+/** The public profile of an account — what the session state shows its owner (Stage 6.7). */
+export interface AccountProfile {
+  readonly handle: string;
+  readonly displayName: string;
+}
+
 /**
  * What `auth` needs to know about users (ARCHITECTURE §8: `UserDirectoryPort`). Implemented in
  * infrastructure/modules over UsersFacade — the only place `auth` touches the `users` module (B2, B3). The adapter
@@ -41,6 +47,8 @@ export interface UserDirectory {
   findByEmail(email: string): Promise<AccountSummary | null>;
   /** Read inside the caller's unit of work: after a lock, it sees what committed before the lock was granted. */
   findById(userId: string): Promise<AccountSummary | null>;
+  /** The public profile (handle, display name) of an account, or null when there is none. */
+  findProfile(userId: string): Promise<AccountProfile | null>;
   /** Marks the e-mail address verified at `at`, unless it already is. */
   markEmailVerified(userId: string, at: Date): Promise<void>;
 }

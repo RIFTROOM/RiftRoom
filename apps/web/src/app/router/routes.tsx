@@ -72,6 +72,8 @@ export const createAppRoutes = (workspace: WorkspaceRoutesConfig): RouteObject[]
       authRoute('login', 'Вхід', 'LoginScreen'),
       authRoute('register', 'Створення облікового запису', 'RegisterScreen'),
       authRoute('verify', 'Підтвердження email', 'VerifyScreen'),
+      // Stage 6.7: the link of the verification mail (an account; the token is in the fragment, never sent by a GET).
+      authRoute('verify-email', 'Підтвердження email', 'VerifyEmailScreen'),
       authRoute('forgot-password', 'Відновлення пароля', 'ForgotPasswordScreen'),
       authRoute('reset-password', 'Новий пароль', 'ResetPasswordScreen'),
       authRoute('account', 'Профіль', 'AccountScreen'),

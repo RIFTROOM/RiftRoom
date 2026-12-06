@@ -4,7 +4,7 @@ import type { AuthSession, AuthState } from '../../modules/auth';
 import { createViewerFromAuth, GUEST_VIEWER } from './viewer';
 
 const session = (displayName: string, email = 'olena@example.com') =>
-  ({ kind: 'demo', startedAt: '', expiresAt: '', user: { id: 'u1', displayName, email, initials: 'О', emailVerified: true } }) as unknown as AuthSession;
+  ({ kind: 'demo', startedAt: '', expiresAt: '', user: { id: 'u1', handle: email.split('@')[0], displayName, email, initials: 'О', emailVerified: true } }) as unknown as AuthSession;
 
 function authStore() {
   return createStore<AuthState>(() => ({ status: 'guest', session: null, operation: null, verification: null, passwordReset: null, lastEmail: null, notice: null }));

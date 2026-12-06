@@ -4,3 +4,4 @@ export { LoginScreen } from './LoginScreen';
 export { ForgotPasswordScreen, ResetPasswordScreen } from './PasswordResetScreens';
 export { RegisterScreen } from './RegisterScreen';
 export { VerifyScreen } from './VerifyScreen';
+export { VerifyEmailScreen } from './VerifyEmailScreen';

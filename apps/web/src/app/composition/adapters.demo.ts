@@ -32,9 +32,16 @@ const DEMO_AUTH_LATENCY_MS = 300;
  * only thing written to browser storage (sessionStorage, no secrets).
  */
 export function createDemoAdapters({ sessionStorage = defaultSessionStorage(), authLatencyMs = DEMO_AUTH_LATENCY_MS }: DemoAdapterOptions = {}): DemoAdapters {
+  return { ...createDemoContentAdapters(), authApi: createDemoAuthApi({ storage: sessionStorage, latencyMs: authLatencyMs }) };
+}
+
+/**
+ * The demo content without Auth — Chat, Music, the Feed, Friends Activity and the playback session. The local-API
+ * composition (adapters.local-api.ts) pairs it with the real Auth adapter: those modules have no backend yet.
+ */
+export function createDemoContentAdapters(): Omit<DemoAdapters, 'authApi'> {
   const playbackSession = createFakePlaybackEngine();
   return {
-    authApi: createDemoAuthApi({ storage: sessionStorage, latencyMs: authLatencyMs }),
     chatApi: createDemoChatApi(),
     musicApi: createDemoMusicApi(),
     feedApi: createDemoFeed(),

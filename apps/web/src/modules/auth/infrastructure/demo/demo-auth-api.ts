@@ -135,7 +135,7 @@ export function createDemoAuthApi({
     const record: StoredSession = {
       v: RECORD_VERSION,
       kind: 'demo',
-      user: { id: user.id, displayName: user.displayName, email: user.email },
+      user: { id: user.id, displayName: user.displayName, email: user.email ?? '' },
       startedAt: session.startedAt,
       expiresAt: session.expiresAt,
     };
@@ -158,6 +158,8 @@ export function createDemoAuthApi({
   const demoDelivery = (pending: PendingCode): CodeDelivery => ({ channel: 'demo', code: pending.code });
 
   return {
+    mode: 'demo',
+
     async restoreSession(): Promise<RestoredSession> {
       const raw = storage.get(DEMO_SESSION_KEY);
       if (raw === null) return { kind: 'none' };
@@ -173,7 +175,7 @@ export function createDemoAuthApi({
         return Number.isNaN(Date.parse(record.startedAt)) || Number.isNaN(Date.parse(record.expiresAt)) ? { kind: 'invalid' } : { kind: 'expired' };
       }
       // The restored profile can sign in again after a logout in this tab.
-      accounts.set(user.value.email, { id: user.value.id, displayName: user.value.displayName });
+      accounts.set(record.user.email.trim().toLowerCase(), { id: user.value.id, displayName: user.value.displayName });
       return { kind: 'restored', session };
     },
 
@@ -182,7 +184,7 @@ export function createDemoAuthApi({
       await latency(options);
       const account = accounts.get(email);
       if (!account) return fail('invalid-credentials');
-      return ok(startSession(userOf(email, account)));
+      return ok({ kind: 'authenticated', session: startSession(userOf(email, account)) });
     },
 
     async startDemoSession(options) {
@@ -216,7 +218,7 @@ export function createDemoAuthApi({
       await latency(options);
       const pending = newCode();
       resets.set(email, pending);
-      return demoDelivery(pending);
+      return ok(demoDelivery(pending));
     },
 
     async resetPassword({ email, code }, options) {

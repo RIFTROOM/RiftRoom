@@ -307,6 +307,53 @@ describe('revocation over PostgreSQL and Redis', () => {
   });
 });
 
+/** GET /api/auth/session: always 200, no-store, never a Set-Cookie. */
+async function state(cookie?: string, base = api) {
+  const answer = await request(base, 'GET', AUTH_ROUTES.session, cookie === undefined ? {} : { cookie });
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get('cache-control')).toBe('no-store');
+  expect(answer.headers.get('set-cookie')).toBeNull();
+  return { body: JSON.parse(answer.text) as unknown, text: answer.text };
+}
+
+describe('session state for the web app (Stage 6.7, GET /api/auth/session)', () => {
+
+  it('anonymous → verification_required → authenticated (public profile only) → anonymous after logout', async () => {
+    expect((await state()).body).toEqual({ status: 'anonymous' });
+    const { email, userId } = await account('state.flow', { verified: false });
+    const session = await signIn(email);
+    expect((await state(session.cookie)).body).toEqual({ status: 'verification_required' });
+    await sql!.$executeRaw`UPDATE users.users SET email_verified_at = now() WHERE id = ${userId}::uuid`;
+    const authenticated = await state(session.cookie);
+    expect(authenticated.body).toEqual({ status: 'authenticated', user: { id: userId, handle: 'state_flow', displayName: 'state_flow' } });
+    for (const secret of [email, session.token, session.sessionId, sha256(session.token)]) expect(authenticated.text).not.toContain(secret);
+    expect((await request(api, 'POST', AUTH_ROUTES.logout, { cookie: session.cookie })).status).toBe(204);
+    expect((await state(session.cookie)).body).toEqual({ status: 'anonymous' });
+  });
+
+  it('read-only on PostgreSQL and Redis: last_seen_at is not touched and no cache entry is written', async () => {
+    const { email } = await account('state.readonly');
+    const session = await signIn(email);
+    await redis!.del(`session:${sha256(session.token)}`);
+    await sql!.$executeRaw`UPDATE auth.sessions SET last_seen_at = now() - interval '1 hour', created_at = now() - interval '2 hours' WHERE token_hash = ${sha256(session.token)}`;
+    const [before] = await sql!.$queryRaw<{ seen: Date }[]>`SELECT last_seen_at AS seen FROM auth.sessions WHERE token_hash = ${sha256(session.token)}`;
+    expect((await state(session.cookie)).body).toMatchObject({ status: 'authenticated' });
+    const [after] = await sql!.$queryRaw<{ seen: Date }[]>`SELECT last_seen_at AS seen FROM auth.sessions WHERE token_hash = ${sha256(session.token)}`;
+    expect(after!.seen).toEqual(before!.seen);
+    expect(await redis!.get(`session:${sha256(session.token)}`)).toBeNull();
+  });
+
+  it('without the session cache (Redis ACL) the database decides; a revoked session is anonymous', async () => {
+    const { email } = await account('state.nocache');
+    const session = await signIn(email);
+    const viaDb = await request(apiWithoutSessionCache, 'GET', AUTH_ROUTES.session, { cookie: session.cookie });
+    expect(viaDb.status).toBe(200);
+    expect(JSON.parse(viaDb.text)).toMatchObject({ status: 'authenticated' });
+    expect((await request(api, 'POST', AUTH_ROUTES.logout, { cookie: session.cookie })).status).toBe(204);
+    expect(JSON.parse((await request(apiWithoutSessionCache, 'GET', AUTH_ROUTES.session, { cookie: session.cookie })).text)).toEqual({ status: 'anonymous' });
+  });
+});
+
 describe('failures: nothing partial is reported, and a retry completes', () => {
   it('Redis refuses the revocation marks: 503, nothing revoked in either store, the cookie kept; the retry succeeds', async () => {
     const { email } = await account('failure.redis');
