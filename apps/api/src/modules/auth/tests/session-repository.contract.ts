@@ -63,7 +63,7 @@ export function describeSessionRepositoryContract(
       const newer = await aSession({ userId, createdAt: at(1_000), lastSeenAt: at(1_000) });
       const revoked = await aSession({ userId });
       for (const session of [newer, older, revoked, await aSession()]) await repository().add(session);
-      await repository().markRevoked([revoked.id], at(5_000));
+      await repository().markRevoked(userId, [revoked.id], at(5_000));
 
       expect((await repository().findUnrevokedByUser(userId)).map(({ id }) => id)).toEqual([older.id, newer.id]);
       expect(await repository().findUnrevokedByUser('not-a-uuid')).toEqual([]);
@@ -82,7 +82,7 @@ export function describeSessionRepositoryContract(
       const expired = await aSession({ expiresAt: at(DAY) });
       await repository().add(revoked);
       await repository().add(expired);
-      await repository().markRevoked([revoked.id], at(1_000));
+      await repository().markRevoked(revoked.userId, [revoked.id], at(1_000));
 
       expect(await repository().touch(revoked.id, at(2_000))).toBeNull();
       expect(await repository().touch(expired.id, at(DAY))).toBeNull();
@@ -91,15 +91,48 @@ export function describeSessionRepositoryContract(
     });
 
     it('markRevoked revokes once: a second call keeps the first time and counts nothing', async () => {
-      const a = await aSession();
-      const b = await aSession();
+      const userId = await existingUser();
+      const a = await aSession({ userId });
+      const b = await aSession({ userId });
       await repository().add(a);
       await repository().add(b);
 
-      expect(await repository().markRevoked([a.id, b.id, randomUUIDv7(), 'not-a-uuid'], at(1_000))).toBe(2);
-      expect(await repository().markRevoked([a.id], at(9_000))).toBe(0);
+      expect(await repository().markRevoked(userId, [a.id, b.id, randomUUIDv7(), 'not-a-uuid'], at(1_000))).toBe(2);
+      expect(await repository().markRevoked(userId, [a.id], at(9_000))).toBe(0);
       expect((await repository().findByTokenHash(a.tokenHash))!.revokedAt).toEqual(at(1_000));
-      expect(await repository().markRevoked([], at(9_000))).toBe(0);
+      expect(await repository().markRevoked(userId, [], at(9_000))).toBe(0);
+    });
+
+    it('markRevoked never touches another user\'s session, whatever ids it is given (ownership in the write)', async () => {
+      const [owner, intruder] = [await existingUser(), await existingUser()];
+      const theirs = await aSession({ userId: owner });
+      await repository().add(theirs);
+
+      expect(await repository().markRevoked(intruder, [theirs.id], at(1_000))).toBe(0);
+      expect(await repository().markRevoked('not-a-uuid', [theirs.id], at(1_000))).toBe(0);
+      expect((await repository().findByTokenHash(theirs.tokenHash))!.revokedAt).toBeNull();
+    });
+
+    it('findActiveByUser: only the user\'s active sessions — the given one first, then most recently seen; bounded', async () => {
+      const [userId, other] = [await existingUser(), await existingUser()];
+      const current = await aSession({ userId, lastSeenAt: at(DAY) });
+      const recent = await aSession({ userId, lastSeenAt: at(5 * DAY) });
+      const older = await aSession({ userId, lastSeenAt: at(2 * DAY) });
+      const idle = await aSession({ userId, lastSeenAt: T0 }); // 30 days without activity at `now`
+      const ended = await aSession({ userId, lastSeenAt: at(5 * DAY), expiresAt: at(30 * DAY) });
+      const revoked = await aSession({ userId, lastSeenAt: at(5 * DAY) });
+      const foreign = await aSession({ userId: other, lastSeenAt: at(5 * DAY) });
+      for (const session of [current, recent, older, idle, ended, revoked, foreign]) await repository().add(session);
+      await repository().markRevoked(userId, [revoked.id], at(DAY));
+      const now = at(30 * DAY);
+
+      const ids = async (options: { first?: string; limit: number }) => (await repository().findActiveByUser(userId, now, options)).map(({ id }) => id);
+      expect(await ids({ first: current.id, limit: 10 })).toEqual([current.id, recent.id, older.id]);
+      expect(await ids({ limit: 10 })).toEqual([recent.id, older.id, current.id]);
+      expect(await ids({ first: current.id, limit: 2 })).toEqual([current.id, recent.id]);
+      expect(await ids({ first: foreign.id, limit: 10 })).toEqual([recent.id, older.id, current.id]);
+      expect(await ids({ first: 'not-a-uuid', limit: 1 })).toEqual([recent.id]);
+      expect(await repository().findActiveByUser('not-a-uuid', now, { limit: 10 })).toEqual([]);
     });
   });
 }

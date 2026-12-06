@@ -18,6 +18,10 @@ export const AUTH_ROUTES = Object.freeze({
   verifyEmail: '/api/auth/email/verify',
   forgotPassword: '/api/auth/password/forgot',
   resetPassword: '/api/auth/password/reset',
+  /** GET: the caller's active sessions. */
+  sessions: '/api/auth/sessions',
+  revokeSession: '/api/auth/sessions/revoke',
+  revokeOtherSessions: '/api/auth/sessions/revoke-others',
 });
 
 /**
@@ -96,3 +100,59 @@ export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 /** 200 of a reset: no session, no cookie, no account data. */
 export const PasswordResetResponseSchema = z.object({ status: z.literal('password_reset') }).strict();
 export type PasswordResetResponse = z.infer<typeof PasswordResetResponseSchema>;
+
+/*
+ * Session management (Stage 6.6, AUTH-6), for a signed-in, verified account only. The list holds the caller's own
+ * active sessions and nothing that identifies a network or a place: no IP address, no location, no raw User-Agent,
+ * no token or hash — the device is described by a few fixed values only.
+ */
+
+/** Most sessions one list answer holds; `truncated` tells that the account has more. */
+export const SESSION_LIST_LIMIT = 50;
+
+/** A session id (UUID, any version, any letter case). */
+const SessionIdSchema = z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
+
+export const DeviceSummarySchema = z
+  .object({
+    kind: z.enum(['desktop', 'mobile', 'tablet', 'unknown']),
+    os: z.enum(['Windows', 'macOS', 'iOS', 'Android', 'ChromeOS', 'Linux', 'other', 'unknown']),
+    browser: z.enum(['Edge', 'Opera', 'Firefox', 'Chrome', 'Safari', 'other', 'unknown']),
+  })
+  .strict();
+export type DeviceSummary = z.infer<typeof DeviceSummarySchema>;
+
+export const SessionSummarySchema = z
+  .object({
+    id: SessionIdSchema,
+    /** The session of this very request (its cookie). */
+    current: z.boolean(),
+    createdAt: z.iso.datetime(),
+    /** Updated at most every 10 minutes (SECURITY §2). */
+    lastSeenAt: z.iso.datetime(),
+    device: DeviceSummarySchema,
+  })
+  .strict();
+export type SessionSummary = z.infer<typeof SessionSummarySchema>;
+
+/** 200 of GET sessions: the current session first, then the most recently seen. */
+export const SessionListResponseSchema = z
+  .object({
+    sessions: z.array(SessionSummarySchema).max(SESSION_LIST_LIMIT),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type SessionListResponse = z.infer<typeof SessionListResponseSchema>;
+
+/**
+ * Ends one of the caller's sessions — 204 whether or not the id names an active session of theirs (another user's,
+ * an unknown and an already ended session alike change nothing). The current session too: then it is a sign-out,
+ * and the answer clears the cookie.
+ */
+export const RevokeSessionRequestSchema = z.object({ sessionId: SessionIdSchema }).strict();
+export type RevokeSessionRequest = z.infer<typeof RevokeSessionRequestSchema>;
+
+/** Ends every other session of the caller; the current one always stays. */
+export const RevokeOtherSessionsRequestSchema = z.strictObject({});
+export const RevokeOtherSessionsResponseSchema = z.object({ revoked: z.number().int().nonnegative() }).strict();
+export type RevokeOtherSessionsResponse = z.infer<typeof RevokeOtherSessionsResponseSchema>;

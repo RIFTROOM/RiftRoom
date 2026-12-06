@@ -1,6 +1,6 @@
 # Stage 6.4: вхід і вихід
 
-До наявного локального opt-in `RIFTROOM_AUTH_HTTP=enabled` додано два JSON POST-маршрути. Вебдемо, форми, список сесій і вибір SMTP не змінені. Відновлення пароля — Stage 6.5, [AUTH_PASSWORD_RESET.md](AUTH_PASSWORD_RESET.md): з ним вхід створює сесію лише тоді, коли перевірений пароль досі актуальний (`password_version` під блокуванням рядка credential), а rehash став умовним.
+До наявного локального opt-in `RIFTROOM_AUTH_HTTP=enabled` додано два JSON POST-маршрути. Вебдемо, форми, список сесій і вибір SMTP не змінені. Список і завершення сесій — Stage 6.6, [AUTH_SESSIONS.md](AUTH_SESSIONS.md) (завершення поточної сесії там узгоджене з цим logout). Відновлення пароля — Stage 6.5, [AUTH_PASSWORD_RESET.md](AUTH_PASSWORD_RESET.md): з ним вхід створює сесію лише тоді, коли перевірений пароль досі актуальний (`password_version` під блокуванням рядка credential), а rehash став умовним.
 
 | Маршрут | Тіло | Результат |
 |---|---|---|

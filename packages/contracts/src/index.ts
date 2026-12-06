@@ -5,6 +5,7 @@ export type { DependencyState, HealthResponse, ReadinessDependency, ReadinessRes
 export {
   AcceptedResponseSchema,
   AUTH_ROUTES,
+  DeviceSummarySchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
   LoginResponseSchema,
@@ -15,6 +16,12 @@ export {
   RESET_PASSWORD_PAGE,
   RESET_PASSWORD_TOKEN_PARAMETER,
   ResetPasswordRequestSchema,
+  RevokeOtherSessionsRequestSchema,
+  RevokeOtherSessionsResponseSchema,
+  RevokeSessionRequestSchema,
+  SESSION_LIST_LIMIT,
+  SessionListResponseSchema,
+  SessionSummarySchema,
   VERIFY_EMAIL_PAGE,
   VERIFY_EMAIL_TOKEN_PARAMETER,
   VerifyEmailRequestSchema,
@@ -22,6 +29,7 @@ export {
 } from './auth.js';
 export type {
   AcceptedResponse,
+  DeviceSummary,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -29,6 +37,10 @@ export type {
   RegisterRequest,
   ResendVerificationRequest,
   ResetPasswordRequest,
+  RevokeOtherSessionsResponse,
+  RevokeSessionRequest,
+  SessionListResponse,
+  SessionSummary,
   VerifyEmailRequest,
   VerifyEmailResponse,
 } from './auth.js';

@@ -12,6 +12,11 @@ import {
   RESET_PASSWORD_PAGE,
   RESET_PASSWORD_TOKEN_PARAMETER,
   ResetPasswordRequestSchema,
+  RevokeOtherSessionsRequestSchema,
+  RevokeOtherSessionsResponseSchema,
+  RevokeSessionRequestSchema,
+  SESSION_LIST_LIMIT,
+  SessionListResponseSchema,
   VERIFY_EMAIL_PAGE,
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
@@ -54,6 +59,9 @@ describe('registration contract (Stage 6.3)', () => {
       verifyEmail: '/api/auth/email/verify',
       forgotPassword: '/api/auth/password/forgot',
       resetPassword: '/api/auth/password/reset',
+      sessions: '/api/auth/sessions',
+      revokeSession: '/api/auth/sessions/revoke',
+      revokeOtherSessions: '/api/auth/sessions/revoke-others',
     });
     expect(VERIFY_EMAIL_PAGE).toBe('/verify-email');
   });
@@ -94,5 +102,40 @@ describe('password reset contracts (Stage 6.5)', () => {
     expect(PasswordResetResponseSchema.safeParse({ status: 'password_reset', session: 'synthetic' }).success).toBe(false);
     expect(RESET_PASSWORD_PAGE).toBe('/reset-password');
     expect(RESET_PASSWORD_TOKEN_PARAMETER).toBe('token');
+  });
+});
+
+describe('session management contracts (Stage 6.6)', () => {
+  const session = {
+    id: '0193b2a4-7c1e-7d2a-9f00-3a5b6c7d8e9f',
+    current: true,
+    createdAt: '2026-12-06T10:00:00.000Z',
+    lastSeenAt: '2026-12-06T11:00:00.000Z',
+    device: { kind: 'desktop', os: 'macOS', browser: 'Safari' },
+  };
+
+  it('a list item holds an id, the current flag, two times and a device made of fixed values — nothing else', () => {
+    expect(SessionListResponseSchema.parse({ sessions: [session], truncated: false })).toEqual({ sessions: [session], truncated: false });
+    for (const extra of [{ ip: '203.0.113.7' }, { userAgent: 'Mozilla/5.0' }, { tokenHash: 'a'.repeat(64) }, { location: 'Kyiv' }]) {
+      expect(SessionListResponseSchema.safeParse({ sessions: [{ ...session, ...extra }], truncated: false }).success).toBe(false);
+    }
+    expect(SessionListResponseSchema.safeParse({ sessions: [{ ...session, device: { ...session.device, browser: '<b>x</b>' } }], truncated: false }).success).toBe(false);
+    expect(SessionListResponseSchema.safeParse({ sessions: [{ ...session, device: { ...session.device, model: 'Pixel' } }], truncated: false }).success).toBe(false);
+  });
+
+  it('the list is bounded', () => {
+    const many = Array.from({ length: SESSION_LIST_LIMIT + 1 }, () => ({ ...session, current: false }));
+    expect(SessionListResponseSchema.safeParse({ sessions: many, truncated: true }).success).toBe(false);
+    expect(SessionListResponseSchema.safeParse({ sessions: many.slice(1), truncated: true }).success).toBe(true);
+  });
+
+  it('revoke takes one session id; revoke-others takes an empty body and answers a count', () => {
+    expect(RevokeSessionRequestSchema.parse({ sessionId: session.id })).toEqual({ sessionId: session.id });
+    expect(RevokeSessionRequestSchema.safeParse({ sessionId: 'not-a-uuid' }).success).toBe(false);
+    expect(RevokeSessionRequestSchema.safeParse({ sessionId: session.id, userId: session.id }).success).toBe(false);
+    expect(RevokeOtherSessionsRequestSchema.safeParse({}).success).toBe(true);
+    expect(RevokeOtherSessionsRequestSchema.safeParse({ keep: session.id }).success).toBe(false);
+    expect(RevokeOtherSessionsResponseSchema.safeParse({ revoked: 2 }).success).toBe(true);
+    expect(RevokeOtherSessionsResponseSchema.safeParse({ revoked: -1 }).success).toBe(false);
   });
 });
