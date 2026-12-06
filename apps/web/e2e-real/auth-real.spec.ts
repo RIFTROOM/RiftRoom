@@ -261,7 +261,8 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     await page.getByLabel('Повторіть пароль', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Зберегти пароль' }).click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByText('Пароль оновлено, усі сесії завершено. Увійдіть із новим паролем.')).toBeVisible();
+    // The form's status (the same notice is also said by the screen-reader announcer).
+    await expect(page.locator('[data-slot="auth-status"]')).toHaveText('Пароль оновлено, усі сесії завершено. Увійдіть із новим паролем.');
     expect(api.posts(AUTH_ROUTES.resetPassword)).toHaveLength(1);
     for (const url of api.urls()) expect(url.includes(token), 'a token in a request URL').toBe(false);
 
