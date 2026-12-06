@@ -77,7 +77,7 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   // starts restoring the previous session at once, before anything renders — one source of truth for
   // who is signed in. Signing in is never required: every Workspace route stays open to guests.
   const authApi: AuthApiPort = adapters.authApi;
-  const auth = overrides.auth ? { ...overrides.auth, dispose: () => {} } : createAuthModule({ api: authApi });
+  const auth = overrides.auth ? { ...overrides.auth, dispose: () => {} } : createAuthModule({ api: authApi, signals: adapters.authSignals });
 
   // Chat module: its API port is bound to the adapter chosen by the caller (typed — rule L7).
   const chatApi: ChatApiPort = adapters.chatApi;

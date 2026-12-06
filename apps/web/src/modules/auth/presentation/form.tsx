@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AuthLayout, Badge, Button, Field, FieldDescription, FieldLabel, Input, LoaderCircle, PasswordInput, cn } from '@riftroom/ui';
 import type { FieldErrors, FieldName } from '../domain/forms';
+import { readLinkToken } from '../domain/link-token';
 import { sanitizeReturnTo } from '../domain/return-to';
 import { useAuthModule, useAuthState } from './context';
 import { copy, fieldErrorText, passwordLabels } from './copy';
@@ -172,6 +173,21 @@ export function useReturnTo(): string {
   return sanitizeReturnTo(params.get('returnTo'));
 }
 
+/**
+ * The token of a verification / reset link: read once from the fragment into memory, then the fragment is removed
+ * from the address bar and the history entry is replaced (Back never shows it again). Opening the page sends
+ * nothing — the screen posts the token only when the user confirms.
+ */
+export function useLinkToken(): string | null {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [token] = useState(() => readLinkToken(location.hash));
+  useEffect(() => {
+    if (location.hash !== '') void navigate({ pathname: location.pathname, search: location.search }, { replace: true });
+  }, [location.hash, location.pathname, location.search, navigate]);
+  return token;
+}
+
 /** While the session is being restored nothing is decided yet: render nothing (no flash of a form). */
 function Restoring() {
   return (
@@ -181,32 +197,77 @@ function Restoring() {
   );
 }
 
+/** The session could not be read (the API answered 503 or is unreachable): not a guest — say so, offer a retry. */
+export function SessionUnavailable() {
+  const { useCases } = useAuthModule();
+  const retrying = useAuthState((state) => state.operation === 'restore');
+  return (
+    <AuthPage
+      title={copy.unavailable.title}
+      description={copy.unavailable.description}
+      footer={
+        <AuthLink to="/" className="self-start">
+          {copy.backHome}
+        </AuthLink>
+      }
+    >
+      <output aria-live="polite" className="sr-only">
+        {retrying ? copy.unavailable.retrying : ''}
+      </output>
+      <Button
+        type="button"
+        size="lg"
+        aria-disabled={retrying || undefined}
+        className="h-11 w-full text-base aria-disabled:opacity-70"
+        onClick={() => {
+          if (!retrying) void useCases.restoreSession();
+        }}
+      >
+        {retrying && <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />}
+        {retrying ? copy.unavailable.retrying : copy.unavailable.retry}
+      </Button>
+    </AuthPage>
+  );
+}
+
+/** `/verify`, keeping `returnTo` — where an unverified account session belongs (sign-out and a new mail only). */
+function useVerifyPath(): string {
+  const returnTo = useReturnTo();
+  return returnTo === '/' ? '/verify' : `/verify?${new URLSearchParams({ returnTo }).toString()}`;
+}
+
 /**
  * Auth forms are for guests. A signed-in user who lands here (Back, a bookmark) — or who has just
  * signed in on this very form — is sent on to `returnTo`. This is the ONLY place that redirects after
- * signing in: the forms just call their use case.
+ * signing in: the forms just call their use case. An unverified account session is sent to `/verify`
+ * (unless this is it); a session that could not be read is not taken for a guest.
  */
-export function GuestOnly({ children }: { children: ReactNode }) {
+export function GuestOnly({ children, allowUnverified = false }: { children: ReactNode; allowUnverified?: boolean }) {
   const status = useAuthState((state) => state.status);
   const returnTo = useReturnTo();
+  const verifyPath = useVerifyPath();
   if (status === 'restoring') return <Restoring />;
+  if (status === 'unavailable') return <SessionUnavailable />;
   if (status === 'authenticated') return <Navigate to={returnTo} replace />;
+  if (status === 'unverified' && !allowUnverified) return <Navigate to={verifyPath} replace />;
   return children;
 }
 
 /**
  * The account page needs a session. A guest who opens it is sent to sign in and brought back
- * afterwards; a session that ENDS on the page (Вийти, expiry) goes Home instead — Home is open to
- * guests, and asking to sign in again right after signing out would be absurd.
+ * afterwards; a session that ENDS on the page (Вийти, expiry, revoked elsewhere) goes Home instead — Home is
+ * open to guests, and asking to sign in again right after signing out would be absurd. An unverified account
+ * session goes to `/verify`; a session that could not be read gets the retry screen, never the sign-in form.
  */
 export function RequireSession({ children, path }: { children: ReactNode; path: string }) {
   const status = useAuthState((state) => state.status);
   const [hadSession, setHadSession] = useState(false);
   if (status === 'authenticated' && !hadSession) setHadSession(true);
   if (status === 'restoring') return <Restoring />;
+  if (status === 'unavailable') return <SessionUnavailable />;
+  if (status === 'unverified') return <Navigate to={`/verify?${new URLSearchParams({ returnTo: path }).toString()}`} replace />;
   if (status === 'guest') {
     return <Navigate to={hadSession ? '/' : `/login?${new URLSearchParams({ returnTo: path }).toString()}`} replace />;
   }
   return children;
 }
-

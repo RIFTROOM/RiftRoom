@@ -53,7 +53,7 @@ function demo(overrides: Partial<DemoAuthOptions> = {}) {
 describe('DemoAuthAdapter', () => {
   it('keeps only the non-secret demo marker and a minimal profile in storage — never a password or a code', async () => {
     const { api, storage } = demo();
-    const registered = await api.register({ displayName: 'Олена', email: 'olena@example.com' as Email, password: SECRET });
+    const registered = await api.register({ displayName: 'Олена', email: 'olena@example.com' as Email, handle: null, password: SECRET });
     expect(registered).toEqual({ ok: true, value: { channel: 'demo', code: '424242' } });
     expect(storage.writes).toEqual([]);
     await api.verify({ email: 'olena@example.com' as Email, code: '424242' });
@@ -73,7 +73,7 @@ describe('DemoAuthAdapter', () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) => vi.spyOn(console, method).mockImplementation(() => {}));
     const { api } = demo();
     await api.login({ email: DEMO_ACCOUNT.email as Email, password: SECRET });
-    await api.register({ displayName: 'Олена', email: 'olena@example.com' as Email, password: SECRET });
+    await api.register({ displayName: 'Олена', email: 'olena@example.com' as Email, handle: null, password: SECRET });
     for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
   });
 
@@ -108,7 +108,7 @@ describe('DemoAuthAdapter', () => {
   it('a restored profile can sign in again after logging out in the same tab', async () => {
     const storage = recordingStorage();
     const first = createDemoAuthApi({ storage, createCode: () => '424242' });
-    await first.register({ displayName: 'Олена', email: 'olena@example.com' as Email, password: SECRET });
+    await first.register({ displayName: 'Олена', email: 'olena@example.com' as Email, handle: null, password: SECRET });
     await first.verify({ email: 'olena@example.com' as Email, code: '424242' });
     const reloaded = createDemoAuthApi({ storage });
     expect((await reloaded.restoreSession()).kind).toBe('restored');
@@ -119,7 +119,7 @@ describe('DemoAuthAdapter', () => {
   it('codes expire after their lifetime and after five wrong attempts', async () => {
     const { api, setNow } = demo({ codeLifetimeMs: 60_000 });
     const address = 'olena@example.com' as Email;
-    await api.register({ displayName: 'Олена', email: address, password: SECRET });
+    await api.register({ displayName: 'Олена', email: address, handle: null, password: SECRET });
     setNow('2026-12-03T10:01:00.000Z');
     await expect(api.verify({ email: address, code: '424242' })).resolves.toEqual({ ok: false, error: 'code-expired' });
     await expect(api.verify({ email: address, code: '424242' })).resolves.toEqual({ ok: false, error: 'no-pending-verification' });
@@ -157,7 +157,7 @@ describe('DemoAuthAdapter', () => {
     const api = createDemoAuthApi({ storage: recordingStorage() });
     for (let index = 0; index < 20; index += 1) {
       const delivery = await api.requestPasswordReset(`p${index}@example.com` as Email);
-      expect(delivery.channel === 'demo' && delivery.code).toMatch(/^\d{6}$/);
+      expect(delivery.ok && delivery.value.channel === 'demo' && delivery.value.code).toMatch(/^\d{6}$/);
     }
   });
 });

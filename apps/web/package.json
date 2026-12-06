@@ -9,9 +9,10 @@
     "build": "vite build --mode demo",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint -c .oxlintrc.json --deny-warnings src tooling e2e",
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings src tooling e2e e2e-real",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "dependencies": {
     "@riftroom/contracts": "*",

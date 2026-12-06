@@ -7,7 +7,7 @@
 
 export const DEFAULT_RETURN_TO = '/';
 const MAX_LENGTH = 512;
-const AUTH_PATHS = new Set(['/login', '/register', '/verify', '/forgot-password', '/reset-password']);
+const AUTH_PATHS = new Set(['/login', '/register', '/verify', '/verify-email', '/forgot-password', '/reset-password']);
 const BASE = 'https://riftroom.invalid';
 
 function isUnsafeCharacter(character: string): boolean {

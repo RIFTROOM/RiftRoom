@@ -17,6 +17,7 @@ import {
   RevokeSessionRequestSchema,
   SESSION_LIST_LIMIT,
   SessionListResponseSchema,
+  SessionStateResponseSchema,
   VERIFY_EMAIL_PAGE,
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
@@ -59,6 +60,7 @@ describe('registration contract (Stage 6.3)', () => {
       verifyEmail: '/api/auth/email/verify',
       forgotPassword: '/api/auth/password/forgot',
       resetPassword: '/api/auth/password/reset',
+      session: '/api/auth/session',
       sessions: '/api/auth/sessions',
       revokeSession: '/api/auth/sessions/revoke',
       revokeOtherSessions: '/api/auth/sessions/revoke-others',
@@ -137,5 +139,28 @@ describe('session management contracts (Stage 6.6)', () => {
     expect(RevokeOtherSessionsRequestSchema.safeParse({ keep: session.id }).success).toBe(false);
     expect(RevokeOtherSessionsResponseSchema.safeParse({ revoked: 2 }).success).toBe(true);
     expect(RevokeOtherSessionsResponseSchema.safeParse({ revoked: -1 }).success).toBe(false);
+  });
+});
+
+describe('session state contract (Stage 6.7)', () => {
+  const user = { id: '0194f5d2-7f3a-7c1e-9b2a-1d4e5f6a7b8c', handle: 'anna_k', displayName: 'Анна К.' };
+
+  it('three states decided by the server; only an authenticated one carries the public profile', () => {
+    expect(SessionStateResponseSchema.parse({ status: 'anonymous' })).toEqual({ status: 'anonymous' });
+    expect(SessionStateResponseSchema.parse({ status: 'verification_required' })).toEqual({ status: 'verification_required' });
+    expect(SessionStateResponseSchema.parse({ status: 'authenticated', user })).toEqual({ status: 'authenticated', user });
+    expect(SessionStateResponseSchema.safeParse({ status: 'authenticated' }).success).toBe(false);
+    expect(SessionStateResponseSchema.safeParse({ status: 'signed_in', user }).success).toBe(false);
+  });
+
+  it('nothing beyond the narrow projection fits: no e-mail, session id, token, expiry or account data', () => {
+    for (const extra of [{ email: 'anna@example.test' }, { emailVerified: true }, { role: 'user' }]) {
+      expect(SessionStateResponseSchema.safeParse({ status: 'authenticated', user: { ...user, ...extra } }).success).toBe(false);
+    }
+    for (const extra of [{ sessionId: user.id }, { expiresAt: '2026-12-06T10:00:00.000Z' }, { token: 'x' }]) {
+      expect(SessionStateResponseSchema.safeParse({ status: 'authenticated', user, ...extra }).success).toBe(false);
+      expect(SessionStateResponseSchema.safeParse({ status: 'verification_required', ...extra }).success).toBe(false);
+    }
+    expect(SessionStateResponseSchema.safeParse({ status: 'authenticated', user: { ...user, id: 'not-a-uuid' } }).success).toBe(false);
   });
 });

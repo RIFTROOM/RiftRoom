@@ -16,12 +16,15 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const DISPLAY_NAME_MIN_LENGTH = 2;
 export const DISPLAY_NAME_MAX_LENGTH = 40;
 export const CODE_LENGTH = 6;
+export const HANDLE_MIN_LENGTH = 3;
+export const HANDLE_MAX_LENGTH = 30;
 
 export type EmailError = 'email-required' | 'email-invalid';
 export type PasswordError = 'password-required' | 'password-too-short' | 'password-too-long';
 export type DisplayNameError = 'name-required' | 'name-too-short' | 'name-too-long';
 export type ConfirmationError = 'confirm-required' | 'password-mismatch';
 export type CodeError = 'code-required' | 'code-invalid';
+export type HandleError = 'handle-required' | 'handle-invalid';
 
 // One "@", something before it, a dot in the domain, no spaces. Deliberately loose: the only real
 // proof of an address is a confirmation code (RFC 5322 in a regex rejects valid addresses).
@@ -66,6 +69,20 @@ export function parseDisplayName(raw: string): Result<string, DisplayNameError> 
   const length = [...value].length;
   if (length < DISPLAY_NAME_MIN_LENGTH) return fail('name-too-short');
   if (length > DISPLAY_NAME_MAX_LENGTH) return fail('name-too-long');
+  return ok(value);
+}
+
+// Lower-case Latin letters and digits, single underscores between them, starting with a letter — the
+// server's canonical handle (P-6). The server also refuses reserved handles; it answers with the field.
+const HANDLE_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
+/** A public handle (`@anna_k`): trimmed, ASCII lower-cased; a leading "@" people type is ignored. */
+export function parseHandle(raw: string): Result<string, HandleError> {
+  const trimmed = raw.trim().replace(/^@/, '');
+  if (trimmed === '') return fail('handle-required');
+  if (!/^[\x21-\x7e]+$/.test(trimmed)) return fail('handle-invalid');
+  const value = trimmed.toLowerCase();
+  if (value.length < HANDLE_MIN_LENGTH || value.length > HANDLE_MAX_LENGTH || !HANDLE_PATTERN.test(value)) return fail('handle-invalid');
   return ok(value);
 }
 

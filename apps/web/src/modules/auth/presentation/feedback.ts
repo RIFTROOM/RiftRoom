@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { AuthOutcome } from '../application/use-cases/auth-use-cases';
 import type { FieldErrors, FieldName } from '../domain/forms';
 import { useAuthModule, useAuthState } from './context';
-import { authErrorText, noticeText } from './copy';
+import { authErrorText, noticeFor } from './copy';
 import { focusFirstInvalid } from './form';
 
 /**
@@ -58,5 +58,5 @@ export function useInitialNotice(): string | null {
   useEffect(() => {
     if (notice) useCases.clearNotice();
   }, [notice, useCases]);
-  return notice ? noticeText[notice] : null;
+  return notice ? noticeFor(notice, useCases.mode) : null;
 }
