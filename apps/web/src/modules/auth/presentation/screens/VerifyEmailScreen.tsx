@@ -23,7 +23,8 @@ export function VerifyEmailScreen() {
 
 function VerifyEmailLink() {
   const token = useLinkToken();
-  return token === null ? <MissingToken /> : <ConfirmEmail token={token} />;
+  // Keyed by the token: a new link starts afresh (no outcome of the previous one carried over).
+  return token === null ? <MissingToken /> : <ConfirmEmail key={token} token={token} />;
 }
 
 function MissingToken() {

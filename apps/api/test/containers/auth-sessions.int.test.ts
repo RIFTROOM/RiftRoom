@@ -335,7 +335,7 @@ describe('session state for the web app (Stage 6.7, GET /api/auth/session)', () 
     const { email } = await account('state.readonly');
     const session = await signIn(email);
     await redis!.del(`session:${sha256(session.token)}`);
-    await sql!.$executeRaw`UPDATE auth.sessions SET last_seen_at = now() - interval '1 hour' WHERE token_hash = ${sha256(session.token)}`;
+    await sql!.$executeRaw`UPDATE auth.sessions SET last_seen_at = now() - interval '1 hour', created_at = now() - interval '2 hours' WHERE token_hash = ${sha256(session.token)}`;
     const [before] = await sql!.$queryRaw<{ seen: Date }[]>`SELECT last_seen_at AS seen FROM auth.sessions WHERE token_hash = ${sha256(session.token)}`;
     expect((await state(session.cookie)).body).toMatchObject({ status: 'authenticated' });
     const [after] = await sql!.$queryRaw<{ seen: Date }[]>`SELECT last_seen_at AS seen FROM auth.sessions WHERE token_hash = ${sha256(session.token)}`;

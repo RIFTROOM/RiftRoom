@@ -85,7 +85,7 @@ function ResetByLink() {
   const token = useLinkToken();
   const pending = useAuthState((state) => state.passwordReset);
   const returnTo = useReturnTo();
-  if (token !== null) return <ResetByLinkForm token={token} returnTo={returnTo} />;
+  if (token !== null) return <ResetByLinkForm key={token} token={token} returnTo={returnTo} />;
   const sent = pending?.delivery.channel === 'email' ? pending.delivery.destination : null;
   return (
     <AuthPage

@@ -139,6 +139,20 @@ describe('account mode (Stage 6.7)', () => {
     for (const request of server.requests) expect(request.path).not.toContain(TOKEN);
   });
 
+  it('another link opened in the same tab replaces the token and starts afresh (same-document fragment change)', async () => {
+    const user = userEvent.setup();
+    const { app, server, location } = renderAccountApp(`/verify-email#token=${TOKEN}`, 'verification_required');
+    await user.click(await screen.findByRole('button', { name: 'Підтвердити' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Email підтверджено' })).toBeTruthy();
+    const second = 'Second_'.padEnd(43, 'y');
+    await app.router.navigate(`/verify-email#token=${second}`);
+    await user.click(await screen.findByRole('button', { name: 'Підтвердити' }));
+    await waitFor(() => expect(writes(server).map((request) => request.body)).toEqual([{ token: TOKEN }, { token: second }]));
+    expect(location().hash).toBe('');
+    await app.router.navigate('/verify-email#token=bad');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Посилання неповне' })).toBeTruthy();
+  });
+
   it('a link without a token says so (and sends nothing)', async () => {
     const { server } = renderAccountApp('/verify-email#token=bad', 'anonymous');
     expect(await screen.findByRole('heading', { level: 1, name: 'Посилання неповне' })).toBeTruthy();

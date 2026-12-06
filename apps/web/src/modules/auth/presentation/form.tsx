@@ -181,11 +181,14 @@ export function useReturnTo(): string {
 export function useLinkToken(): string | null {
   const location = useLocation();
   const navigate = useNavigate();
-  const [token] = useState(() => readLinkToken(location.hash));
+  const [link, setLink] = useState(() => ({ hash: location.hash, token: readLinkToken(location.hash) }));
+  // Another link opened in this very tab (a same-document fragment change) replaces the token in memory — adjusted
+  // while rendering, not in an effect (no render with the old token).
+  if (location.hash !== '' && location.hash !== link.hash) setLink({ hash: location.hash, token: readLinkToken(location.hash) });
   useEffect(() => {
     if (location.hash !== '') void navigate({ pathname: location.pathname, search: location.search }, { replace: true });
   }, [location.hash, location.pathname, location.search, navigate]);
-  return token;
+  return link.token;
 }
 
 /** While the session is being restored nothing is decided yet: render nothing (no flash of a form). */
