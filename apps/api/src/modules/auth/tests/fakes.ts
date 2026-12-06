@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { Clock } from '../../../shared/clock.js';
-import type { Session } from '../domain/session.js';
+import { isWithinLifetime, type Session } from '../domain/session.js';
 import type { CredentialRepository, StoredCredential } from '../application/ports/credential-repository.port.js';
 import type { CachedSession, SessionCache, SessionCacheLookup } from '../application/ports/session-cache.port.js';
 import type { NewSession, SessionRepository } from '../application/ports/session-repository.port.js';
@@ -340,12 +340,21 @@ export class InMemorySessionRepository implements SessionRepository {
     return Promise.resolve(touched);
   }
 
-  markRevoked(ids: readonly string[], now: Date): Promise<number> {
+  findActiveByUser(userId: string, now: Date, { first, limit }: { readonly first?: string; readonly limit: number }): Promise<Session[]> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    const active = [...this.rows.values()]
+      .filter((row) => row.userId === userId && row.revokedAt === null && isWithinLifetime(row, now))
+      .toSorted((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime() || b.id.localeCompare(a.id));
+    const head = active.filter(({ id }) => id === first);
+    return Promise.resolve([...head, ...active.filter(({ id }) => id !== first)].slice(0, Math.max(0, limit)));
+  }
+
+  markRevoked(userId: string, ids: readonly string[], now: Date): Promise<number> {
     if (this.failing) return Promise.reject(new Error('database unreachable'));
     let count = 0;
     for (const id of ids) {
       const row = this.rows.get(id);
-      if (row === undefined || row.revokedAt !== null) continue;
+      if (row === undefined || row.userId !== userId || row.revokedAt !== null) continue;
       this.rows.set(id, { ...row, revokedAt: now });
       count += 1;
     }
