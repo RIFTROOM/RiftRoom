@@ -257,7 +257,7 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     await expect(heading(page, 'Новий пароль')).toBeVisible();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
     expect(api.posts(AUTH_ROUTES.resetPassword)).toHaveLength(0);
-    await page.getByLabel('Новий пароль', { exact: true }).fill(NEW_PASSWORD);
+    await page.locator('input[name="password"]').fill(NEW_PASSWORD);
     await page.getByLabel('Повторіть пароль', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Зберегти пароль' }).click();
     await expect(page).toHaveURL(/\/login$/);
@@ -267,7 +267,7 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
 
     // Used once: the same link is refused now.
     await page.goto(pathOf(link));
-    await page.getByLabel('Новий пароль', { exact: true }).fill(NEW_PASSWORD);
+    await page.locator('input[name="password"]').fill(NEW_PASSWORD);
     await page.getByLabel('Повторіть пароль', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Зберегти пароль' }).click();
     await expect(page.getByText('Посилання недійсне, уже використане або застаріле. Запросіть новий лист.')).toBeVisible();
