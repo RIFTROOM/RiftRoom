@@ -110,6 +110,29 @@ export class SessionsService {
   }
 
   /**
+   * Who a token's session belongs to, without any side effect (Stage 6.7, GET /api/auth/session): the same answer
+   * as `validate` — the cache first (a revocation mark wins), then PostgreSQL — but `last_seen_at` is never touched
+   * and the cache is never filled. A cache that fails is skipped (the database decides); a database that fails
+   * rejects.
+   */
+  async inspect(token: string): Promise<AuthenticatedSession | null> {
+    const hash = this.tokens.hashOf(token);
+    if (hash === null) return null;
+    const now = this.clock.now();
+    const cached = await this.cache.get(hash).then(
+      (lookup): SessionCacheLookup | 'unavailable' => lookup,
+      () => 'unavailable' as const,
+    );
+    if (cached !== 'unavailable') {
+      if (cached.kind === 'revoked') return null;
+      if (cached.kind === 'session') return isWithinLifetime(cached.session, now) ? authenticated(cached.session) : null;
+    }
+    const session = await this.sessions.findByTokenHash(hash);
+    if (session === null || session.revokedAt !== null || !isWithinLifetime(session, now)) return null;
+    return { userId: session.userId, sessionId: session.id };
+  }
+
+  /**
    * Revokes the session presented for sign-out. Read PostgreSQL directly: if an earlier attempt wrote
    * the Redis tombstone but failed to persist revocation, a retry still completes the database write.
    */

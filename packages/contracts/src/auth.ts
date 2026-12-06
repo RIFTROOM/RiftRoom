@@ -18,6 +18,8 @@ export const AUTH_ROUTES = Object.freeze({
   verifyEmail: '/api/auth/email/verify',
   forgotPassword: '/api/auth/password/forgot',
   resetPassword: '/api/auth/password/reset',
+  /** GET: who the session cookie of this request belongs to (Stage 6.7) — read-only. */
+  session: '/api/auth/session',
   /** GET: the caller's active sessions. */
   sessions: '/api/auth/sessions',
   revokeSession: '/api/auth/sessions/revoke',
@@ -157,3 +159,29 @@ export type RevokeSessionRequest = z.infer<typeof RevokeSessionRequestSchema>;
 export const RevokeOtherSessionsRequestSchema = z.strictObject({});
 export const RevokeOtherSessionsResponseSchema = z.object({ revoked: z.number().int().nonnegative() }).strict();
 export type RevokeOtherSessionsResponse = z.infer<typeof RevokeOtherSessionsResponseSchema>;
+
+/*
+ * The state of the session cookie (Stage 6.7, web restore and route guards). `GET /api/auth/session` reads, never
+ * changes: no session is touched or prolonged, no cookie is set or cleared. Three states, decided by the server only:
+ * - `anonymous` — no cookie, or one that names no valid session of an active account (unknown, revoked, expired);
+ * - `verification_required` — a valid session of an active account whose e-mail address is not verified yet: it
+ *   may only sign out or ask for the verification mail again; nothing about the account is returned;
+ * - `authenticated` — a valid session of an active, verified account, with its public profile only (id, handle,
+ *   display name): no e-mail address, role, status, privacy, session id, token or expiry.
+ * A store failure answers 503 (never `anonymous`).
+ */
+export const SessionUserSchema = z
+  .object({
+    id: z.uuid(),
+    handle: z.string().min(1).max(64),
+    displayName: z.string().min(1).max(200),
+  })
+  .strict();
+export type SessionUser = z.infer<typeof SessionUserSchema>;
+
+export const SessionStateResponseSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('anonymous') }).strict(),
+  z.object({ status: z.literal('verification_required') }).strict(),
+  z.object({ status: z.literal('authenticated'), user: SessionUserSchema }).strict(),
+]);
+export type SessionStateResponse = z.infer<typeof SessionStateResponseSchema>;

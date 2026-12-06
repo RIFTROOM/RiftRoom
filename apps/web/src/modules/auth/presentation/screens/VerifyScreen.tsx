@@ -1,19 +1,20 @@
-import { useId, type FormEvent } from 'react';
-import { AuthMessages, DemoCode } from '@riftroom/ui';
+import { useId, useState, type FormEvent } from 'react';
+import { AuthMessages, Button, DemoCode, LoaderCircle, LogOut } from '@riftroom/ui';
 import type { PendingVerification } from '../../application/state/auth-store';
 import { withReturnTo } from '../../domain/return-to';
 import { useAuthModule, useAuthState } from '../context';
 import { copy } from '../copy';
-import { useBusy, useFormFeedback } from '../feedback';
+import { useBusy, useFormFeedback, useInitialNotice } from '../feedback';
 import { AuthLink, AuthPage, GuestOnly, SubmitButton, TextField, readForm, useCancelOnLeave, useInitialFocus, useReturnTo } from '../form';
 
-/** Route `/verify`: the code of the registration in progress → signed in, back to `returnTo`. */
+/**
+ * Route `/verify`. Demo: the code of the registration in progress → signed in, back to `returnTo`. Account: where
+ * a new registration — or an unverified account session — waits for the link in the e-mail; it can only ask for
+ * the letter again or sign out (an unverified session reaches nothing else).
+ */
 export function VerifyScreen() {
-  return (
-    <GuestOnly>
-      <Verify />
-    </GuestOnly>
-  );
+  const { useCases } = useAuthModule();
+  return <GuestOnly allowUnverified>{useCases.mode === 'account' ? <VerifyByLink /> : <Verify />}</GuestOnly>;
 }
 
 function Verify() {
@@ -87,6 +88,85 @@ function VerifyForm({ pending, returnTo }: { pending: PendingVerification; retur
         <AuthMessages error={feedback.formError} status={busy ? copy.verify.submitting : null} />
         <SubmitButton busy={busy} label={copy.verify.submit} busyLabel={copy.verify.submitting} />
       </form>
+    </AuthPage>
+  );
+}
+
+/** Account: "open the link from the e-mail" — a new letter (neutral answer) and, for an unverified session, sign-out. */
+function VerifyByLink() {
+  const { useCases } = useAuthModule();
+  const status = useAuthState((state) => state.status);
+  const operation = useAuthState((state) => state.operation);
+  const pending = useAuthState((state) => state.verification);
+  const lastEmail = useAuthState((state) => state.lastEmail);
+  const notice = useInitialNotice();
+  const busy = useBusy();
+  const returnTo = useReturnTo();
+  const feedback = useFormFeedback();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const id = useId();
+  useCancelOnLeave();
+  useInitialFocus(feedback.formRef);
+  const unverifiedSession = status === 'unverified';
+
+  async function onResend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    feedback.reset();
+    setLogoutError(null);
+    feedback.apply(await useCases.resendVerification(readForm(event.currentTarget, ['email'] as const)));
+  }
+
+  async function onLogout() {
+    if (busy) return;
+    setLogoutError(null);
+    const result = await useCases.logout();
+    if (!result.ok && result.error === 'unavailable') setLogoutError(copy.account.logoutFailed);
+  }
+
+  const resending = busy && operation === 'resend';
+  const leaving = busy && operation === 'logout';
+  const sent = pending?.delivery.channel === 'email' ? copy.verify.linkSent(pending.delivery.destination) : null;
+
+  return (
+    <AuthPage
+      title={copy.verify.title}
+      description={unverifiedSession ? copy.verify.unverifiedDescription : copy.verify.linkDescription}
+      footer={
+        unverifiedSession ? undefined : (
+          <>
+            <AuthLink to={withReturnTo('/login', returnTo)} className="self-start">
+              {copy.verifyEmail.login}
+            </AuthLink>
+            <AuthLink to="/" className="self-start">
+              {copy.backHome}
+            </AuthLink>
+          </>
+        )
+      }
+    >
+      <form ref={feedback.formRef} method="post" noValidate aria-busy={busy || undefined} aria-label={copy.verify.resendTitle} className="flex flex-col gap-5" onSubmit={onResend} onChange={feedback.onChange}>
+        <TextField
+          id={`${id}-email`}
+          name="email"
+          label={copy.email}
+          errors={feedback.errors}
+          type="email"
+          autoComplete="username"
+          defaultValue={pending?.email ?? lastEmail ?? ''}
+          readOnly={busy}
+        />
+        <AuthMessages error={feedback.formError ?? logoutError} status={resending ? copy.verify.resending : leaving ? copy.verify.loggingOut : (sent ?? notice)} />
+        <SubmitButton busy={resending} label={copy.verify.resend} busyLabel={copy.verify.resending} variant="outline" />
+      </form>
+      {unverifiedSession && (
+        <div className="flex flex-col gap-3">
+          <Button type="button" variant="outline" size="lg" aria-disabled={busy || undefined} className="h-11 w-full text-base aria-disabled:opacity-70" onClick={onLogout}>
+            {leaving ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <LogOut aria-hidden="true" />}
+            {leaving ? copy.verify.loggingOut : copy.verify.logout}
+          </Button>
+        </div>
+      )}
     </AuthPage>
   );
 }

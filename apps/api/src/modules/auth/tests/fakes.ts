@@ -8,6 +8,7 @@ import {
   AccountEmailTakenError,
   AccountFieldInvalidError,
   AccountHandleTakenError,
+  type AccountProfile,
   type AccountStanding,
   type AccountSummary,
   type NewAccount,
@@ -42,6 +43,7 @@ export class FakeClock implements Clock {
 interface FakeAccount {
   readonly email: string;
   readonly handle: string;
+  readonly displayName: string;
   standing: Exclude<AccountStanding, 'unknown'>;
   verifiedAt: Date | null;
 }
@@ -91,12 +93,12 @@ export class FakeUserDirectory implements UserDirectory {
 
   createAccount(account: NewAccount): Promise<string> {
     return this.call(() => {
-      const { email, handle } = this.normalizeNewAccount(account);
+      const { email, handle, displayName } = this.normalizeNewAccount(account);
       const existing = [...this.accounts.values()];
       if (existing.some((other) => other.email === email)) throw new AccountEmailTakenError();
       if (existing.some((other) => other.handle === handle)) throw new AccountHandleTakenError();
       const id = randomUUIDv7();
-      this.accounts.set(id, { email, handle, standing: 'active', verifiedAt: null });
+      this.accounts.set(id, { email, handle, displayName, standing: 'active', verifiedAt: null });
       return id;
     });
   }
@@ -108,6 +110,13 @@ export class FakeUserDirectory implements UserDirectory {
       return found === undefined
         ? null
         : { id: found[0], email: found[1].email, standing: found[1].standing, emailVerified: found[1].verifiedAt !== null };
+    });
+  }
+
+  findProfile(userId: string): Promise<AccountProfile | null> {
+    return this.call(() => {
+      const account = this.accounts.get(userId);
+      return account === undefined ? null : { handle: account.handle, displayName: account.displayName };
     });
   }
 

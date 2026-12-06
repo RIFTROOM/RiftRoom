@@ -208,6 +208,8 @@ E2E проходить 9 розмірів: 2560×1440, 1920×1080, 1440×900, 12
 
 ## 10. Заміна на backend (Stage 6)
 
+> **Реалізовано в Stage 6.7** — див. [WEB_AUTH.md](WEB_AUTH.md). Відмінності від плану нижче: `restoreSession` = `GET /api/auth/session`; CSRF-токена немає (захист — перевірка Origin API + SameSite); підтвердження й скидання — посиланнями з листа (`confirmEmail`, `resetPasswordWithLink`), а не кодом; HTTP-адаптер підставляється лише локальним opt-in, production лишається демо.
+
 1. `infrastructure/http/http-auth-api.ts` реалізує `AuthApiPort` над `platform/http`: cookie-сесія `HttpOnly; Secure; SameSite`, CSRF-токен, `restoreSession` = `GET /auth/session`. Сам адаптер нічого не пише у Web Storage.
 2. `CodeDelivery` → `{ channel: 'email', destination }`. Екрани Verify / Reset самі покажуть «ми надіслали код» замість демокоду.
 3. `startDemoSession` не реалізується. Тоді кнопка «Увійти в деморежим», значок і примітки зникають (`canStartDemoSession = false`).
