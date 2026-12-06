@@ -22,6 +22,8 @@ export const ERRORS: Readonly<Record<ErrorCode, { readonly status: number; reado
   HANDLE_TAKEN: { status: HttpStatus.CONFLICT, message: 'The handle is taken.' },
   INVALID_CREDENTIALS: { status: HttpStatus.UNAUTHORIZED, message: 'The e-mail or password is incorrect.' },
   INVALID_VERIFICATION_TOKEN: { status: HttpStatus.BAD_REQUEST, message: 'The link is invalid or has expired.' },
+  // Password reset (Stage 6.5): the same text as a verification link — an unknown, used or expired link alike.
+  INVALID_RESET_TOKEN: { status: HttpStatus.BAD_REQUEST, message: 'The link is invalid or has expired.' },
 };
 
 /** The status of each code. */

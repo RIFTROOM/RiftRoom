@@ -38,7 +38,7 @@ export class PrismaEmailTokenRepository implements EmailTokenRepository {
       SELECT GREATEST(date_trunc('milliseconds', clock_timestamp()), max(created_at)) AS at
       FROM auth.email_tokens WHERE user_id = ${userId}::uuid AND purpose = ${purpose}::auth.email_token_purpose`;
     const createdAt = instant!.at;
-    const expiresAt = emailTokenExpiry(createdAt);
+    const expiresAt = emailTokenExpiry(createdAt, purpose);
     await client.emailToken.updateMany({
       where: { userId, purpose, usedAt: null, supersededAt: null },
       data: { supersededAt: createdAt },
@@ -66,5 +66,14 @@ export class PrismaEmailTokenRepository implements EmailTokenRepository {
     if (consumed !== undefined) return { kind: 'consumed', userId: consumed.userId, at: consumed.at };
     const row = await client.emailToken.findUnique({ where: { tokenHash }, select: { usedAt: true } });
     return row !== null && row.usedAt !== null ? { kind: 'already-used', userId: owner.userId } : { kind: 'invalid' };
+  }
+
+  async ownerOfLive(tokenHash: string, purpose: EmailTokenPurpose): Promise<string | null> {
+    if (!SHA256_HEX.test(tokenHash)) return null;
+    const [row] = await this.prisma.client.$queryRaw<{ userId: string }[]>`
+      SELECT user_id::text AS "userId" FROM auth.email_tokens
+      WHERE token_hash = ${tokenHash} AND purpose = ${purpose}::auth.email_token_purpose
+        AND used_at IS NULL AND superseded_at IS NULL AND expires_at > date_trunc('milliseconds', clock_timestamp())`;
+    return row?.userId ?? null;
   }
 }

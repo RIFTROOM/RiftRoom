@@ -11,9 +11,11 @@ export interface NewAccount {
   readonly displayName: string;
 }
 
-/** What registration and verification need to know about an existing account. */
+/** What registration, verification, sign-in and password reset need to know about an existing account. */
 export interface AccountSummary {
   readonly id: string;
+  /** The canonical e-mail address — only ever used as a mail recipient, never logged or returned. */
+  readonly email: string;
   readonly standing: Exclude<AccountStanding, 'unknown'>;
   readonly emailVerified: boolean;
 }

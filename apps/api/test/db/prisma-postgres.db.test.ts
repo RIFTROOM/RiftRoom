@@ -13,6 +13,7 @@ const MIGRATIONS = [
   '20261204100000_users_account_profile',
   '20261204110000_auth_credentials_sessions',
   '20261204120000_auth_email_tokens',
+  '20261206100000_auth_password_reset',
 ];
 
 // A missing or invalid DATABASE_URL throws here and fails the run: these tests are never skipped.

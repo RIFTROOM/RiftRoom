@@ -13,9 +13,14 @@ class CountingHasher implements PasswordHasher {
   hashes = 0;
   verifications = 0;
   outdated = new Set<string>();
+  /** Runs before a hash is made (a reset that commits while a sign-in rehashes, say). */
+  beforeHash: (() => Promise<void>) | undefined;
 
-  hash(password: Password): Promise<string> {
+  async hash(password: Password): Promise<string> {
     this.hashes += 1;
+    const before = this.beforeHash;
+    this.beforeHash = undefined;
+    await before?.();
     return this.real.hash(password);
   }
 
@@ -88,5 +93,27 @@ describe('CredentialsService', () => {
     expect(await service.verifyPassword(userId, PASSWORD)).toBe(true);
     expect(credentials.hashes.get(userId)).not.toBe(old);
     expect(await service.verifyPassword(userId, PASSWORD)).toBe(true);
+  });
+
+  it('a rehash never overwrites a password stored meanwhile (Stage 6.5: a reset during a sign-in)', async () => {
+    const userId = users.add();
+    await service.setPassword(userId, PASSWORD);
+    hasher.outdated.add(credentials.hashes.get(userId)!);
+    hasher.beforeHash = () => service.setPassword(userId, 'Новий пароль після скидання');
+
+    expect(await service.checkPassword(userId, PASSWORD)).toEqual({ version: 1 });
+    expect(credentials.versions.get(userId)).toBe(2);
+    expect(await service.verifyPassword(userId, PASSWORD)).toBe(false);
+    expect(await service.verifyPassword(userId, 'Новий пароль після скидання')).toBe(true);
+  });
+
+  it('a checked password is current only while its version is the stored one', async () => {
+    const userId = users.add();
+    await service.setPassword(userId, PASSWORD);
+    const checked = (await service.checkPassword(userId, PASSWORD))!;
+    expect(await service.isStillCurrent(userId, checked)).toBe(true);
+    await service.setPassword(userId, 'Новий пароль після скидання');
+    expect(await service.isStillCurrent(userId, checked)).toBe(false);
+    expect(await service.isStillCurrent(users.add(), checked)).toBe(false);
   });
 });

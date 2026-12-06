@@ -1,13 +1,13 @@
 import { createHash, randomUUIDv7 } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { EMAIL_TOKEN_TTL_MS } from '../domain/email-token.js';
+import { EMAIL_TOKEN_TTL_MS, PASSWORD_RESET_TOKEN_TTL_MS, type EmailTokenPurpose } from '../domain/email-token.js';
 import type { EmailTokenRepository, NewEmailToken } from '../application/ports/email-token-repository.port.js';
 
 const hashOf = (seed: string) => createHash('sha256').update(seed).digest('hex');
 const MINUTE = 60_000;
 
-function token(userId: string): NewEmailToken {
-  return { id: randomUUIDv7(), userId, purpose: 'verify_email', tokenHash: hashOf(randomUUIDv7()) };
+function token(userId: string, purpose: EmailTokenPurpose = 'verify_email'): NewEmailToken {
+  return { id: randomUUIDv7(), userId, purpose, tokenHash: hashOf(randomUUIDv7()) };
 }
 
 /**
@@ -95,6 +95,49 @@ export function describeEmailTokenRepositoryContract(
     it('an unknown or malformed hash is invalid', async () => {
       expect(await consume(hashOf('never issued'))).toEqual({ kind: 'invalid' });
       expect(await consume('not-a-hash')).toEqual({ kind: 'invalid' });
+    });
+
+    it('purposes are separate: a link works only for its own purpose and supersedes only links of that purpose', async () => {
+      const userId = await existingUser();
+      const [verify, reset] = [token(userId), token(userId, 'reset_password')];
+      await issue(verify);
+      await issue(reset);
+
+      expect(await inUnitOfWork(() => repository().consume(verify.tokenHash, 'reset_password'))).toEqual({ kind: 'invalid' });
+      expect(await consume(reset.tokenHash)).toEqual({ kind: 'invalid' });
+      expect(await inUnitOfWork(() => repository().consume(reset.tokenHash, 'reset_password'))).toMatchObject({ kind: 'consumed', userId });
+      expect(await consume(verify.tokenHash)).toMatchObject({ kind: 'consumed', userId });
+    });
+
+    it('a reset link works for 30 minutes after issue, not longer', async () => {
+      const [early, late] = [await existingUser(), await existingUser()];
+      const [fresh, stale] = [token(early, 'reset_password'), token(late, 'reset_password')];
+      const issued = await issue(fresh);
+      await issue(stale);
+      expect(issued.expiresAt.getTime() - issued.createdAt.getTime()).toBe(PASSWORD_RESET_TOKEN_TTL_MS);
+      await age(early, PASSWORD_RESET_TOKEN_TTL_MS - MINUTE);
+      await age(late, PASSWORD_RESET_TOKEN_TTL_MS);
+
+      expect(await inUnitOfWork(() => repository().consume(stale.tokenHash, 'reset_password'))).toEqual({ kind: 'invalid' });
+      expect(await inUnitOfWork(() => repository().consume(fresh.tokenHash, 'reset_password'))).toMatchObject({ kind: 'consumed', userId: early });
+    });
+
+    it('ownerOfLive names the user of a live link of that purpose only — never of a used, superseded or expired one', async () => {
+      const [userId, expired] = [await existingUser(), await existingUser()];
+      const [first, second, old] = [token(userId, 'reset_password'), token(userId, 'reset_password'), token(expired, 'reset_password')];
+      await issue(first);
+      await issue(old);
+      await age(expired, PASSWORD_RESET_TOKEN_TTL_MS);
+      expect(await repository().ownerOfLive(first.tokenHash, 'reset_password')).toBe(userId);
+      expect(await repository().ownerOfLive(first.tokenHash, 'verify_email')).toBeNull();
+      expect(await repository().ownerOfLive(old.tokenHash, 'reset_password')).toBeNull();
+
+      await issue(second);
+      expect(await repository().ownerOfLive(first.tokenHash, 'reset_password')).toBeNull();
+      await inUnitOfWork(() => repository().consume(second.tokenHash, 'reset_password'));
+      expect(await repository().ownerOfLive(second.tokenHash, 'reset_password')).toBeNull();
+      expect(await repository().ownerOfLive(hashOf('never issued'), 'reset_password')).toBeNull();
+      expect(await repository().ownerOfLive('not-a-hash', 'reset_password')).toBeNull();
     });
   });
 }

@@ -43,6 +43,7 @@ describe('Testcontainers preset — PostgreSQL', () => {
       '20261204100000_users_account_profile',
       '20261204110000_auth_credentials_sessions',
       '20261204120000_auth_email_tokens',
+      '20261206100000_auth_password_reset',
     ]);
     const rows = await prisma!.$queryRaw<{ name: string; finished: boolean; rolledBack: boolean }[]>`
       SELECT migration_name AS name, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS "rolledBack"

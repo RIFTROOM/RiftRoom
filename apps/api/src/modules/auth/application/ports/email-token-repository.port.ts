@@ -13,7 +13,7 @@ export interface NewEmailToken {
   readonly tokenHash: string;
 }
 
-/** When a stored token was issued and when it stops working (`createdAt` + EMAIL_TOKEN_TTL_MS). */
+/** When a stored token was issued and when it stops working (`createdAt` + the purpose's lifetime). */
 export interface IssuedEmailToken {
   readonly createdAt: Date;
   readonly expiresAt: Date;
@@ -49,7 +49,7 @@ export interface EmailTokenRepository {
   lock(userId: string, purpose: EmailTokenPurpose): Promise<void>;
   /**
    * Under the lock: supersedes every live token of the same user and purpose at the issue instant and stores the new
-   * one, valid for EMAIL_TOKEN_TTL_MS from that instant — only the newest one works. Afterwards exactly one token of
+   * one, valid for the purpose's lifetime (emailTokenLifetimeMs) from that instant — only the newest one works. Afterwards exactly one token of
    * the user and purpose is live, also with concurrent issues.
    */
   issue(token: NewEmailToken): Promise<IssuedEmailToken>;
@@ -59,4 +59,10 @@ export interface EmailTokenRepository {
    * `already-used`. A token expired at the consumption instant, superseded or unknown is `invalid`.
    */
   consume(tokenHash: string, purpose: EmailTokenPurpose): Promise<EmailTokenUse>;
+  /**
+   * A look without a lock: the user of a live token (unused, not superseded, not expired at the store's time) with
+   * this hash and purpose, or null. Lets a caller refuse a dead link before costly work (hashing a new password);
+   * never a decision — `consume` under the lock decides.
+   */
+  ownerOfLive(tokenHash: string, purpose: EmailTokenPurpose): Promise<string | null>;
 }

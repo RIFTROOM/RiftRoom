@@ -11,7 +11,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { EMAIL_TOKEN_REPOSITORY, type EmailTokenRepository } from '../../src/modules/auth/application/ports/email-token-repository.port.js';
 import { EMAIL_TOKEN_TTL_MS } from '../../src/modules/auth/domain/email-token.js';
-import { MAIL_EVENTS, VERIFICATION_MAIL_POLICY, VerificationMailOutbox } from '../../src/modules/auth/infrastructure/mail/verification-mail-outbox.js';
+import { VERIFICATION_MAIL_EVENTS, AUTH_MAIL_POLICY, AuthMailOutbox } from '../../src/modules/auth/infrastructure/mail/auth-mail-outbox.js';
 import { RedisLoginBackoff } from '../../src/modules/auth/infrastructure/redis/redis-login-backoff.js';
 import { rateLimitKey } from '../../src/modules/auth/infrastructure/redis/redis-rate-limiter.js';
 import { emailTokenLockKey } from '../../src/modules/auth/infrastructure/persistence/prisma-email-token.repository.js';
@@ -65,7 +65,7 @@ async function startApi(env: { redisUrl: string; smtpUrl: string; ready?: boolea
     .useValue({ REDIS_URL: env.redisUrl })
     .overrideProvider(MAIL_ENV)
     .useValue({ RIFTROOM_SMTP_URL: env.smtpUrl, RIFTROOM_MAIL_FROM: FROM, RIFTROOM_PUBLIC_WEB_ORIGIN: ORIGIN })
-    .overrideProvider(VERIFICATION_MAIL_POLICY)
+    .overrideProvider(AUTH_MAIL_POLICY)
     .useValue({ retryDelaysMs: [100], maxPending: 50, drainTimeoutMs: 1_000 })
     .compile();
   const app = configureApp(moduleRef.createNestApplication({ logger: false }), { logger });
@@ -317,10 +317,10 @@ describe('registration and verification over PostgreSQL, Redis and Mailpit', () 
 
     // Greeting timeout, one retry, greeting timeout again — then one fixed event, without address or token.
     await expect
-      .poll(() => logs.some((line) => line.includes(MAIL_EVENTS.failed)), { timeout: 30_000, interval: 250 })
+      .poll(() => logs.some((line) => line.includes(VERIFICATION_MAIL_EVENTS.failed)), { timeout: 30_000, interval: 250 })
       .toBe(true);
-    const failed = logs.find((line) => line.includes(MAIL_EVENTS.failed))!;
-    expect(JSON.parse(failed)).toMatchObject({ level: 'warn', event: MAIL_EVENTS.failed, attempts: 2 });
+    const failed = logs.find((line) => line.includes(VERIFICATION_MAIL_EVENTS.failed))!;
+    expect(JSON.parse(failed)).toMatchObject({ level: 'warn', event: VERIFICATION_MAIL_EVENTS.failed, attempts: 2 });
 
     // Recovery (AUTH-2): the account is there, unverified; a resend through a working mail server delivers a new link.
     expect((await post(api, AUTH_ROUTES.resendVerification, { email: 'stuck.mail@example.test' })).status).toBe(202);
@@ -404,7 +404,7 @@ const untilWaiting = (userId: string, count: number) =>
   expect.poll(() => lockWaiters(userId), { timeout: 10_000, interval: 20 }).toBe(count);
 
 /** Every mail handed to the outbox has been delivered (or given up): Mailpit's count is final. */
-const mailSettled = () => main!.get(VerificationMailOutbox, { strict: false }).settled();
+const mailSettled = () => main!.get(AuthMailOutbox, { strict: false }).settled();
 
 async function registered(name: string): Promise<{ email: string; userId: string; token: string }> {
   const email = `${name}@example.test`;
