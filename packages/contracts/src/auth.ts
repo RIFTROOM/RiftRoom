@@ -145,9 +145,10 @@ export const SessionListResponseSchema = z
 export type SessionListResponse = z.infer<typeof SessionListResponseSchema>;
 
 /**
- * Ends one of the caller's sessions — 204 whether or not the id names an active session of theirs (another user's,
- * an unknown and an already ended session alike change nothing). The current session too: then it is a sign-out,
- * and the answer clears the cookie.
+ * Ends one other session of the caller — 204 whether or not the id names an active session of theirs (another user's,
+ * an unknown and an already ended session alike change nothing). The id of the caller's current session is refused
+ * with 400 BAD_REQUEST: nothing changes and the cookie stays. The current session ends only through
+ * POST /api/auth/logout (AUTH_ROUTES.logout), which can be retried after a 503.
  */
 export const RevokeSessionRequestSchema = z.object({ sessionId: SessionIdSchema }).strict();
 export type RevokeSessionRequest = z.infer<typeof RevokeSessionRequestSchema>;

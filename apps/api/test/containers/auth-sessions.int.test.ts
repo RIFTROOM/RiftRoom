@@ -151,6 +151,38 @@ async function stateOf(token: string): Promise<{ revokedInDb: boolean; mark: str
 
 const list = (cookie: string, base = api) => request(base, 'GET', AUTH_ROUTES.sessions, { cookie });
 
+/**
+ * Runs `action` while a test transaction holds the row lock of the session with `token`, then terminates the API's
+ * connection that waits on that lock — the revocation's database write fails after its Redis marks were written.
+ */
+async function withDroppedWrite<T>(token: string, action: () => Promise<T>): Promise<T> {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const lock = sql!.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM auth.sessions WHERE token_hash = ${sha256(token)} FOR UPDATE`;
+      held();
+      await released;
+    },
+    { timeout: 60_000, maxWait: 5_000 },
+  );
+  await holding;
+  try {
+    const pending = action();
+    const waiter = async () =>
+      (await sql!.$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).map(({ pid }) => pid);
+    await expect.poll(async () => (await waiter()).length, { timeout: 20_000, interval: 20 }).toBe(1);
+    const [pid] = await waiter();
+    await sql!.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
+    return await pending;
+  } finally {
+    release();
+    await lock;
+  }
+}
+
 describe('session list over PostgreSQL and Redis', () => {
   it('only the caller\'s active sessions: current first, devices as fixed values, no IP/UA/token/hash; expired and revoked hidden', async () => {
     const { email, userId } = await account('list.owner');
@@ -222,14 +254,22 @@ describe('revocation over PostgreSQL and Redis', () => {
     expect((await list(theirs.cookie)).status).toBe(200);
   });
 
-  it('the current session: 204 with a cleared cookie, consistent with sign-out; the cookie is refused afterwards', async () => {
+  it('the current session\'s id: 400, nothing changes in either store, the cookie stays; it ends through logout (both stores)', async () => {
     const { email } = await account('revoke.current');
     const current = await signIn(email);
-    const answer = await request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: current.sessionId }, cookie: current.cookie });
-    expect(answer.status).toBe(204);
-    expect(answer.headers.get('set-cookie')).toContain('Max-Age=0');
+    const refused = await request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: current.sessionId }, cookie: current.cookie });
+    expect(refused.status).toBe(400);
+    expect(JSON.parse(refused.text).error.code).toBe('BAD_REQUEST');
+    expect(refused.headers.get('set-cookie')).toBeNull();
+    expect(await stateOf(current.token)).toEqual({ revokedInDb: false, mark: null });
+    expect((await list(current.cookie)).status).toBe(200);
+
+    const logout = await request(api, 'POST', AUTH_ROUTES.logout, { cookie: current.cookie });
+    expect(logout.status).toBe(204);
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
     expect(await stateOf(current.token)).toEqual({ revokedInDb: true, mark: 'revoked' });
     expect((await list(current.cookie)).status).toBe(401);
+    expect((await request(api, 'POST', AUTH_ROUTES.logout, { cookie: current.cookie })).status).toBe(204);
   });
 
   it('all others: every other session revoked in both stores, the current one kept; repeat → {revoked: 0}', async () => {
@@ -270,7 +310,7 @@ describe('failures: nothing partial is reported, and a retry completes', () => {
     const current = await signIn(email);
     const other = await signIn(email, UA.phone);
 
-    const one = await request(apiWithoutSessionCache, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: current.sessionId }, cookie: current.cookie });
+    const one = await request(apiWithoutSessionCache, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: other.sessionId }, cookie: current.cookie });
     expect(one.status).toBe(503);
     expect(one.headers.get('set-cookie')).toBeNull();
     expect((await request(apiWithoutSessionCache, 'POST', AUTH_ROUTES.revokeOtherSessions, { cookie: current.cookie })).status).toBe(503);
@@ -286,30 +326,10 @@ describe('failures: nothing partial is reported, and a retry completes', () => {
     const { email } = await account('failure.postgres');
     const current = await signIn(email);
     const other = await signIn(email, UA.windows);
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let held!: () => void;
-    const holding = new Promise<void>((resolve) => (held = resolve));
-    const lock = sql!.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT 1 FROM auth.sessions WHERE token_hash = ${sha256(other.token)} FOR UPDATE`;
-        held();
-        await released;
-      },
-      { timeout: 60_000, maxWait: 5_000 },
+
+    const failed = await withDroppedWrite(other.token, () =>
+      request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: other.sessionId }, cookie: current.cookie }),
     );
-    await holding;
-
-    const revoke = request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: other.sessionId }, cookie: current.cookie });
-    const waiter = async () =>
-      (await sql!.$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).map(({ pid }) => pid);
-    await expect.poll(async () => (await waiter()).length, { timeout: 20_000, interval: 20 }).toBe(1);
-    const [pid] = await waiter();
-    await sql!.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
-    const failed = await revoke;
-    release();
-    await lock;
-
     expect(failed.status).toBe(503);
     expect(await stateOf(other.token)).toEqual({ revokedInDb: false, mark: 'revoked' });
     expect((await list(other.cookie)).status).toBe(401);
@@ -317,6 +337,24 @@ describe('failures: nothing partial is reported, and a retry completes', () => {
     expect((await request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: other.sessionId }, cookie: current.cookie })).status).toBe(204);
     expect(await stateOf(other.token)).toEqual({ revokedInDb: true, mark: 'revoked' });
     expect((await list(current.cookie)).status).toBe(200);
+  });
+
+  it('the current session, PostgreSQL drops after the marks at logout: 503, cookie kept; a logout retry writes revoked_at and clears it', async () => {
+    const { email } = await account('failure.postgres.current');
+    const current = await signIn(email);
+
+    const failed = await withDroppedWrite(current.token, () => request(api, 'POST', AUTH_ROUTES.logout, { cookie: current.cookie }));
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get('set-cookie')).toBeNull();
+    expect(await stateOf(current.token)).toEqual({ revokedInDb: false, mark: 'revoked' });
+    // The verified routes refuse the half-revoked session (its mark) — which is why the current one ends through logout.
+    expect((await list(current.cookie)).status).toBe(401);
+    expect((await request(api, 'POST', AUTH_ROUTES.revokeSession, { body: { sessionId: current.sessionId }, cookie: current.cookie })).status).toBe(401);
+
+    const retried = await request(api, 'POST', AUTH_ROUTES.logout, { cookie: current.cookie });
+    expect(retried.status).toBe(204);
+    expect(retried.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(await stateOf(current.token)).toEqual({ revokedInDb: true, mark: 'revoked' });
   });
 
   it('no log record holds an e-mail address, a password, a token, its hash, a User-Agent or a connection URL', () => {

@@ -1,6 +1,11 @@
 import { randomUUIDv7 } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SESSION_LIST_LIMIT, SessionManagementService, SessionStoreUnavailableError } from '../application/session-management.service.js';
+import {
+  CurrentSessionRevokeError,
+  SESSION_LIST_LIMIT,
+  SessionManagementService,
+  SessionStoreUnavailableError,
+} from '../application/session-management.service.js';
 import { SessionsService } from '../application/sessions.service.js';
 import { SESSION_IDLE_TIMEOUT_MS, SESSION_TOUCH_INTERVAL_MS } from '../domain/session.js';
 import { CryptoSessionTokens } from '../infrastructure/security/crypto-session-tokens.js';
@@ -96,7 +101,7 @@ describe('SessionManagementService.revoke and revokeOthers', () => {
     const userId = users.add();
     const current = await signedIn(userId);
     const other = await signedIn(userId);
-    expect(await service.revoke(current.caller, other.sessionId.toUpperCase())).toEqual({ endedCurrent: false });
+    await expect(service.revoke(current.caller, other.sessionId.toUpperCase())).resolves.toBeUndefined();
     expect(await sessions.validate(other.token)).toBeNull();
     expect(await sessions.validate(current.token)).not.toBeNull();
     expect(cache.entries.get([...repository.rows.values()].find(({ id }) => id === other.sessionId)!.tokenHash)?.value).toBe('revoked');
@@ -110,7 +115,7 @@ describe('SessionManagementService.revoke and revokeOthers', () => {
     await service.revoke(caller.caller, ended.sessionId);
 
     for (const id of [theirs.sessionId, randomUUIDv7(), ended.sessionId]) {
-      expect(await service.revoke(caller.caller, id)).toEqual({ endedCurrent: false });
+      await expect(service.revoke(caller.caller, id)).resolves.toBeUndefined();
     }
     expect(await sessions.validate(theirs.token)).toEqual({ userId: victim, sessionId: theirs.sessionId });
     const victimHash = repository.rows.get(theirs.sessionId)!.tokenHash;
@@ -118,11 +123,22 @@ describe('SessionManagementService.revoke and revokeOthers', () => {
     expect(cache.entries.get(victimHash)?.value).not.toBe('revoked');
   });
 
-  it('ending the current session is a sign-out (endedCurrent); a repeat is harmless', async () => {
-    const current = await signedIn(users.add());
-    expect(await service.revoke(current.caller, current.sessionId)).toEqual({ endedCurrent: true });
-    expect(await sessions.validate(current.token)).toBeNull();
-    expect(await service.revoke(current.caller, current.sessionId)).toEqual({ endedCurrent: true });
+  it('the current session is refused before any store is touched: it ends through sign-out only', async () => {
+    const userId = users.add();
+    const current = await signedIn(userId);
+    const hash = repository.rows.get(current.sessionId)!.tokenHash;
+    for (const id of [current.sessionId, current.sessionId.toUpperCase()]) {
+      await expect(service.revoke(current.caller, id)).rejects.toBeInstanceOf(CurrentSessionRevokeError);
+    }
+    // Even with both stores failing the answer is the same refusal — neither is read nor written.
+    cache.failing = true;
+    repository.failing = true;
+    await expect(service.revoke(current.caller, current.sessionId)).rejects.toBeInstanceOf(CurrentSessionRevokeError);
+    cache.failing = false;
+    repository.failing = false;
+    expect(repository.rows.get(current.sessionId)!.revokedAt).toBeNull();
+    expect(cache.entries.get(hash)?.value).not.toBe('revoked');
+    expect(await sessions.validate(current.token)).toEqual({ userId, sessionId: current.sessionId });
   });
 
   it('revokeOthers ends every other session of the caller — never the current one, never another account\'s', async () => {

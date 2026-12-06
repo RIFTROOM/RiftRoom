@@ -269,7 +269,7 @@ Stage 6.6 (AUTH-6), behind the same opt-in, for a signed-in **verified** account
 | Route | Success | Notes |
 |---|---|---|
 | `GET /api/auth/sessions` | 200 `{ sessions, truncated }` | the caller's own active sessions — current first, then most recently seen, at most 50: `id`, `current`, `createdAt`, `lastSeenAt` and `device: { kind, os, browser }` made of fixed values. Never the raw User-Agent, an IP address, a location, a token or a hash |
-| `POST /api/auth/sessions/revoke` `{ sessionId }` | 204 | for any id — another account's, an unknown and an already ended session change nothing and get the same answer. Revoking the current session is a sign-out: the cookie is cleared |
+| `POST /api/auth/sessions/revoke` `{ sessionId }` | 204 | ends another session of the caller — for any id, another account's, an unknown and an already ended session change nothing and get the same answer. The current session's id gets 400 `BAD_REQUEST` and nothing changes: the current session ends only through `POST /api/auth/logout`, whose retry after a 503 completes the revocation |
 | `POST /api/auth/sessions/revoke-others` `{}` | 200 `{ revoked }` | ends every other session of the caller; the current one always stays |
 
 Revocation writes Redis marks first, then `revoked_at` (the Stage 6.2 protocol): a store failure answers 503 and reports nothing as done; a retry completes it. Ownership is enforced in the repository (`user_id` in the `UPDATE`), not only by filtering the answer. Socket disconnection comes with Stage 7.

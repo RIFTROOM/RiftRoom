@@ -23,9 +23,18 @@ export interface SessionList {
   readonly truncated: boolean;
 }
 
-/** What ending one session did: whether it was the caller's own current session (then it is a sign-out). */
-export interface RevokedSession {
-  readonly endedCurrent: boolean;
+/**
+ * The caller asked to end its own current session here. Refused before anything changes: the current session ends only
+ * through sign-out (POST /api/auth/logout), whose retry after a store failure still reaches the revocation — this
+ * route needs a valid, verified session, which a half-done revocation of the current one would already have taken.
+ */
+export class CurrentSessionRevokeError extends Error {
+  readonly code = 'AUTH_CURRENT_SESSION_REVOKE';
+
+  constructor() {
+    super('The current session ends through sign-out');
+    this.name = 'CurrentSessionRevokeError';
+  }
 }
 
 /**
@@ -75,13 +84,14 @@ export class SessionManagementService {
   }
 
   /**
-   * Ends one of the caller's sessions. Idempotent and indistinguishable: another user's, an unknown and an already
-   * ended session change nothing and resolve the same. `endedCurrent` when it was the caller's own session — the
-   * cookie is then to be cleared, as at sign-out.
+   * Ends one other session of the caller. Idempotent and indistinguishable: another user's, an unknown and an already
+   * ended session change nothing and resolve the same. The caller's current session is refused with
+   * CurrentSessionRevokeError before any store is touched — it ends through sign-out only.
    */
-  async revoke(caller: AuthenticatedSession, sessionId: string): Promise<RevokedSession> {
-    await this.available(() => this.lifecycle.revoke(sessionId.toLowerCase(), caller.userId));
-    return { endedCurrent: sessionId.toLowerCase() === caller.sessionId };
+  async revoke(caller: AuthenticatedSession, sessionId: string): Promise<void> {
+    const id = sessionId.toLowerCase();
+    if (id === caller.sessionId) throw new CurrentSessionRevokeError();
+    await this.available(() => this.lifecycle.revoke(id, caller.userId));
   }
 
   /** Ends every other session of the caller that exists now; the current one is never among them. Returns how many. */

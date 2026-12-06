@@ -1,22 +1,20 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Inject, Post, UseGuards } from '@nestjs/common';
 import {
   RevokeOtherSessionsRequestSchema,
   RevokeSessionRequestSchema,
   type RevokeOtherSessionsResponse,
   type SessionListResponse,
 } from '@riftroom/contracts';
-import type { SessionCookieConfig } from '../../../../platform/config/session-cookie-config.js';
 import { ApiErrorException } from '../../../../platform/http/api-error.exception.js';
 import { JsonBodyGuard } from '../../../../platform/http/json-body.guard.js';
 import { CurrentUser } from '../../../../platform/http/session/current-user.decorator.js';
-import { clearedSessionCookieHeader } from '../../../../platform/http/session/session-cookie.js';
-import { SESSION_COOKIE_CONFIG, SessionGuard } from '../../../../platform/http/session/session.guard.js';
+import { SessionGuard } from '../../../../platform/http/session/session.guard.js';
 import type { AuthenticatedSession } from '../../../../shared/session-validator.js';
-import { SessionManagementService, SessionStoreUnavailableError } from '../../application/session-management.service.js';
-
-interface CookieResponse {
-  setHeader(name: 'Set-Cookie', value: string): unknown;
-}
+import {
+  CurrentSessionRevokeError,
+  SessionManagementService,
+  SessionStoreUnavailableError,
+} from '../../application/session-management.service.js';
 
 /**
  * Session management (Stage 6.6, AUTH-6), docs/implementation/AUTH_SESSIONS.md. Every route needs a valid session of
@@ -25,16 +23,15 @@ interface CookieResponse {
  * pass the platform's Origin check.
  *
  * - GET /api/auth/sessions → 200 SessionListResponse.
- * - POST /api/auth/sessions/revoke {sessionId} → 204 for any id; for the current session the cookie is cleared too.
+ * - POST /api/auth/sessions/revoke {sessionId} → 204 for any other id (own, foreign, unknown or already ended alike);
+ *   400 BAD_REQUEST for the current session's id, with nothing changed and no cookie touched — the current session
+ *   ends through POST /api/auth/logout, which a retry after a 503 can still reach.
  * - POST /api/auth/sessions/revoke-others {} → 200 {revoked}; the current session stays.
  */
 @Controller('auth/sessions')
 @UseGuards(SessionGuard)
 export class SessionsController {
-  constructor(
-    @Inject(SessionManagementService) private readonly management: SessionManagementService,
-    @Inject(SESSION_COOKIE_CONFIG) private readonly cookie: SessionCookieConfig,
-  ) {}
+  constructor(@Inject(SessionManagementService) private readonly management: SessionManagementService) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -56,12 +53,10 @@ export class SessionsController {
   @UseGuards(JsonBodyGuard)
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
-  async revoke(@Body() body: unknown, @CurrentUser() caller: AuthenticatedSession, @Res({ passthrough: true }) response: CookieResponse): Promise<void> {
+  async revoke(@Body() body: unknown, @CurrentUser() caller: AuthenticatedSession): Promise<void> {
     const parsed = RevokeSessionRequestSchema.safeParse(body);
     if (!parsed.success) throw new ApiErrorException('BAD_REQUEST');
-    const { endedCurrent } = await answered(() => this.management.revoke(caller, parsed.data.sessionId));
-    // As at sign-out: the cookie is cleared only after the revocation is stored, never on a failure.
-    if (endedCurrent) response.setHeader('Set-Cookie', clearedSessionCookieHeader(this.cookie));
+    await answered(() => this.management.revoke(caller, parsed.data.sessionId));
   }
 
   @Post('revoke-others')
@@ -79,6 +74,7 @@ async function answered<T>(useCase: () => Promise<T>): Promise<T> {
     return await useCase();
   } catch (error) {
     if (error instanceof SessionStoreUnavailableError) throw new ApiErrorException('SERVICE_UNAVAILABLE');
+    if (error instanceof CurrentSessionRevokeError) throw new ApiErrorException('BAD_REQUEST');
     throw error;
   }
 }

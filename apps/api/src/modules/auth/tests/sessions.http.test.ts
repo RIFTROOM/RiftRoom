@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { randomUUIDv7 } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { AUTH_ROUTES, RevokeOtherSessionsResponseSchema, SessionListResponseSchema } from '@riftroom/contracts';
+import { ApiErrorSchema, AUTH_ROUTES, RevokeOtherSessionsResponseSchema, SessionListResponseSchema } from '@riftroom/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureApp } from '../../../app.setup.js';
 import { loadSessionCookieConfig } from '../../../platform/config/session-cookie-config.js';
@@ -84,6 +84,9 @@ async function signIn(userId: string): Promise<{ cookie: string; token: string; 
   return { cookie: `__Host-rr_session=${token}`, token, sessionId };
 }
 
+/** Stands in for a revocation step whose store is unreachable. */
+const broken = () => Promise.reject(new Error('store unreachable'));
+
 function get(cookie?: string) {
   return fetch(url + AUTH_ROUTES.sessions, { headers: cookie === undefined ? {} : { cookie } });
 }
@@ -161,25 +164,46 @@ describe('POST /api/auth/sessions/revoke', () => {
     expect((await get(victim.cookie)).status).toBe(200);
   });
 
-  it('the current session: 204 and a cleared cookie (a sign-out); the old cookie is refused afterwards', async () => {
-    const current = await signIn(await account());
-    const answer = await post(AUTH_ROUTES.revokeSession, { sessionId: current.sessionId }, current.cookie);
-    expect(answer.status).toBe(204);
-    expect(answer.headers.get('set-cookie')).toContain('Max-Age=0');
-    expect((await get(current.cookie)).status).toBe(401);
-    expect((await post(AUTH_ROUTES.revokeSession, { sessionId: current.sessionId }, current.cookie)).status).toBe(401);
+  it('the current session\'s id: 400 BAD_REQUEST, nothing changes, no cookie is touched — it ends through logout only', async () => {
+    const userId = await account();
+    const current = await signIn(userId);
+    for (const sessionId of [current.sessionId, current.sessionId.toUpperCase()]) {
+      const answer = await post(AUTH_ROUTES.revokeSession, { sessionId }, current.cookie);
+      expect(answer.status).toBe(400);
+      expect(answer.headers.get('set-cookie')).toBeNull();
+      expect(answer.headers.get('cache-control')).toBe('no-store');
+      expect(ApiErrorSchema.parse(await answer.json()).error.code).toBe('BAD_REQUEST');
+    }
+    // The refusal reaches no revocation step: with every one of them failing it is still 400, not 503 (validation by
+    // SessionGuard keeps working — it is what proves the caller).
+    const steps = { find: repository.findUnrevokedByUser, write: repository.markRevoked, marks: cache.markRevoked };
+    Object.assign(repository, { findUnrevokedByUser: broken, markRevoked: broken });
+    cache.markRevoked = broken;
+    try {
+      expect((await post(AUTH_ROUTES.revokeSession, { sessionId: current.sessionId }, current.cookie)).status).toBe(400);
+    } finally {
+      Object.assign(repository, { findUnrevokedByUser: steps.find, markRevoked: steps.write });
+      cache.markRevoked = steps.marks;
+    }
+    expect(repository.rows.get(current.sessionId)!.revokedAt).toBeNull();
+    expect((await get(current.cookie)).status).toBe(200);
   });
 
-  it('a store failure: 503, the cookie is kept and nothing is reported as done; the retry succeeds', async () => {
-    const current = await signIn(await account());
+  it('a store failure: 503, nothing is reported as done and no cookie is touched; the retry succeeds', async () => {
+    const userId = await account();
+    const current = await signIn(userId);
+    const other = await signIn(userId);
     cache.failing = true;
-    const failed = await post(AUTH_ROUTES.revokeSession, { sessionId: current.sessionId }, current.cookie);
+    const failed = await post(AUTH_ROUTES.revokeSession, { sessionId: other.sessionId }, current.cookie);
     expect(failed.status).toBe(503);
     expect(failed.headers.get('set-cookie')).toBeNull();
+    expect(repository.rows.get(other.sessionId)!.revokedAt).toBeNull();
     cache.failing = false;
-    const retried = await post(AUTH_ROUTES.revokeSession, { sessionId: current.sessionId }, current.cookie);
+    const retried = await post(AUTH_ROUTES.revokeSession, { sessionId: other.sessionId }, current.cookie);
     expect(retried.status).toBe(204);
-    expect(retried.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(retried.headers.get('set-cookie')).toBeNull();
+    expect((await get(other.cookie)).status).toBe(401);
+    expect((await get(current.cookie)).status).toBe(200);
   });
 
   it('400 for a body outside the contract; 415 for non-JSON; 403 without Origin or Sec-Fetch-Site', async () => {
