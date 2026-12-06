@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionalPrisma } from '../../../../platform/database/transactional-prisma.js';
-import type { Session } from '../../domain/session.js';
+import { SESSION_IDLE_TIMEOUT_MS, type Session } from '../../domain/session.js';
 import type { NewSession, SessionRepository } from '../../application/ports/session-repository.port.js';
 import { isUuid } from './uuid.js';
 
@@ -31,6 +31,19 @@ export class PrismaSessionRepository implements SessionRepository {
     return rows.map(toSession);
   }
 
+  async findActiveByUser(userId: string, now: Date, { first, limit }: { readonly first?: string; readonly limit: number }): Promise<Session[]> {
+    if (!isUuid(userId) || limit < 1) return [];
+    // Active = what isWithinLifetime decides: before the absolute expiry and within the idle timeout.
+    const active = { userId, revokedAt: null, expiresAt: { gt: now }, lastSeenAt: { gt: new Date(now.getTime() - SESSION_IDLE_TIMEOUT_MS) } };
+    const head = first !== undefined && isUuid(first) ? await this.prisma.client.session.findFirst({ where: { ...active, id: first } }) : null;
+    const rest = await this.prisma.client.session.findMany({
+      where: head === null ? active : { ...active, id: { not: head.id } },
+      orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }],
+      take: head === null ? limit : limit - 1,
+    });
+    return [...(head === null ? [] : [head]), ...rest].map(toSession);
+  }
+
   async touch(id: string, now: Date): Promise<Session | null> {
     const { count } = await this.prisma.client.session.updateMany({
       where: { id, revokedAt: null, expiresAt: { gt: now } },
@@ -42,11 +55,11 @@ export class PrismaSessionRepository implements SessionRepository {
     return session !== null && session.revokedAt === null ? toSession(session) : null;
   }
 
-  async markRevoked(ids: readonly string[], now: Date): Promise<number> {
+  async markRevoked(userId: string, ids: readonly string[], now: Date): Promise<number> {
     const valid = ids.filter(isUuid);
-    if (valid.length === 0) return 0;
+    if (valid.length === 0 || !isUuid(userId)) return 0;
     const { count } = await this.prisma.client.session.updateMany({
-      where: { id: { in: valid }, revokedAt: null },
+      where: { id: { in: valid }, userId, revokedAt: null },
       data: { revokedAt: now },
     });
     return count;
