@@ -79,7 +79,7 @@ async function expectNoSecretsInScriptReach(page: Page, secrets: readonly string
 
 async function signIn(page: Page, password: string) {
   await expect(heading(page, 'Вхід')).toBeVisible();
-  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByLabel('Email', { exact: true }).fill(EMAIL);
   await page.getByLabel('Пароль', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Увійти', exact: true }).click();
 }
@@ -114,10 +114,10 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     await page.goto('/register');
     await expect(heading(page, 'Створення облікового запису')).toBeVisible();
     await page.getByLabel('Ім’я', { exact: true }).fill(NAME);
-    await page.getByLabel('Ім’я користувача').fill(HANDLE);
-    await page.getByLabel('Email').fill(EMAIL);
+    await page.getByLabel('Ім’я користувача', { exact: true }).fill(HANDLE);
+    await page.getByLabel('Email', { exact: true }).fill(EMAIL);
     await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
-    await page.getByLabel('Повторіть пароль').fill(PASSWORD);
+    await page.getByLabel('Повторіть пароль', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Створити обліковий запис' }).click();
     await expect(page).toHaveURL(/\/verify$/);
     await expect(page.getByText(`Якщо адреса ${EMAIL} може отримати лист підтвердження, ми його надіслали.`, { exact: false })).toBeVisible();
@@ -134,7 +134,7 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     await expect(page).toHaveURL(/\/verify(\?|$)/);
     await expect(rail(page)).toHaveCount(0);
 
-    await page.getByLabel('Email').fill(EMAIL);
+    await page.getByLabel('Email', { exact: true }).fill(EMAIL);
     await page.getByRole('button', { name: 'Надіслати лист' }).click();
     await expect(page.getByText(`Якщо адреса ${EMAIL} може отримати лист підтвердження`, { exact: false })).toBeVisible();
     expect(api.posts(AUTH_ROUTES.resendVerification)).toHaveLength(1);
@@ -244,7 +244,7 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     const { page } = main;
     const api = recordApi(page);
     await page.goto('/forgot-password');
-    await page.getByLabel('Email').fill(EMAIL);
+    await page.getByLabel('Email', { exact: true }).fill(EMAIL);
     await page.getByRole('button', { name: 'Надіслати посилання' }).click();
     await expect(heading(page, 'Перевірте пошту')).toBeVisible();
 
@@ -254,8 +254,8 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
     await expect(heading(page, 'Новий пароль')).toBeVisible();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
     expect(api.posts(AUTH_ROUTES.resetPassword)).toHaveLength(0);
-    await page.getByLabel('Новий пароль').fill(NEW_PASSWORD);
-    await page.getByLabel('Повторіть пароль').fill(NEW_PASSWORD);
+    await page.getByLabel('Новий пароль', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByLabel('Повторіть пароль', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Зберегти пароль' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText('Пароль оновлено, усі сесії завершено. Увійдіть із новим паролем.')).toBeVisible();
@@ -264,8 +264,8 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
 
     // Used once: the same link is refused now.
     await page.goto(pathOf(link));
-    await page.getByLabel('Новий пароль').fill(NEW_PASSWORD);
-    await page.getByLabel('Повторіть пароль').fill(NEW_PASSWORD);
+    await page.getByLabel('Новий пароль', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByLabel('Повторіть пароль', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Зберегти пароль' }).click();
     await expect(page.getByText('Посилання недійсне, уже використане або застаріле. Запросіть новий лист.')).toBeVisible();
 
