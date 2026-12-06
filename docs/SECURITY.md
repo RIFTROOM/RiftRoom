@@ -42,6 +42,8 @@
 
 **Stage 6.4:** [вхід і вихід](implementation/AUTH_LOGIN.md) використовують HttpOnly cookie та Redis-ліміти із прогресивною затримкою. Неверифікована сесія не проходить перевірку для захищених маршрутів. Opt-in auth локальний, production-активація заблокована доки встановлення початкового пароля не буде прив’язано до підтвердження поштової скриньки.
 
+**Stage 6.5:** [відновлення пароля](implementation/AUTH_PASSWORD_RESET.md). Запит нейтральний (202). Токен `reset_password`: 256 біт, 30 хв, лише SHA-256, одноразовий, новіший замінює старіші того самого призначення. Нове значення пароля проходить ту саму політику, що й при реєстрації. Погашення, заміна пароля й revoke усіх сесій атомарні: при збої Redis/PostgreSQL виконується відкат і 503, без часткового успіху. Після коміту — лист-сповіщення, автоматичного входу немає. `auth.credentials.password_version` і умовний rehash не дають застарілій перевірці пароля створити сесію чи перезаписати новий пароль. Ліміти — §6.
+
 ## 3. Авторизація
 
 ### 3.1 Глобальні ролі (RBAC)
@@ -99,7 +101,7 @@ Guard `@RequirePermission('room:moderate')` у inbound-шарі перевіря
 |---|---|
 | Валідація | усі входи (body, query, params, WS payload) — Zod-схеми з `contracts`; невідомі поля відхиляються (`strict`) |
 | Розміри | тіло запиту ≤ 1 МБ; upload — окремий ліміт; довжини полів — у схемах |
-| Rate limiting | `@nestjs/throttler` з Redis-сховищем: глобальний ліміт + суворі ліміти на login, register, reset, resend-verify, створення повідомлень, заявки в друзі, запрошення, команди кімнат; прогресивна затримка після невдалих входів. **Stage 6.3:** для register / resend / verify — власний fixed-window лімітер на `RedisService` (ключі — лише SHA-256 від IP / email, з TTL; Redis недоступний → 503), бо перевіреного Redis-сховища для `@nestjs/throttler` немає; глобальний ліміт і ліміти входу — 6.4 ([AUTH_REGISTRATION.md §6](implementation/AUTH_REGISTRATION.md#6-ліміти)) |
+| Rate limiting | `@nestjs/throttler` з Redis-сховищем: глобальний ліміт + суворі ліміти на login, register, reset, resend-verify, створення повідомлень, заявки в друзі, запрошення, команди кімнат; прогресивна затримка після невдалих входів. **Stage 6.3:** для register / resend / verify — власний fixed-window лімітер на `RedisService` (ключі — лише SHA-256 від IP / email, з TTL; Redis недоступний → 503), бо перевіреного Redis-сховища для `@nestjs/throttler` немає; глобальний ліміт і ліміти входу — 6.4 ([AUTH_REGISTRATION.md §6](implementation/AUTH_REGISTRATION.md#6-ліміти)). **Stage 6.5:** forgot 20/год на IP і 3/год на адресу, reset 30/10 хв на IP, той самий лімітер ([AUTH_PASSWORD_RESET.md §5](implementation/AUTH_PASSWORD_RESET.md#5-ліміти-redis-fail-closed)) |
 | Пагінація | лише курсорна, з максимальним `limit` |
 | Помилки | формат `{ code, message, details? }`; без stack trace і внутрішніх деталей у відповідях |
 | Заголовки | Helmet: HSTS (production), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (вимкнути камеру, мікрофон, геолокацію), `frame-ancestors 'none'` |

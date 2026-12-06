@@ -154,7 +154,7 @@ Prisma 7.10.1 with the `@prisma/adapter-pg` driver adapter (Stage 5.3a–b). The
 | `src/platform/database/database.module.ts`, `prisma.service.ts` | **explicit activation** in Nest: a module's infrastructure imports `DatabaseModule` and injects `PrismaService` (`.client`). One client and one pool per application, whoever imports it; no connection at start-up (first query connects); the pool is closed on `app.close()` after the HTTP server stops. A missing or invalid `DATABASE_URL` fails the activation with `ApiConfigError` (key and requirement, never the value). Only `platform/database` and `modules/*/infrastructure` may import it (B5) |
 | `src/shared/unit-of-work.ts`, `src/platform/database/unit-of-work.module.ts` | **Unit of Work** (Stage 5.3c). Use cases depend on the ORM-neutral `UnitOfWork` port (`UNIT_OF_WORK`, `run(work)`); a module's infrastructure imports `UnitOfWorkModule` (explicit activation, B5) and its repositories query through `TransactionalPrisma.client` — the transaction client inside a unit of work, never a silent fallback. One interactive transaction of the Nest-managed client per unit of work (`@nestjs-cls/transactional` + Prisma adapter, PostgreSQL default READ COMMITTED). Nested `run` joins the outer transaction (no savepoints); a nested failure rolls the whole unit of work back even if caught (`UnitOfWorkRollbackError`); work that outlives `run` fails with `UnitOfWorkClosedError`. No HTTP middleware: the API start-up is unchanged |
 | `src/modules/users/` | accounts, profiles and privacy, and the documented module template ([API_MODULE_TEMPLATE.md](docs/implementation/API_MODULE_TEMPLATE.md)): domain, `UserRepository` port, Prisma adapter through `TransactionalPrisma`, `UsersFacade` for other modules. **Internal**: no endpoints or UI, and `AppModule` does not import it — the API still starts without `DATABASE_URL` |
-| `src/modules/auth/` | credentials and sessions (Stage 6.2, [Accounts and sessions](#accounts-and-sessions-backend-internal)); registration and e-mail verification (Stage 6.3, opt-in, [Registration and e-mail verification](#registration-and-e-mail-verification)) |
+| `src/modules/auth/` | credentials and sessions (Stage 6.2, [Accounts and sessions](#accounts-and-sessions-backend-internal)); registration and e-mail verification (Stage 6.3, opt-in, [Registration and e-mail verification](#registration-and-e-mail-verification)); sign-in / sign-out (Stage 6.4); password reset (Stage 6.5, [Password reset](#password-reset)) |
 | `src/platform/database/generated/` | generated Prisma Client, **not committed**: `npm run db:generate` (Turbo runs it before `build`, `typecheck`, `test`, `dev`; `check:arch` runs it first) |
 
 `DATABASE_URL` is a secret (it holds the password): pass it through the environment, never log or commit it. For the local compose database (throw-away values from the table above):
@@ -229,7 +229,7 @@ Stage 6.1–6.2 lays the backend foundation of accounts and sessions — **witho
 
 ### Registration and e-mail verification
 
-Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only with `RIFTROOM_AUTH_HTTP=enabled`. By default nothing changes: no database, Redis or mail is touched, and `/api/health`, readiness and the demo start as before. There is still no sign-in, sign-out or password reset (Stage 6.4–6.5), and the web app keeps its demo adapters until Stage 6.7. Details: [AUTH_REGISTRATION.md](docs/implementation/AUTH_REGISTRATION.md).
+Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only with `RIFTROOM_AUTH_HTTP=enabled`. By default nothing changes: no database, Redis or mail is touched, and `/api/health`, readiness and the demo start as before. Sign-in and sign-out came with Stage 6.4 ([AUTH_LOGIN.md](docs/implementation/AUTH_LOGIN.md)) and password reset with Stage 6.5 ([below](#password-reset)); the web app keeps its demo adapters until Stage 6.7. Details: [AUTH_REGISTRATION.md](docs/implementation/AUTH_REGISTRATION.md).
 
 | Route (JSON only, else 415) | Success | Notes |
 |---|---|---|
@@ -250,6 +250,18 @@ Stage 6.3 adds the first auth endpoints (AUTH-1, AUTH-2) — **opt-in**: only wi
 
 A missing or invalid value stops the start (exit code 1, no port opened) with one log record `api.config_invalid` naming the keys and their requirements, never the values.
 
+### Password reset
+
+Stage 6.5 (AUTH-5), behind the same opt-in and production guard. Details: [AUTH_PASSWORD_RESET.md](docs/implementation/AUTH_PASSWORD_RESET.md).
+
+| Route (JSON only, else 415) | Success | Notes |
+|---|---|---|
+| `POST /api/auth/password/forgot` `{ email }` | 202 `{ "status": "accepted" }` | the same answer for any address; only an active account gets a link `<RIFTROOM_PUBLIC_WEB_ORIGIN>/reset-password#token=…` (256 bits, 30 minutes, SHA-256 only, a newer link supersedes older ones) |
+| `POST /api/auth/password/reset` `{ token, password }` | 200 `{ "status": "password_reset" }` | single use; the new password follows the registration policy; consuming the link, storing the new Argon2id hash and revoking **every** session happen in one transaction. No cookie, no automatic sign-in; a "password changed" notice is mailed after the commit. 400 `INVALID_RESET_TOKEN` / `INVALID_PASSWORD` / `PASSWORD_TOO_COMMON`; 503 if Redis or PostgreSQL fails (everything rolled back, the link can be retried) |
+
+- Limits (Redis, hashed keys, fail closed): forgot 20/h per IP and 3/h per address, reset 30 per 10 min per IP.
+- A sign-in that checked the old password while a reset was committing never gets a session: `auth.credentials.password_version` is re-checked under the credential row lock, and a rehash of an outdated hash is conditional on the hash it verified.
+
 ### HTTP layer
 
 `apps/api/src/platform/http/` (Stage 5.4), applied by `configureApp()` to every request, in this order:
@@ -260,7 +272,7 @@ A missing or invalid value stops the start (exit code 1, no port opened) with on
 | Origin guard | for every method except GET / HEAD / OPTIONS, **before the body is read**: an `Origin` header must exactly match an origin in `RIFTROOM_ALLOWED_ORIGINS`; without `Origin`, only `Sec-Fetch-Site: same-origin` passes; with neither the request is rejected. Rejection: 403 `FORBIDDEN`. Default allowlist: empty |
 | Paths outside `/api` | 404 `NOT_FOUND` (an `ApiError`, not Express's HTML page) |
 | Body limits | JSON up to 1 MB; URL-encoded up to 16 kB, parsed flat (no endpoint uses forms). Larger: 413 `PAYLOAD_TOO_LARGE`; malformed JSON: 400 `BAD_REQUEST` |
-| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)); with `RIFTROOM_AUTH_HTTP=enabled` also the [registration routes](#registration-and-e-mail-verification) |
+| Routes | unchanged prefix `/api`: `GET /api/health`, `GET /api/health/ready` (its own 200 / 503 `ReadinessResponse`, see [Redis and readiness](#redis-and-readiness)); with `RIFTROOM_AUTH_HTTP=enabled` also the [registration routes](#registration-and-e-mail-verification), sign-in / sign-out and the [password reset routes](#password-reset) |
 | Error filter | every error response is `{ "error": { "code": "NOT_FOUND", "message": "The resource was not found." } }` — `ApiError` / `ErrorCode` in `@riftroom/contracts`, `Cache-Control: no-store`. The message is fixed per code: never the exception's message, stack, path, query or input. Unknown errors are 500 `INTERNAL`, logged as one fixed record — `event: http.unhandled_error`, `code: INTERNAL` and a static `category` (`unexpected` / `http_exception`); nothing is read from the exception (no name, message, stack or cause) |
 
 For `npm run dev`, allow the Vite origin so that state-changing requests through the dev proxy pass (there are none yet):

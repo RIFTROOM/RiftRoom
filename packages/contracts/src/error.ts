@@ -24,6 +24,8 @@ export const ErrorCodeSchema = z.enum([
   'HANDLE_TAKEN',
   'INVALID_VERIFICATION_TOKEN',
   'INVALID_CREDENTIALS',
+  // Password reset (Stage 6.5): an unknown, used, superseded or expired reset link — one answer for all of them.
+  'INVALID_RESET_TOKEN',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;

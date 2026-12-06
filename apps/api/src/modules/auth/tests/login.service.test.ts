@@ -9,6 +9,7 @@ import { SessionsService } from '../application/sessions.service.js';
 import { CryptoSessionTokens } from '../infrastructure/security/crypto-session-tokens.js';
 import {
   FakeClock,
+  FakeUnitOfWork,
   FakeUserDirectory,
   InMemoryCredentialRepository,
   InMemoryRateLimiter,
@@ -29,6 +30,8 @@ let backoff: { remaining: ReturnType<typeof vi.fn<LoginBackoff['remaining']>>; f
 let service: LoginService;
 let facade: AuthFacadeService;
 let account: string;
+let stored: InMemoryCredentialRepository;
+let credentials: CredentialsService;
 
 beforeEach(async () => {
   users = new FakeUserDirectory();
@@ -36,16 +39,16 @@ beforeEach(async () => {
   limiter = new InMemoryRateLimiter(clock);
   sessions = new InMemorySessionRepository();
   cache = new InMemorySessionCache();
-  const stored = new InMemoryCredentialRepository();
+  stored = new InMemoryCredentialRepository();
   verify = vi.fn(async (encoded: string, candidate: string) => encoded === candidate);
-  const credentials = new CredentialsService(stored, {
+  credentials = new CredentialsService(stored, {
     hash: (password) => Promise.resolve(password),
     verify,
     needsRehash: () => false,
   }, users);
   const sessionService = new SessionsService(sessions, cache, new CryptoSessionTokens(), users, { next: randomUUIDv7 }, clock);
   backoff = { remaining: vi.fn().mockResolvedValue(0), failed: vi.fn().mockResolvedValue(undefined) };
-  service = new LoginService(users, credentials, sessionService, limiter, backoff);
+  service = new LoginService(users, credentials, sessionService, limiter, backoff, new FakeUnitOfWork());
   facade = new AuthFacadeService(sessionService, users);
   account = await users.createAccount({ email: EMAIL, handle: 'anna', displayName: 'Анна' });
   await credentials.setPassword(account, PASSWORD);
@@ -91,5 +94,19 @@ describe('LoginService', () => {
     await service.logout(a.session.token);
     expect(await facade.validate(a.session.token)).toBeNull();
     expect(await facade.validate(b.session.token)).not.toBeNull();
+  });
+
+  it('does not turn a password check that a reset made stale into a session (Stage 6.5)', async () => {
+    // The reset commits after the old password was checked and before the sign-in takes the credential row.
+    stored.onLockVersion = async (userId) => {
+      stored.onLockVersion = undefined;
+      await credentials.setPassword(userId, 'a brand new test phrase');
+    };
+    await expect(service.login(EMAIL, PASSWORD, PEER, {})).resolves.toBeNull();
+    expect(sessions.rows.size).toBe(0);
+    expect(backoff.failed).toHaveBeenCalledTimes(1);
+    await expect(service.login(EMAIL, PASSWORD, PEER, {})).resolves.toBeNull();
+    await expect(service.login(EMAIL, 'a brand new test phrase', PEER, {})).resolves.not.toBeNull();
+    expect(sessions.rows.size).toBe(1);
   });
 });
