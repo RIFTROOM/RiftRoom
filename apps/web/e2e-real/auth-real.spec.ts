@@ -231,8 +231,11 @@ test.describe('Auth with the real API (Stage 6.7)', () => {
       await page.getByRole('button', { name: 'Вийти' }).click();
       await expect(page).toHaveURL(/\/$/);
       await expect(rail(page).getByRole('link', { name: /Увійти/ })).toBeVisible();
-      // BroadcastChannel "look again" → the second tab reads the session from the server: a guest, sent to sign in.
-      await expect(second).toHaveURL(/\/login\?returnTo=%2Faccount$/);
+      // BroadcastChannel "look again" → the second tab reads the session from the server: a guest now. A session that
+      // ended on a guarded page goes Home (open to guests, Stage 4.6) and says why.
+      await expect(second).toHaveURL(/\/$/);
+      await expect(rail(second).getByRole('link', { name: /Увійти/ })).toBeVisible();
+      await expect(second.getByTestId('auth-announcer')).toHaveText(/Сесія завершилася/);
       await page.goto('/account');
       await expect(page).toHaveURL(/\/login\?returnTo=%2Faccount$/);
     } finally {
