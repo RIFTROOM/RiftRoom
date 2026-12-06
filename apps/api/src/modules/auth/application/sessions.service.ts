@@ -110,6 +110,29 @@ export class SessionsService {
   }
 
   /**
+   * Who a token's session belongs to, without any side effect (Stage 6.7, GET /api/auth/session): the same answer
+   * as `validate` — the cache first (a revocation mark wins), then PostgreSQL — but `last_seen_at` is never touched
+   * and the cache is never filled. A cache that fails is skipped (the database decides); a database that fails
+   * rejects.
+   */
+  async inspect(token: string): Promise<AuthenticatedSession | null> {
+    const hash = this.tokens.hashOf(token);
+    if (hash === null) return null;
+    const now = this.clock.now();
+    const cached = await this.cache.get(hash).then(
+      (lookup): SessionCacheLookup | 'unavailable' => lookup,
+      () => 'unavailable' as const,
+    );
+    if (cached !== 'unavailable') {
+      if (cached.kind === 'revoked') return null;
+      if (cached.kind === 'session') return isWithinLifetime(cached.session, now) ? authenticated(cached.session) : null;
+    }
+    const session = await this.sessions.findByTokenHash(hash);
+    if (session === null || session.revokedAt !== null || !isWithinLifetime(session, now)) return null;
+    return { userId: session.userId, sessionId: session.id };
+  }
+
+  /**
    * Revokes the session presented for sign-out. Read PostgreSQL directly: if an earlier attempt wrote
    * the Redis tombstone but failed to persist revocation, a retry still completes the database write.
    */
@@ -120,10 +143,13 @@ export class SessionsService {
     if (session !== null && session.revokedAt === null) await this.revokeAll([session]);
   }
 
-  /** Ends one session (sign-out, AUTH-4). Idempotent. Rejects — revoking nothing — when the cache is unreachable. */
-  async revoke(sessionId: string, userId: string): Promise<void> {
+  /**
+   * Ends one session of the user (AUTH-4, AUTH-6). Idempotent: a session that is already revoked, another user's or an
+   * unknown one ends nothing and resolves the same (0). Rejects — revoking nothing — when the cache is unreachable.
+   */
+  async revoke(sessionId: string, userId: string): Promise<number> {
     const sessions = (await this.sessions.findUnrevokedByUser(userId)).filter(({ id }) => id === sessionId);
-    await this.revokeAll(sessions);
+    return this.revokeAll(sessions);
   }
 
   /**
@@ -135,14 +161,17 @@ export class SessionsService {
     return this.revokeAll(sessions);
   }
 
+  /** All of one user's sessions (every caller passes sessions read for one user). */
   private async revokeAll(sessions: readonly Session[]): Promise<number> {
     if (sessions.length === 0) return 0;
+    const [{ userId }] = sessions as [Session, ...Session[]];
     // Marks first: if they cannot be written, nothing is revoked (and the caller learns it failed).
     await this.cache.markRevoked(
       sessions.map(({ tokenHash }) => tokenHash),
       SESSION_REVOCATION_MARK_TTL_SECONDS,
     );
     return this.sessions.markRevoked(
+      userId,
       sessions.map(({ id }) => id),
       this.clock.now(),
     );

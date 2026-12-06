@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { checkConfirmation, checkCurrentPassword, checkNewPassword, parseCode, parseDisplayName, parseEmail, type Email } from '../domain/credentials';
-import { validateLogin, validatePasswordReset, validateRegistration, validateResetRequest, validateVerification } from '../domain/forms';
+import { checkConfirmation, checkCurrentPassword, checkNewPassword, parseCode, parseDisplayName, parseEmail, parseHandle, type Email } from '../domain/credentials';
+import { validateLogin, validateNewPassword, validatePasswordReset, validateRegistration, validateResetRequest, validateVerification } from '../domain/forms';
+import { readLinkToken } from '../domain/link-token';
 import { DEFAULT_RETURN_TO, sanitizeReturnTo, withReturnTo } from '../domain/return-to';
-import { createAuthUser, createSession, initialsOf, isExpired, userId } from '../domain/session';
+import { createAccountSession, createAccountUser, createAuthUser, createSession, initialsOf, isExpired, userId } from '../domain/session';
 
 const EMAIL = 'olena@example.com' as Email;
 
@@ -84,7 +85,7 @@ describe('forms', () => {
     });
     expect(validateRegistration({ displayName: 'Олена', email: EMAIL, password: 'long enough', confirmPassword: 'long enough' })).toEqual({
       ok: true,
-      value: { displayName: 'Олена', email: EMAIL, password: 'long enough' },
+      value: { displayName: 'Олена', handle: null, email: EMAIL, password: 'long enough' },
     });
   });
 
@@ -114,7 +115,7 @@ describe('user and session', () => {
   it('a user is built from valid parts only', () => {
     expect(createAuthUser({ id: 'u1', displayName: ' Олена ', email: 'Olena@Example.com', emailVerified: true })).toEqual({
       ok: true,
-      value: { id: 'u1', displayName: 'Олена', email: 'olena@example.com', initials: 'О', emailVerified: true },
+      value: { id: 'u1', handle: 'olena', displayName: 'Олена', email: 'olena@example.com', initials: 'О', emailVerified: true },
     });
     expect(createAuthUser({ id: 'bad id', displayName: 'Олена', email: EMAIL, emailVerified: true })).toEqual({ ok: false, error: 'invalid-user' });
     expect(createAuthUser({ id: 'u1', displayName: '', email: EMAIL, emailVerified: true }).ok).toBe(false);
@@ -173,5 +174,43 @@ describe('returnTo (no open redirect)', () => {
     expect(withReturnTo('/login', '/music')).toBe('/login?returnTo=%2Fmusic');
     expect(withReturnTo('/login', '/')).toBe('/login');
     expect(withReturnTo('/login', 'https://evil.example')).toBe('/login');
+  });
+});
+
+describe('account (Stage 6.7)', () => {
+  it('handle: the server\'s shape — a leading @ and letter case forgiven, nothing else', () => {
+    expect(parseHandle(' @Olena_K ')).toEqual({ ok: true, value: 'olena_k' });
+    for (const raw of ['ol', 'a'.repeat(31), '1olena', 'olena__k', 'olena_', 'оlena', 'ole-na', 'ole na']) expect(parseHandle(raw)).toEqual({ ok: false, error: 'handle-invalid' });
+    expect(parseHandle('  ')).toEqual({ ok: false, error: 'handle-required' });
+  });
+
+  it('registration asks for a handle only for an account', () => {
+    const raw = { displayName: 'Олена', email: EMAIL, password: 'long enough', confirmPassword: 'long enough' };
+    expect(validateRegistration(raw, { requireHandle: true })).toEqual({ ok: false, error: { handle: 'handle-required' } });
+    expect(validateRegistration({ ...raw, handle: '@Olena' }, { requireHandle: true })).toEqual({ ok: true, value: { displayName: 'Олена', handle: 'olena', email: EMAIL, password: 'long enough' } });
+    expect(validateNewPassword({ password: 'long enough', confirmPassword: 'other' })).toEqual({ ok: false, error: { confirmPassword: 'password-mismatch' } });
+    expect(validateNewPassword({ password: 'long enough', confirmPassword: 'long enough' })).toEqual({ ok: true, value: 'long enough' });
+  });
+
+  it('the token of a link: from the fragment only, of a plausible shape', () => {
+    const token = 'abcDEF0123456789_-xyz';
+    expect(readLinkToken(`#token=${token}`)).toBe(token);
+    expect(readLinkToken(`token=${token}`)).toBe(token);
+    expect(readLinkToken('')).toBeNull();
+    expect(readLinkToken('#token=short')).toBeNull();
+    expect(readLinkToken(`#token=${'a'.repeat(129)}`)).toBeNull();
+    expect(readLinkToken('#token=<script>alert(1)</script>xxxxxxxx')).toBeNull();
+    expect(readLinkToken(`#other=${token}`)).toBeNull();
+  });
+
+  it('an account user is the server\'s projection: no e-mail, no client-side expiry', () => {
+    const user = createAccountUser({ id: '6f1c2a54-9d0e-4b8a-a7c1-2f3e4d5c6b7a', handle: 'olena', displayName: ' Олена Коваль ' });
+    expect(user).toEqual({ ok: true, value: { id: '6f1c2a54-9d0e-4b8a-a7c1-2f3e4d5c6b7a', handle: 'olena', displayName: 'Олена Коваль', email: null, initials: 'ОК', emailVerified: true } });
+    expect(createAccountUser({ id: 'u1', handle: 'Bad Handle', displayName: 'x' }).ok).toBe(false);
+    expect(createAccountUser({ id: 'u1', handle: 'olena', displayName: '   ' }).ok).toBe(false);
+    if (!user.ok) throw new Error('fixture');
+    const session = createAccountSession(user.value);
+    expect(session).toMatchObject({ kind: 'account', startedAt: null, expiresAt: null });
+    expect(isExpired(session, new Date('2999-01-01'))).toBe(false);
   });
 });

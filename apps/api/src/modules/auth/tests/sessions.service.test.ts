@@ -140,8 +140,9 @@ describe('SessionsService.validate', () => {
   });
 
   it('a session revoked in the database is refused even when the cache misses', async () => {
-    const { token, sessionId } = await service.start(users.add());
-    await repository.markRevoked([sessionId], clock.now());
+    const userId = users.add();
+    const { token, sessionId } = await service.start(userId);
+    await repository.markRevoked(userId, [sessionId], clock.now());
     expect(await service.validate(token)).toBeNull();
   });
 
@@ -150,7 +151,7 @@ describe('SessionsService.validate', () => {
     const { token, sessionId } = await service.start(userId);
     cache.failing = true;
     expect(await service.validate(token)).toEqual({ userId, sessionId });
-    await repository.markRevoked([sessionId], clock.now());
+    await repository.markRevoked(userId, [sessionId], clock.now());
     expect(await service.validate(token)).toBeNull();
     cache.failing = false;
     expect(cache.entries.size).toBe(0);
@@ -225,7 +226,7 @@ describe('SessionsService.revoke / revokeUserSessions', () => {
     const userId = users.add();
     const { token, sessionId } = await service.start(userId);
     const original = repository.findByTokenHash.bind(repository);
-    let revokeDuringRead: (() => Promise<void>) | undefined = () => service.revoke(sessionId, userId);
+    let revokeDuringRead: (() => Promise<number>) | undefined = () => service.revoke(sessionId, userId);
     repository.findByTokenHash = async (hash) => {
       const row = await original(hash); // read while still valid …
       const revoke = revokeDuringRead;

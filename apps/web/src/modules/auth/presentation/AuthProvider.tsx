@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AuthModuleApi } from '../application/auth-api';
 import { AuthContext } from './context';
-import { copy, noticeText } from './copy';
+import { copy, noticeFor } from './copy';
 
 /** Hands the Auth module instance (created by the composition root) to its views. Creates nothing. */
 export function AuthProvider({ value, children }: { value: AuthModuleApi; children: ReactNode }) {
@@ -26,14 +26,16 @@ function AuthAnnouncer({ auth }: { auth: AuthModuleApi }) {
     const current = auth.store.getState();
     previous.current = current;
     const early = current.notice;
-    const timer = early === null ? undefined : setTimeout(() => setMessage(noticeText[early]), 0);
+    const { mode } = auth.useCases;
+    const timer = early === null ? undefined : setTimeout(() => setMessage(noticeFor(early, mode)), 0);
     const unsubscribe = auth.store.subscribe((state) => {
       const before = previous.current;
       previous.current = state;
       if (state.status === 'authenticated' && before.status !== 'authenticated' && before.status !== 'restoring' && state.session) {
-        setMessage(copy.signedIn(state.session.user.displayName));
+        const name = state.session.user.displayName;
+        setMessage(state.session.kind === 'demo' ? copy.signedIn(name) : copy.signedInAccount(name));
       } else if (state.notice !== null && state.notice !== before.notice) {
-        setMessage(noticeText[state.notice]);
+        setMessage(noticeFor(state.notice, mode));
       }
     });
     return () => {

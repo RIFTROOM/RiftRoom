@@ -10,13 +10,16 @@
 
 /// One password per user.
 model Credential {
-  userId       String   @id @map("user_id") @db.Uuid
+  userId          String   @id @map("user_id") @db.Uuid
   /// Argon2id PHC string ($argon2id$v=19$m=…,t=…,p=…$salt$hash) — never the password.
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  passwordHash    String   @map("password_hash")
+  /// Grows by one with every new password (set or reset), never with a rehash of the same one. Sign-in starts a
+  /// session only if it still matches the version it checked the password against (Stage 6.5).
+  passwordVersion Int      @default(1) @map("password_version")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   /// Foreign key only — never navigated (B6).
-  fk_user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "credentials_user_id_fkey")
+  fk_user         User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "credentials_user_id_fkey")
 
   @@map("credentials")
   @@schema("auth")
@@ -45,9 +48,11 @@ model Session {
   @@schema("auth")
 }
 
-/// What an e-mail token is for. Only e-mail verification so far; password reset (Stage 6.5) adds its value.
+/// What an e-mail token is for: e-mail verification (Stage 6.3, 24 h) or password reset (Stage 6.5, 30 min).
+/// Each purpose has its own tokens, lock and expiry: one never stands in for the other.
 enum EmailTokenPurpose {
   verify_email
+  reset_password
 
   @@map("email_token_purpose")
   @@schema("auth")
@@ -63,7 +68,7 @@ model EmailToken {
   /// Lower-case hex SHA-256 of the token (256 random bits); the token itself is never stored.
   tokenHash    String            @unique(map: "email_tokens_token_hash_key") @map("token_hash")
   createdAt    DateTime          @map("created_at") @db.Timestamptz(3)
-  /// created_at + 24 hours.
+  /// created_at + the purpose's lifetime (24 hours to verify, 30 minutes to reset).
   expiresAt    DateTime          @map("expires_at") @db.Timestamptz(3)
   usedAt       DateTime?         @map("used_at") @db.Timestamptz(3)
   /// Set when a newer token of the same user and purpose was issued.

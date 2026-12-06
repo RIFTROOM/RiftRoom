@@ -1,13 +1,14 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { Clock } from '../../../shared/clock.js';
-import type { Session } from '../domain/session.js';
-import type { CredentialRepository } from '../application/ports/credential-repository.port.js';
+import { isWithinLifetime, type Session } from '../domain/session.js';
+import type { CredentialRepository, StoredCredential } from '../application/ports/credential-repository.port.js';
 import type { CachedSession, SessionCache, SessionCacheLookup } from '../application/ports/session-cache.port.js';
 import type { NewSession, SessionRepository } from '../application/ports/session-repository.port.js';
 import {
   AccountEmailTakenError,
   AccountFieldInvalidError,
   AccountHandleTakenError,
+  type AccountProfile,
   type AccountStanding,
   type AccountSummary,
   type NewAccount,
@@ -16,6 +17,7 @@ import {
 import type { EmailTokenRepository, EmailTokenUse, IssuedEmailToken, NewEmailToken } from '../application/ports/email-token-repository.port.js';
 import type { RateLimit, RateLimitDecision, RateLimiter } from '../application/ports/rate-limiter.port.js';
 import type { VerificationMail, VerificationMailer } from '../application/ports/verification-mailer.port.js';
+import type { PasswordChangedMail, PasswordResetLinkMail, PasswordResetMailer } from '../application/ports/password-reset-mailer.port.js';
 import { emailTokenExpiry, type EmailTokenPurpose } from '../domain/email-token.js';
 import type { UnitOfWork } from '../../../shared/unit-of-work.js';
 
@@ -41,6 +43,7 @@ export class FakeClock implements Clock {
 interface FakeAccount {
   readonly email: string;
   readonly handle: string;
+  readonly displayName: string;
   standing: Exclude<AccountStanding, 'unknown'>;
   verifiedAt: Date | null;
 }
@@ -90,12 +93,12 @@ export class FakeUserDirectory implements UserDirectory {
 
   createAccount(account: NewAccount): Promise<string> {
     return this.call(() => {
-      const { email, handle } = this.normalizeNewAccount(account);
+      const { email, handle, displayName } = this.normalizeNewAccount(account);
       const existing = [...this.accounts.values()];
       if (existing.some((other) => other.email === email)) throw new AccountEmailTakenError();
       if (existing.some((other) => other.handle === handle)) throw new AccountHandleTakenError();
       const id = randomUUIDv7();
-      this.accounts.set(id, { email, handle, standing: 'active', verifiedAt: null });
+      this.accounts.set(id, { email, handle, displayName, standing: 'active', verifiedAt: null });
       return id;
     });
   }
@@ -104,14 +107,23 @@ export class FakeUserDirectory implements UserDirectory {
     return this.call(() => {
       const canonical = this.canonicalEmail(email);
       const found = [...this.accounts.entries()].find(([, account]) => account.email === canonical);
-      return found === undefined ? null : { id: found[0], standing: found[1].standing, emailVerified: found[1].verifiedAt !== null };
+      return found === undefined
+        ? null
+        : { id: found[0], email: found[1].email, standing: found[1].standing, emailVerified: found[1].verifiedAt !== null };
+    });
+  }
+
+  findProfile(userId: string): Promise<AccountProfile | null> {
+    return this.call(() => {
+      const account = this.accounts.get(userId);
+      return account === undefined ? null : { handle: account.handle, displayName: account.displayName };
     });
   }
 
   findById(userId: string): Promise<AccountSummary | null> {
     return this.call(() => {
       const account = this.accounts.get(userId);
-      return account === undefined ? null : { id: userId, standing: account.standing, emailVerified: account.verifiedAt !== null };
+      return account === undefined ? null : { id: userId, email: account.email, standing: account.standing, emailVerified: account.verifiedAt !== null };
     });
   }
 
@@ -170,7 +182,7 @@ export class InMemoryEmailTokenRepository implements EmailTokenRepository {
     const mine = [...this.rows.values()].filter((row) => row.userId === token.userId && row.purpose === token.purpose);
     // Never earlier than the newest token of the user and purpose — as PrismaEmailTokenRepository.
     const createdAt = new Date(Math.max(this.clock.now().getTime(), ...mine.map((row) => row.createdAt.getTime())));
-    const expiresAt = emailTokenExpiry(createdAt);
+    const expiresAt = emailTokenExpiry(createdAt, token.purpose);
     for (const row of mine) if (row.usedAt === null && row.supersededAt === null) row.supersededAt = createdAt;
     this.rows.set(token.id, { ...token, createdAt, expiresAt, usedAt: null, supersededAt: null });
     return { createdAt, expiresAt };
@@ -186,6 +198,14 @@ export class InMemoryEmailTokenRepository implements EmailTokenRepository {
     if (row.supersededAt !== null || row.expiresAt.getTime() <= now.getTime()) return { kind: 'invalid' };
     row.usedAt = new Date(Math.max(now.getTime(), row.createdAt.getTime()));
     return { kind: 'consumed', userId: row.userId, at: row.usedAt };
+  }
+
+  ownerOfLive(tokenHash: string, purpose: EmailTokenPurpose): Promise<string | null> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    const now = this.clock.now().getTime();
+    const row = [...this.rows.values()].find((candidate) => candidate.tokenHash === tokenHash && candidate.purpose === purpose);
+    const live = row !== undefined && row.usedAt === null && row.supersededAt === null && row.expiresAt.getTime() > now;
+    return Promise.resolve(live ? row.userId : null);
   }
 
   /** Test set-up: makes the user's tokens `ms` older (negative: newer, as if written by a clock running ahead). */
@@ -233,6 +253,20 @@ export class RecordingMailer implements VerificationMailer {
   }
 }
 
+/** Records what password reset would send; nothing is delivered. */
+export class RecordingPasswordResetMailer implements PasswordResetMailer {
+  readonly links: PasswordResetLinkMail[] = [];
+  readonly notices: PasswordChangedMail[] = [];
+
+  sendResetLink(mail: PasswordResetLinkMail): void {
+    this.links.push(mail);
+  }
+
+  sendPasswordChanged(mail: PasswordChangedMail): void {
+    this.notices.push(mail);
+  }
+}
+
 /** Runs the work as it is (the in-memory adapters have no transactions); counts the units of work. */
 export class FakeUnitOfWork implements UnitOfWork {
   runs = 0;
@@ -243,16 +277,39 @@ export class FakeUnitOfWork implements UnitOfWork {
   }
 }
 
+/** In-memory CredentialRepository; passes tests/credential-repository.contract.ts. `onLockVersion` lets a test act there. */
 export class InMemoryCredentialRepository implements CredentialRepository {
   readonly hashes = new Map<string, string>();
+  readonly versions = new Map<string, number>();
+  /** Set to make every call reject, like an unreachable database. */
+  failing = false;
+  /** Called at the start of `lockVersion` (a reset that commits while a sign-in waits for the row, say). */
+  onLockVersion: ((userId: string) => void | Promise<void>) | undefined;
 
   save(userId: string, passwordHash: string): Promise<void> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    this.versions.set(userId, (this.versions.get(userId) ?? 0) + 1);
     this.hashes.set(userId, passwordHash);
     return Promise.resolve();
   }
 
-  findHash(userId: string): Promise<string | null> {
-    return Promise.resolve(this.hashes.get(userId) ?? null);
+  find(userId: string): Promise<StoredCredential | null> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    const passwordHash = this.hashes.get(userId);
+    return Promise.resolve(passwordHash === undefined ? null : { passwordHash, version: this.versions.get(userId) ?? 1 });
+  }
+
+  rehash(userId: string, previousHash: string, newHash: string): Promise<boolean> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    if (this.hashes.get(userId) !== previousHash) return Promise.resolve(false);
+    this.hashes.set(userId, newHash);
+    return Promise.resolve(true);
+  }
+
+  async lockVersion(userId: string): Promise<number | null> {
+    if (this.failing) throw new Error('database unreachable');
+    await this.onLockVersion?.(userId);
+    return this.hashes.has(userId) ? (this.versions.get(userId) ?? 1) : null;
   }
 }
 
@@ -292,12 +349,21 @@ export class InMemorySessionRepository implements SessionRepository {
     return Promise.resolve(touched);
   }
 
-  markRevoked(ids: readonly string[], now: Date): Promise<number> {
+  findActiveByUser(userId: string, now: Date, { first, limit }: { readonly first?: string; readonly limit: number }): Promise<Session[]> {
+    if (this.failing) return Promise.reject(new Error('database unreachable'));
+    const active = [...this.rows.values()]
+      .filter((row) => row.userId === userId && row.revokedAt === null && isWithinLifetime(row, now))
+      .toSorted((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime() || b.id.localeCompare(a.id));
+    const head = active.filter(({ id }) => id === first);
+    return Promise.resolve([...head, ...active.filter(({ id }) => id !== first)].slice(0, Math.max(0, limit)));
+  }
+
+  markRevoked(userId: string, ids: readonly string[], now: Date): Promise<number> {
     if (this.failing) return Promise.reject(new Error('database unreachable'));
     let count = 0;
     for (const id of ids) {
       const row = this.rows.get(id);
-      if (row === undefined || row.revokedAt !== null) continue;
+      if (row === undefined || row.userId !== userId || row.revokedAt !== null) continue;
       this.rows.set(id, { ...row, revokedAt: now });
       count += 1;
     }

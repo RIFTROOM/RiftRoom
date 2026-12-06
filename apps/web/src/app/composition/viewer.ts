@@ -4,9 +4,9 @@ import type { Viewer, ViewerPort } from '../../modules/social';
 /** Author of posts made on this device without a session. */
 export const GUEST_VIEWER: Viewer = { name: 'Гість', handle: '@guest' };
 
-/** "demo@riftroom.example" → "@demo" — a display handle derived from the address (no usernames yet). */
+/** "@anna_k" — the account's handle; for the demo profile, derived from its address ("demo@…" → "@demo"). */
 function handleOf(user: AuthUser): string {
-  return `@${user.email.split('@')[0] ?? 'user'}`;
+  return `@${user.handle}`;
 }
 
 /**
