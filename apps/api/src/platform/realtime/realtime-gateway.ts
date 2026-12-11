@@ -86,10 +86,12 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   /** The session token of each local socket, for the periodic recheck. Memory only; never logged, never in socket.data. */
   private readonly tokens = new Map<string, string>();
   /**
-   * Tokens of handshakes that passed but whose socket is not connected yet. A client that leaves in between never
-   * reaches `connection` (nor `disconnect`): kept weakly, its token goes with its socket instead of staying in `tokens`.
+   * Handshakes that passed (token checked, a slot taken in the connection limit) whose socket is not connected yet.
+   * A client that leaves in between never reaches `connection` nor `disconnect` (socket.io drops such a socket after
+   * the middleware): its entry is keyed weakly by the socket, so its token goes with it, and its slot is released at
+   * once when its connection closes (`abandon`) — the lease in Redis only bounds a slot whose release failed.
    */
-  private readonly admittedTokens = new WeakMap<RealtimeSocket, string>();
+  private readonly admitted = new WeakMap<RealtimeSocket, { readonly token: string; readonly slot: RealtimeConnection }>();
   private readonly sockets = new Map<string, RealtimeSocket>();
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly startTimers: NodeJS.Timeout[] = [];
@@ -207,8 +209,19 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     }
     if (!admitted) return this.refuse('TOO_MANY_CONNECTIONS');
     socket.data = { userId: session.userId, sessionId: session.sessionId };
-    this.admittedTokens.set(socket, token);
+    this.admitted.set(socket, { token, slot: { socketId: socket.id, userId: session.userId, sessionId: session.sessionId } });
+    // The connection may close from now until `connection`; or it already closed while the stores were asked.
+    socket.conn.once('close', () => this.abandon(socket));
+    if (socket.conn.readyState !== 'open') this.abandon(socket);
     return undefined;
+  }
+
+  /** A handshake that will never become a connection: forget its token, give its slot back. Idempotent. */
+  private abandon(socket: RealtimeSocket): void {
+    const entry = this.admitted.get(socket);
+    if (entry === undefined) return;
+    this.admitted.delete(socket);
+    this.registry.release(entry.slot).catch(() => undefined);
   }
 
   private refuse(code: Parameters<typeof handshakeRefusal>[0]): Error {
@@ -219,9 +232,10 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private accept(socket: RealtimeSocket): void {
     const connection: RealtimeConnection = { socketId: socket.id, userId: socket.data.userId, sessionId: socket.data.sessionId };
     this.sockets.set(socket.id, socket);
-    const token = this.admittedTokens.get(socket);
-    this.admittedTokens.delete(socket);
-    if (token !== undefined) this.tokens.set(socket.id, token);
+    // From here on `disconnect` cleans up (as before); `abandon` finds nothing for this socket any more.
+    const admitted = this.admitted.get(socket);
+    this.admitted.delete(socket);
+    if (admitted !== undefined) this.tokens.set(socket.id, admitted.token);
     void socket.join([realtimeRooms.user(connection.userId), realtimeRooms.session(connection.sessionId)]);
     const limit = new CommandRateLimit(this.options.limits.commandBurst, this.options.limits.commandsPerSecond);
     socket.onAny((event: string, ...args: unknown[]) => void this.command(connection, limit, event, args));
