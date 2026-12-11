@@ -1,5 +1,7 @@
 import type { HealthResponse } from '@riftroom/contracts';
+import type { ServerClock } from '../../platform/clock/server-clock';
 import type { HttpClient } from '../../platform/http/http-client';
+import type { RealtimeClient } from '../../platform/realtime/realtime-client';
 import type { KeyValueStorage } from '../../platform/storage/key-value-storage';
 import type { AuthModuleApi } from '../../modules/auth';
 import type { ChatModuleApi } from '../../modules/chat';
@@ -33,4 +35,8 @@ export interface AppDependencies {
   readonly music: MusicModuleApi;
   /** The Social module — the demo Feed (posts, local publishing, likes, hiding) and Friends Activity. */
   readonly social: SocialModuleApi;
+  /** The tab's ONE realtime connection (Stage 7) — null in the demo, which has no server. */
+  readonly realtime: RealtimeClient | null;
+  /** Room time (Stage 7.3): synced over `time.ping` with a connection; the local clock otherwise. */
+  readonly clock: ServerClock;
 }

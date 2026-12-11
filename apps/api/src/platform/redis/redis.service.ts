@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { loadRedisConfig } from '../config/redis-config.js';
-import { createRedisClient, REDIS_DISCONNECT_TIMEOUT_MS, type RedisClient } from './redis-client.js';
+import { createRedisClient, createRedisPubSubClients, REDIS_DISCONNECT_TIMEOUT_MS, type RedisClient, type RedisPubSubClients } from './redis-client.js';
 
 /** The environment RedisModule reads REDIS_URL from (`process.env`; replaced in tests). */
 export const REDIS_ENV = Symbol('REDIS_ENV');
@@ -57,9 +57,25 @@ const END_TIMEOUT_MS = REDIS_DISCONNECT_TIMEOUT_MS + 500;
 @Injectable()
 export class RedisService implements OnApplicationBootstrap, OnApplicationShutdown {
   readonly client: RedisClient;
+  private readonly config: ReturnType<typeof loadRedisConfig>;
+  private readonly pubSubs = new Set<RedisPubSubClients>();
 
   constructor(@Inject(REDIS_ENV) env: RedisEnv) {
-    this.client = createRedisClient(loadRedisConfig(env));
+    this.config = loadRedisConfig(env);
+    this.client = createRedisClient(this.config);
+  }
+
+  /**
+   * A publisher and a subscriber for pub/sub (the Socket.IO Redis adapter, Stage 7.1) — two extra connections to the
+   * same Redis, opened now without blocking (like the main client) and closed by this service on shutdown together with
+   * the main client, within the same bounds.
+   */
+  createPubSub(): RedisPubSubClients {
+    const pair = createRedisPubSubClients(this.config);
+    this.pubSubs.add(pair);
+    pair.publisher.connect().catch(() => undefined);
+    pair.subscriber.connect().catch(() => undefined);
+    return pair;
   }
 
   onApplicationBootstrap(): void {
@@ -108,24 +124,30 @@ export class RedisService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   async onApplicationShutdown(): Promise<void> {
-    const { client } = this;
-    if (client.status === 'ready') {
-      // QUIT failing (the connection broke meanwhile) is fine: disconnect below closes it anyway.
-      await withDeadline(
-        client.quit().then(
-          () => undefined,
-          () => undefined,
-        ),
-        QUIT_TIMEOUT_MS,
-      );
-    }
-    if (client.status === 'end') return;
-    // Drop the connection and stop any pending reconnection, so the process can exit. Closing a socket
-    // that is still connecting finishes asynchronously: wait for `end`, within the same bound.
-    const ended = new Promise<void>((resolve) => client.once('end', () => resolve()));
-    client.disconnect();
-    await withDeadline(ended, END_TIMEOUT_MS);
+    const clients = [this.client, ...[...this.pubSubs].flatMap(({ publisher, subscriber }) => [publisher, subscriber])];
+    this.pubSubs.clear();
+    await Promise.all(clients.map((client) => closeClient(client)));
   }
+}
+
+/** QUIT within QUIT_TIMEOUT_MS, then disconnect for good within END_TIMEOUT_MS — never longer, Redis up or not. */
+async function closeClient(client: RedisClient): Promise<void> {
+  if (client.status === 'ready') {
+    // QUIT failing (the connection broke meanwhile) is fine: disconnect below closes it anyway.
+    await withDeadline(
+      client.quit().then(
+        () => undefined,
+        () => undefined,
+      ),
+      QUIT_TIMEOUT_MS,
+    );
+  }
+  if (client.status === 'end') return;
+  // Drop the connection and stop any pending reconnection, so the process can exit. Closing a socket
+  // that is still connecting finishes asynchronously: wait for `end`, within the same bound.
+  const ended = new Promise<void>((resolve) => client.once('end', () => resolve()));
+  client.disconnect();
+  await withDeadline(ended, END_TIMEOUT_MS);
 }
 
 /** Waits for `promise`, but no longer than `ms`. */

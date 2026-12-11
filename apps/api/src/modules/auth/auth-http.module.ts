@@ -18,6 +18,7 @@ import { SessionsController } from './inbound/http/sessions.controller.js';
 import { AuthPersistenceModule } from './infrastructure/auth-persistence.module.js';
 import { AuthMailModule } from './infrastructure/mail/auth-mail.module.js';
 import { UsersDirectoryModule } from './infrastructure/modules/users-directory.module.js';
+import { SessionSocketsModule } from './infrastructure/realtime/session-sockets.module.js';
 
 /**
  * The composition root of the auth endpoints (ARCHITECTURE §5.6): registration and e-mail verification (Stage 6.3,
@@ -25,10 +26,10 @@ import { UsersDirectoryModule } from './infrastructure/modules/users-directory.m
  * (Stage 6.5, password-reset.controller.ts), session management (Stage 6.6, sessions.controller.ts — behind SessionGuard,
  * so the SessionValidator port is bound here to AuthFacadeService: verified, active accounts only), the read-only session
  * state for the web app (Stage 6.7, session-state.controller.ts — no guard; anonymous and unverified callers get their
- * state). Activates PostgreSQL, Redis and mail through the module's infrastructure. AppModule imports it only with RIFTROOM_AUTH_HTTP=enabled.
+ * state). Every revocation also disconnects the revoked sessions' sockets (Stage 7.5, SessionSocketsModule). Activates PostgreSQL, Redis and mail through the module's infrastructure. AppModule imports it only with RIFTROOM_AUTH_HTTP=enabled.
  */
 @Module({
-  imports: [AuthPersistenceModule, UsersDirectoryModule, AuthMailModule, RuntimeModule, SessionCookieModule],
+  imports: [AuthPersistenceModule, UsersDirectoryModule, AuthMailModule, RuntimeModule, SessionCookieModule, SessionSocketsModule],
   controllers: [RegistrationController, LoginController, PasswordResetController, SessionsController, SessionStateController],
   providers: [
     RegistrationService,
@@ -41,5 +42,7 @@ import { UsersDirectoryModule } from './infrastructure/modules/users-directory.m
     AuthFacadeService,
     { provide: SESSION_VALIDATOR, inject: [AuthFacadeService], useFactory: (facade: AuthFacadeService): SessionValidator => facade },
   ],
+  // For the realtime handshake (Stage 7.1, AuthRealtimeModule): the same validator and cookie configuration as SessionGuard's.
+  exports: [SESSION_VALIDATOR, SessionCookieModule],
 })
 export class AuthHttpModule {}

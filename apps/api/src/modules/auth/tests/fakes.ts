@@ -3,6 +3,7 @@ import type { Clock } from '../../../shared/clock.js';
 import { isWithinLifetime, type Session } from '../domain/session.js';
 import type { CredentialRepository, StoredCredential } from '../application/ports/credential-repository.port.js';
 import type { CachedSession, SessionCache, SessionCacheLookup } from '../application/ports/session-cache.port.js';
+import type { SessionSockets } from '../application/ports/session-sockets.port.js';
 import type { NewSession, SessionRepository } from '../application/ports/session-repository.port.js';
 import {
   AccountEmailTakenError,
@@ -405,5 +406,17 @@ export class InMemorySessionCache implements SessionCache {
   /** Test set-up only: the entry disappears (its TTL ran out). */
   expire(tokenHash: string): void {
     this.entries.delete(tokenHash);
+  }
+}
+
+/** Records which sessions' sockets were disconnected (Stage 7.5); `failing` simulates an unreachable realtime layer. */
+export class RecordingSessionSockets implements SessionSockets {
+  readonly disconnected: string[][] = [];
+  failing = false;
+
+  disconnect(sessionIds: readonly string[]): Promise<void> {
+    if (this.failing) return Promise.reject(new Error('realtime unavailable'));
+    this.disconnected.push([...sessionIds]);
+    return Promise.resolve();
   }
 }

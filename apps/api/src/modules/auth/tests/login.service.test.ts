@@ -15,6 +15,7 @@ import {
   InMemoryRateLimiter,
   InMemorySessionCache,
   InMemorySessionRepository,
+  RecordingSessionSockets,
 } from './fakes.js';
 
 const EMAIL = 'anna@example.test';
@@ -46,7 +47,7 @@ beforeEach(async () => {
     verify,
     needsRehash: () => false,
   }, users);
-  const sessionService = new SessionsService(sessions, cache, new CryptoSessionTokens(), users, { next: randomUUIDv7 }, clock);
+  const sessionService = new SessionsService(sessions, cache, new CryptoSessionTokens(), users, { next: randomUUIDv7 }, clock, new RecordingSessionSockets());
   backoff = { remaining: vi.fn().mockResolvedValue(0), failed: vi.fn().mockResolvedValue(undefined) };
   service = new LoginService(users, credentials, sessionService, limiter, backoff, new FakeUnitOfWork());
   facade = new AuthFacadeService(sessionService, users);

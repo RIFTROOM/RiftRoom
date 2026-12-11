@@ -7,11 +7,13 @@
     "@prisma/adapter-pg": "1.0.0",
     "@prisma/client": "1.0.0",
     "@riftroom/contracts": "1.0.0",
+    "@socket.io/redis-adapter": "1.0.0",
     "bullmq": "1.0.0",
     "ioredis": "1.0.0",
     "nestjs-cls": "1.0.0",
     "nodemailer": "1.0.0",
     "pg": "1.0.0",
+    "socket.io": "1.0.0",
     "zod": "1.0.0"
   }
 }

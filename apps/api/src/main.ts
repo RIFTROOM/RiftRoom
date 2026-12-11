@@ -20,7 +20,7 @@ async function bootstrap({ port, allowedOrigins, authHttp }: ApiConfig): Promise
   // value) and exits with 1 — as Nest's own teardown would, without opening a port.
   let app;
   try {
-    app = await NestFactory.create(AppModule.forRoot({ logger, authHttp }), { logger: new PinoNestLogger(logger), abortOnError: false });
+    app = await NestFactory.create(AppModule.forRoot({ logger, authHttp, allowedOrigins }), { logger: new PinoNestLogger(logger), abortOnError: false });
   } catch (error) {
     reportStartupFailure(logger, error);
     return process.exit(1);

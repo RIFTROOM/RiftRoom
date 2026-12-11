@@ -15,6 +15,7 @@ import {
 } from '../domain/session.js';
 import { SESSION_CACHE, type CachedSession, type SessionCache, type SessionCacheLookup } from './ports/session-cache.port.js';
 import { SESSION_REPOSITORY, type SessionRepository } from './ports/session-repository.port.js';
+import { SESSION_SOCKETS, type SessionSockets } from './ports/session-sockets.port.js';
 import { SESSION_TOKENS, type SessionTokens } from './ports/session-tokens.port.js';
 import { USER_DIRECTORY, type UserDirectory } from './ports/user-directory.port.js';
 
@@ -45,6 +46,8 @@ export interface StartedSession {
  *   from before the revocation cannot outlive the mark either.
  * - **Cache outage**: validation reads the database (the truth) and does not cache; revocation fails (see
  *   above). **Database outage**: validation rejects — it never answers from a guess.
+ * - **Open sockets** (Stage 7.5): after `revoked_at` is written, the sessions' sockets are disconnected on every
+ *   instance (SessionSockets); a reconnect is validated again at its handshake.
  */
 @Injectable()
 export class SessionsService {
@@ -55,6 +58,7 @@ export class SessionsService {
     @Inject(USER_DIRECTORY) private readonly users: UserDirectory,
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SESSION_SOCKETS) private readonly sockets: SessionSockets,
   ) {}
 
   /**
@@ -170,11 +174,12 @@ export class SessionsService {
       sessions.map(({ tokenHash }) => tokenHash),
       SESSION_REVOCATION_MARK_TTL_SECONDS,
     );
-    return this.sessions.markRevoked(
-      userId,
-      sessions.map(({ id }) => id),
-      this.clock.now(),
-    );
+    const ids = sessions.map(({ id }) => id);
+    const revoked = await this.sessions.markRevoked(userId, ids, this.clock.now());
+    // Then their open sockets, on every instance (Stage 7.5). Only after the revocation is durable — and never able to
+    // undo or fail it: a socket that missed this is refused at its next handshake and by the periodic recheck.
+    await this.sockets.disconnect(ids).catch(() => undefined);
+    return revoked;
   }
 }
 

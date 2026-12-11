@@ -10,7 +10,7 @@ import {
   SessionNotAllowedError,
 } from '../domain/session.js';
 import { CryptoSessionTokens } from '../infrastructure/security/crypto-session-tokens.js';
-import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository } from './fakes.js';
+import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository, RecordingSessionSockets } from './fakes.js';
 
 const DAY = 86_400_000;
 
@@ -20,6 +20,7 @@ let cache: InMemorySessionCache;
 let users: FakeUserDirectory;
 let tokens: CryptoSessionTokens;
 let service: SessionsService;
+let sockets: RecordingSessionSockets;
 
 beforeEach(() => {
   clock = new FakeClock();
@@ -27,7 +28,8 @@ beforeEach(() => {
   cache = new InMemorySessionCache();
   users = new FakeUserDirectory();
   tokens = new CryptoSessionTokens();
-  service = new SessionsService(repository, cache, tokens, users, { next: () => randomUUIDv7() }, clock);
+  sockets = new RecordingSessionSockets();
+  service = new SessionsService(repository, cache, tokens, users, { next: () => randomUUIDv7() }, clock, sockets);
 });
 
 const hashOf = (token: string) => tokens.hashOf(token)!;
@@ -172,7 +174,7 @@ describe('SessionsService.validate', () => {
       clock.advance(SESSION_CACHE_FILL_DEADLINE_MS);
       return row;
     };
-    const stalled = new SessionsService(slow, cache, tokens, users, { next: () => randomUUIDv7() }, clock);
+    const stalled = new SessionsService(slow, cache, tokens, users, { next: () => randomUUIDv7() }, clock, sockets);
     expect(await stalled.validate(token)).not.toBeNull();
     expect(cache.entries.has(hashOf(token))).toBe(false);
   });
@@ -255,6 +257,49 @@ describe('SessionsService.revoke / revokeUserSessions', () => {
   });
 });
 
+describe('SessionsService — open sockets of revoked sessions (Stage 7.5)', () => {
+  it('every revocation path disconnects exactly the revoked sessions, after the database write', async () => {
+    const userId = users.add();
+    const [a, b, keep] = [await service.start(userId), await service.start(userId), await service.start(userId)];
+    let revokedWhenDisconnected: (Date | null)[] = [];
+    const record = sockets.disconnect.bind(sockets);
+    sockets.disconnect = (ids) => {
+      revokedWhenDisconnected = ids.map((id) => rowOf(id).revokedAt);
+      return record(ids);
+    };
+
+    await service.revoke(a.sessionId, userId);
+    expect(sockets.disconnected).toEqual([[a.sessionId]]);
+    expect(revokedWhenDisconnected).toEqual([clock.now()]);
+
+    await service.revokeToken(b.token);
+    expect(sockets.disconnected.at(-1)).toEqual([b.sessionId]);
+
+    const extra = await service.start(userId);
+    await service.revokeUserSessions(userId, { exceptSessionId: keep.sessionId });
+    expect(sockets.disconnected.at(-1)).toEqual([extra.sessionId]);
+    expect(sockets.disconnected.flat()).not.toContain(keep.sessionId);
+  });
+
+  it('nothing revoked, nothing disconnected; a failed revocation disconnects nothing', async () => {
+    const userId = users.add();
+    const { sessionId } = await service.start(userId);
+    await service.revoke(sessionId, users.add());
+    expect(sockets.disconnected).toEqual([]);
+    cache.failing = true;
+    await expect(service.revoke(sessionId, userId)).rejects.toThrow();
+    expect(sockets.disconnected).toEqual([]);
+  });
+
+  it('a realtime failure never fails or undoes the revocation', async () => {
+    const userId = users.add();
+    const { token, sessionId } = await service.start(userId);
+    sockets.failing = true;
+    await expect(service.revoke(sessionId, userId)).resolves.toBe(1);
+    expect(rowOf(sessionId).revokedAt).toEqual(clock.now());
+    expect(await service.validate(token)).toBeNull();
+  });
+});
 
 describe('SessionsService.revokeToken', () => {
   it('persists revocation on retry even when a cache marker from an earlier attempt exists', async () => {

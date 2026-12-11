@@ -17,6 +17,7 @@ import { PASSWORD_HASHER, type PasswordHasher } from '../application/ports/passw
 import { PASSWORD_RESET_MAILER } from '../application/ports/password-reset-mailer.port.js';
 import { RATE_LIMITER } from '../application/ports/rate-limiter.port.js';
 import { SESSION_CACHE } from '../application/ports/session-cache.port.js';
+import { SESSION_SOCKETS } from '../application/ports/session-sockets.port.js';
 import { SESSION_REPOSITORY } from '../application/ports/session-repository.port.js';
 import { SESSION_TOKENS } from '../application/ports/session-tokens.port.js';
 import { USER_DIRECTORY } from '../application/ports/user-directory.port.js';
@@ -36,6 +37,7 @@ import {
   InMemorySessionCache,
   InMemorySessionRepository,
   RecordingPasswordResetMailer,
+  RecordingSessionSockets,
 } from './fakes.js';
 
 /*
@@ -75,6 +77,7 @@ beforeAll(async () => {
       { provide: SESSION_TOKENS, useValue: new CryptoSessionTokens() },
       { provide: SESSION_REPOSITORY, useValue: new InMemorySessionRepository() },
       { provide: SESSION_CACHE, useValue: new InMemorySessionCache() },
+      { provide: SESSION_SOCKETS, useValue: new RecordingSessionSockets() },
       { provide: PASSWORD_HASHER, useValue: hasher },
       { provide: RATE_LIMITER, useValue: limiter },
       { provide: PASSWORD_RESET_MAILER, useValue: mailer },
