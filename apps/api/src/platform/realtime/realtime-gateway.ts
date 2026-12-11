@@ -73,6 +73,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private readonly tokens = new Map<string, string>();
   private readonly sockets = new Map<string, RealtimeSocket>();
   private readonly timers: NodeJS.Timeout[] = [];
+  private readonly startTimers: NodeJS.Timeout[] = [];
   private readonly registry: ConnectionRegistry;
   private readonly allowedOrigins: ReadonlySet<string>;
 
@@ -109,7 +110,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     this.hub.attach(server);
 
     const { limits } = this.options;
-    void this.calibrate();
+    this.calibrateAtStart(0);
     this.every(limits.clockCalibrationMs, () => this.calibrate());
     this.every(limits.connectionHeartbeatMs, () => this.registry.renew(this.connections()).catch(() => undefined));
     this.every(limits.sessionRecheckMs, () => this.recheckSessions());
@@ -118,6 +119,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   /** Before Nest closes the HTTP server (which waits for open connections): close every local socket, then the engine. */
   beforeApplicationShutdown(): void {
     for (const timer of this.timers.splice(0)) clearInterval(timer);
+    for (const timer of this.startTimers.splice(0)) clearTimeout(timer);
     const server = this.server;
     this.server = null;
     this.hub.attach(null);
@@ -134,9 +136,28 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     this.timers.push(timer);
   }
 
-  private async calibrate(): Promise<void> {
+  private async calibrate(): Promise<boolean> {
     const calibrated = await this.hub.time.calibrate(async () => redisTimeMs(await this.broker.commands.time()));
     if (!calibrated) this.log.warn('realtime.clock.calibration_failed');
+    return calibrated;
+  }
+
+  /**
+   * At start Redis is usually still connecting (commands fail fast): retry after 250 ms, 500 ms, … up to the regular
+   * period until the first calibration succeeds; it is reported only once it keeps failing (from the 4th attempt).
+   */
+  private calibrateAtStart(attempt: number): void {
+    if (this.server === null) return;
+    void this.hub.time
+      .calibrate(async () => redisTimeMs(await this.broker.commands.time()))
+      .then((calibrated) => {
+        if (calibrated || this.server === null) return;
+        if (attempt >= 3) this.log.warn('realtime.clock.calibration_failed');
+        const delay = Math.min(250 * 2 ** attempt, this.options.limits.clockCalibrationMs);
+        const timer = setTimeout(() => this.calibrateAtStart(attempt + 1), delay);
+        timer.unref();
+        this.startTimers.push(timer);
+      });
   }
 
   private connections(): RealtimeConnection[] {

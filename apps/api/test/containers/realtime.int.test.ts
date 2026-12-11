@@ -98,6 +98,8 @@ describe('commands (7.1)', () => {
 
 describe('room time (7.3)', () => {
   it('both instances answer Redis TIME within a few milliseconds of each other', async () => {
+    // Calibrated soon after start, although Redis was still connecting when the application booted.
+    for (const { app } of cluster.apis) await expect.poll(() => app.get(RealtimeHub).time.calibrated, { timeout: 5_000 }).toBe(true);
     const { email } = await cluster.account('rt.clock');
     const { cookie } = await cluster.signIn(email);
     const [onA, onB] = [await socketOn(A, cookie), await socketOn(B, cookie)];
