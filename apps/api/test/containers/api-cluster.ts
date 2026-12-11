@@ -46,7 +46,14 @@ export interface Cluster {
   stop(): Promise<void>;
 }
 
-export async function startCluster({ instances = 2, limits }: { instances?: number; limits?: Partial<RealtimeLimits> } = {}): Promise<Cluster> {
+/** A provider replaced in every instance (Nest token → value): shorter timers, a test audience. */
+export type ProviderOverride = readonly [token: string | symbol, value: unknown];
+
+export async function startCluster({
+  instances = 2,
+  limits,
+  overrides = [],
+}: { instances?: number; limits?: Partial<RealtimeLimits>; overrides?: readonly ProviderOverride[] } = {}): Promise<Cluster> {
   let database: TestPostgres | undefined;
   let redisServer: TestRedis | undefined;
   let mailpit: TestMailpit | undefined;
@@ -75,9 +82,11 @@ export async function startCluster({ instances = 2, limits }: { instances?: numb
     const apis: ApiInstance[] = [];
     for (let i = 0; i < instances; i += 1) {
       const logger = createApiLogger({ write: (line: string) => void logs.push(line) });
-      const moduleRef = await Test.createTestingModule({
+      let builder = Test.createTestingModule({
         imports: [AppModule.forRoot({ logger, authHttp: true, allowedOrigins: [ORIGIN], ...(limits ? { realtimeLimits: limits } : {}) })],
-      })
+      });
+      for (const [token, value] of overrides) builder = builder.overrideProvider(token).useValue(value);
+      const moduleRef = await builder
         .overrideProvider(DATABASE_ENV)
         .useValue({ DATABASE_URL: database.url })
         .overrideProvider(REDIS_ENV)
