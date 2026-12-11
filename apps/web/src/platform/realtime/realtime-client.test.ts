@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backoffDelay } from './backoff';
+import { backoffDelay, DEFAULT_BACKOFF } from './backoff';
 import { createFakeRealtimeSocket, type FakeRealtimeSocket } from './fake-realtime-socket';
-import { createRealtimeClient, type RealtimeClient, type RealtimeStatus } from './realtime-client';
+import { createRealtimeClient, SERVER_DISCONNECT_SPREAD_MS, type RealtimeClient, type RealtimeStatus } from './realtime-client';
 
 const USER = '0196f0a4-6c1e-7cc0-9d55-3a1d2f0b8e11';
 
@@ -110,11 +110,26 @@ describe('RealtimeClient', () => {
     expect(timers.pending.size).toBe(0);
   });
 
-  it('a server disconnect without session.ended asks again quickly — the handshake decides', () => {
-    client.start();
-    socket.serverConnect();
-    socket.serverDisconnect('io server disconnect');
-    expect(timers.delays()[0]).toBeLessThan(500);
+  it('a server disconnect without session.ended (an instance shutting down): the first attempt is spread over the window, then the backoff', () => {
+    for (const [random, delay] of [
+      [0, 0],
+      [0.5, SERVER_DISCONNECT_SPREAD_MS / 2],
+      [0.999, Math.round(0.999 * SERVER_DISCONNECT_SPREAD_MS)],
+    ] as const) {
+      const fake = createFakeRealtimeSocket();
+      const clock = manualTimers();
+      const spread = createRealtimeClient({ socket: fake, timers: clock, random: () => random });
+      spread.start();
+      fake.serverConnect();
+      fake.serverDisconnect('io server disconnect');
+      expect(spread.status()).toBe('reconnecting');
+      expect(clock.delays()).toEqual([delay]);
+      // That attempt fails too (the new instance is not up yet): the backoff goes on from its second step.
+      clock.runAll();
+      fake.serverRefuse('SERVICE_UNAVAILABLE');
+      expect(clock.delays()).toEqual([backoffDelay(1, random, DEFAULT_BACKOFF)]);
+      spread.dispose();
+    }
   });
 
   it('a store outage or too many connections backs off (not refused)', () => {

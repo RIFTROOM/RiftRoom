@@ -27,7 +27,8 @@ function accountOf(state: AuthState): string | null {
  * - a signed-in account → `start` (once — navigation and moving widgets do not touch it); another account or none →
  *   `stop` first, so a socket never outlives its session in this tab;
  * - the server refused or ended the session → Auth reads the session again (it decides: usually the tab becomes a
- *   guest); if Auth still sees the same account signed in, ONE fresh attempt (a new sign-in raced the old socket);
+ *   guest); if Auth still sees the same account signed in, ONE fresh attempt (a new sign-in raced the old socket) —
+ *   one per working connection, never a loop;
  * - every (re)connect → ServerClock measures again (ARCHITECTURE §9.3), and every CLOCK_RESYNC_MS while online.
  *
  * Returns the unbinding.
@@ -49,7 +50,11 @@ export function bindRealtimeToSession(
   const unsubscribe = auth.store.subscribe(apply);
   apply(auth.store.getState());
 
-  const offConnect = realtime.onConnect(() => void clock.sync());
+  const offConnect = realtime.onConnect(() => {
+    // A working connection: a later refusal of the same account gets its one fresh attempt again.
+    retried = false;
+    void clock.sync();
+  });
   const offEnded = realtime.onSessionEnded(() => {
     const ended = account;
     void auth.useCases.refreshSession().then(() => {

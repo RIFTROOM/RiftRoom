@@ -39,6 +39,8 @@ Production-guard auth не змінено.
 - **Кімнати:** сокет одразу входить у `user:{id}` і `session:{id}`. Інші кімнати (розмови, кімнати прослуховування) приєднує лише сервер — з'являться в наступних етапах.
 - **Команди:** `onAny` → чи відома команда → Zod → token bucket на сокет → обробник → ack. Помилка обробника — `INTERNAL`, у лог іде лише назва команди.
 - **Повторна перевірка:** кожні `sessionRecheckMs` сесії підключених сокетів перевіряються знову. Це запасний механізм на випадок, якщо пряме від'єднання (7.5) не дійшло.
+  - Перевірка йде через той самий `SessionValidator`, що й HTTP-запит, тож відкрита вкладка з живим з'єднанням вважається активністю: `last_seen_at` оновлюється так само, як від запитів. Абсолютний строк сесії від цього не продовжується.
+  - Токен сесії зберігається лише в пам'яті інстансу. Поки сокет не підключився остаточно, його тримає `WeakMap`: клієнт, що пішов між handshake і `connection`, не лишає токена. Його місце в ліміті з'єднань звільняється, коли спливає оренда (90 с).
 - **Redis adapter** (`@socket.io/redis-adapter` 8.3.0, ключ `riftroom:ws`) доставляє broadcast і `disconnectSockets` між інстансами. Pub/sub-клієнти створює `RedisService.createPubSub()`. Publisher обгорнуто так, що відмова PUBLISH (Redis недоступний) не валить процес.
 - **B7:** `platform/realtime` не імпортує `platform/redis`. Порт `REALTIME_BROKER` (commands + publisher + subscriber) реалізує `modules/auth/infrastructure/realtime/auth-realtime.module.ts`, який і активує `RedisModule`.
 - **Завершення роботи:** локальні сокети від'єднуються, engine закривається до того, як Nest закриває HTTP-сервер.
@@ -59,14 +61,14 @@ Production-guard auth не змінено.
 - `platform/realtime/realtime-socket.ts` — порт сокета. `socket-io-socket.ts` — адаптер `socket.io-client` 4.8.4: `websocket`, `withCredentials`, без власного reconnect.
 - `createRealtimeClient` має статуси `idle` / `connecting` / `online` / `reconnecting` / `refused`:
   - **Reconnect** — власний backoff з equal jitter: база 1 с, стеля 30 с (`backoff.ts`). Шторм перепідключень після деплою розподіляється в часі.
-  - `io server disconnect` без `session.ended` (сервер перезапускається) — швидкий повтор за 250–500 мс.
+  - `io server disconnect` без `session.ended` — це фактично зупинка інстансу (деплой, перезапуск): завершення сесії й повторна перевірка завжди спершу надсилають `session.ended`. У цей момент з'єднання втрачають усі клієнти інстансу, тому перша спроба рівномірно розподіляється у вікні `SERVER_DISCONNECT_SPREAD_MS` (5 с, full jitter), а далі йде звичайний backoff. Так немає шторму перепідключень (ризик Stage 7 у ROADMAP).
   - `UNAUTHENTICATED` → `refused` + `onSessionEnded`. Подія `session.ended` → `onSessionEnded`.
   - `command()` повертає ack: `UNAVAILABLE` офлайн або за тайм-аутом 5 с, `INVALID_PAYLOAD` до відправлення, `INTERNAL` на неочікувану відповідь.
   - `on()` валідує події. `onConnect({ reconnect })` — це `onReconnect` з ARCHITECTURE §9.3.
 - **Composition root** (`create-app.ts`) створює клієнт рівно один раз, лише якщо набір адаптерів дає `realtimeSocket` (тільки local-API). `bindRealtimeToSession` (`app/composition/realtime-session.ts`):
   - стартує з'єднання, коли Auth бачить підтверджений акаунт, і зупиняє при виході;
   - після кожного (пере)підключення синхронізує `ServerClock`;
-  - на `onSessionEnded` просить Auth перечитати сесію. Якщо сервер усе ще бачить той самий акаунт — одна нова спроба, далі очікування.
+  - на `onSessionEnded` просить Auth перечитати сесію. Якщо сервер усе ще бачить той самий акаунт — одна нова спроба, далі очікування. Право на цю спробу відновлюється після кожного успішного з'єднання, тож циклу немає.
 - Навігація й переміщення віджетів (Dock ↔ Stage) не створюють і не перепідключають сокет: клієнт живе в composition root, а не в екранах.
 - **Правило F6:**
   - `scripts/check-singletons.mjs` (у `npm run check:arch`) дозволяє викликати `createRealtimeClient`, `createServerClock` і `createSocketIoSocket` лише в `app/composition/**`, по одному виклику на файл. Те саме правило вже описує `createPlaybackModule` / `createPlaybackEngine` для Stage 8. Тести в `scripts/tests/singletons.test.mjs` (фікстури з порушеннями).
@@ -105,7 +107,7 @@ Production-guard auth не змінено.
 | API unit | Origin, token bucket, `ServerTime`, `RealtimeHub`; `SessionsService` → `SessionSockets`; `PresenceService` | `apps/api/test/realtime-platform.test.ts`, `modules/auth/tests/sessions.service.test.ts`, `modules/presence/tests/` |
 | API integration (Testcontainers: PostgreSQL + Redis + Mailpit, **два** інстанси API) | handshake (cookie, Origin, polling → 400, ліміт з'єднань між інстансами), ack-коди, rate limit, 64 КБ; калібрування й час обох інстансів проти Redis `TIME`; broadcast між інстансами; revoke іншої сесії / logout / скидання пароля від'єднують сокети на обох інстансах і не чіпають інші; повторна перевірка; чисті логи | `apps/api/test/containers/realtime.int.test.ts` |
 | Presence integration (два інстанси) | онлайн/офлайн із паузою, reload на інший інстанс без мерехтіння, дві вкладки, «мертвий» інстанс, heartbeat довше за оренду, logout, TTL на всіх ключах | `apps/api/test/containers/presence.int.test.ts` (аудиторію підмінено тестовою — дружби ще немає) |
-| Web unit | `RealtimeClient` (backoff, refused, session.ended, ack, F6-guard), `ServerClock`, композиція з реальним router/Workspace/Auth: один сокет на навігацію й переміщення віджетів | `apps/web/src/platform/{realtime,clock}`, `apps/web/src/app/realtime.integration.test.tsx` |
+| Web unit | `RealtimeClient` (backoff, розподіл після зупинки інстансу, refused, session.ended, ack, F6-guard), `ServerClock`, прив'язка до Auth, композиція з реальним router/Workspace/Auth: один сокет на навігацію й переміщення віджетів | `apps/web/src/platform/{realtime,clock}`, `apps/web/src/app/composition/realtime-session.test.ts`, `apps/web/src/app/realtime.integration.test.tsx` |
 | Архітектура | B7 (і `socket.io-adapter`, `@socket.io/*`), F6 `check-singletons` | `npm run check:arch` |
 | Браузер (Playwright, справжні API + PostgreSQL + Redis + Mailpit) | один WebSocket на вкладку при навігації й переміщенні Music Dock ↔ Stage; `time.ping` по ньому; чужий Origin і підроблена cookie відхиляються; сесія, завершена з іншого пристрою, одразу закриває сокет, і вкладка стає guest; обрив з'єднання → reconnect з backoff і повторною синхронізацією годинника; сесія, завершена під час обриву → reconnect відхилено, guest; logout закриває сокет | `apps/web/e2e-real/realtime-real.spec.ts` |
 

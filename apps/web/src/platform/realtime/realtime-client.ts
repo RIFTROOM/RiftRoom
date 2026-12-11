@@ -33,8 +33,13 @@ const SYSTEM_TIMERS: RealtimeTimers = {
 
 /** How long a command waits for its ack. */
 export const COMMAND_TIMEOUT_MS = 5_000;
-/** After the server itself ended the connection (revoked session, recheck), the session is asked again quickly. */
-const SERVER_DISCONNECT_DELAY_MS = 250;
+/**
+ * The server closed the connection without ending the session (a revoked or rechecked session always sends
+ * `session.ended` first): in practice an API instance shutting down — a deploy or a restart, when ALL its clients lose
+ * the connection at the same moment. The first attempt is spread evenly over this window (full jitter), then the
+ * usual backoff follows: no reconnection storm (ROADMAP Stage 7 risk).
+ */
+export const SERVER_DISCONNECT_SPREAD_MS = 5_000;
 
 export interface RealtimeClientOptions {
   /** The one socket of this tab (created once by the composition root). */
@@ -152,9 +157,10 @@ export function createRealtimeClient({ socket, singleton = false, backoff = DEFA
       setStatus('refused');
       return;
     }
-    // The server ended it (a revoked session, the periodic recheck, a shutdown): the next handshake asks again.
-    if (reason === 'io server disconnect') scheduleRetry(Math.round(SERVER_DISCONNECT_DELAY_MS * (1 + random())));
-    else scheduleRetry(backoffDelay(attempt++, random(), backoff));
+    if (reason === 'io server disconnect') {
+      scheduleRetry(Math.round(random() * SERVER_DISCONNECT_SPREAD_MS));
+      attempt += 1;
+    } else scheduleRetry(backoffDelay(attempt++, random(), backoff));
   });
 
   socket.onConnectError((code) => {

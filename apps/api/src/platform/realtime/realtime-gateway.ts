@@ -85,6 +85,11 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private server: Server | null = null;
   /** The session token of each local socket, for the periodic recheck. Memory only; never logged, never in socket.data. */
   private readonly tokens = new Map<string, string>();
+  /**
+   * Tokens of handshakes that passed but whose socket is not connected yet. A client that leaves in between never
+   * reaches `connection` (nor `disconnect`): kept weakly, its token goes with its socket instead of staying in `tokens`.
+   */
+  private readonly admittedTokens = new WeakMap<RealtimeSocket, string>();
   private readonly sockets = new Map<string, RealtimeSocket>();
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly startTimers: NodeJS.Timeout[] = [];
@@ -202,7 +207,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     }
     if (!admitted) return this.refuse('TOO_MANY_CONNECTIONS');
     socket.data = { userId: session.userId, sessionId: session.sessionId };
-    this.tokens.set(socket.id, token);
+    this.admittedTokens.set(socket, token);
     return undefined;
   }
 
@@ -214,6 +219,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private accept(socket: RealtimeSocket): void {
     const connection: RealtimeConnection = { socketId: socket.id, userId: socket.data.userId, sessionId: socket.data.sessionId };
     this.sockets.set(socket.id, socket);
+    const token = this.admittedTokens.get(socket);
+    this.admittedTokens.delete(socket);
+    if (token !== undefined) this.tokens.set(socket.id, token);
     void socket.join([realtimeRooms.user(connection.userId), realtimeRooms.session(connection.sessionId)]);
     const limit = new CommandRateLimit(this.options.limits.commandBurst, this.options.limits.commandsPerSecond);
     socket.onAny((event: string, ...args: unknown[]) => void this.command(connection, limit, event, args));
