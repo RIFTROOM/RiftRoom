@@ -1,5 +1,7 @@
 import { createHttpAuthApi, type AuthFetch } from '../../modules/auth/infrastructure/http';
 import { createTabSignals } from '../../platform/browser/tab-signals';
+import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
+import { createSocketIoSocket } from '../../platform/realtime/socket-io-socket';
 import type { AppAdapters } from './adapters';
 import { createDemoContentAdapters } from './adapters.demo';
 
@@ -10,6 +12,8 @@ export interface LocalApiAdapterOptions {
   readonly baseUrl?: string;
   /** Where the tab signals live (tests pass none: no cross-tab signals). */
   readonly window?: Window;
+  /** The realtime socket (tests pass a fake); default: Socket.IO at same-origin `/ws`. */
+  readonly realtimeSocket?: () => RealtimeSocket;
 }
 
 /**
@@ -18,14 +22,21 @@ export interface LocalApiAdapterOptions {
  * contains it — the production guard of AUTH_LOGIN.md: real auth is not enabled in production). Auth goes to the
  * API over same-origin `/api` with its HttpOnly cookie; Chat, Music and the Feed stay demo data (no backend yet).
  * Nothing falls back to the demo Auth when the API answers 401 or 503: those are states, not reasons to switch.
+ * Realtime (Stage 7): one Socket.IO connection at same-origin `/ws` (the Vite proxy), only while an account is signed in.
  */
-export function createLocalApiAdapters({ fetch = (input, init) => globalThis.fetch(input, init), baseUrl = '', window: target }: LocalApiAdapterOptions = {}): AppAdapters {
+export function createLocalApiAdapters({
+  fetch = (input, init) => globalThis.fetch(input, init),
+  baseUrl = '',
+  window: target,
+  realtimeSocket = () => createSocketIoSocket({ url: baseUrl }),
+}: LocalApiAdapterOptions = {}): AppAdapters {
   const content = createDemoContentAdapters();
   const signals = target ? createTabSignals(target, 'riftroom:auth') : undefined;
   return {
     ...content,
     authApi: createHttpAuthApi({ fetch, baseUrl }),
     ...(signals ? { authSignals: signals } : {}),
+    realtimeSocket,
     dispose() {
       signals?.dispose();
       content.dispose();

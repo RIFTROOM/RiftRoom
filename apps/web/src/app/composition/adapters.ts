@@ -2,6 +2,7 @@ import type { AuthApiPort, AuthSignalsPort } from '../../modules/auth';
 import type { ChatApiPort } from '../../modules/chat';
 import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
 import type { FeedPort, FriendsActivityPort } from '../../modules/social';
+import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
 
 /**
  * Outbound adapters of the frontend modules, chosen explicitly by whoever creates the app. There is
@@ -25,6 +26,11 @@ export interface AppAdapters {
   readonly friendsApi: FriendsActivityPort;
   /** One per app, outside React (later: an adapter over the PlaybackEngine, ADR-0004). */
   readonly playbackSession: PlaybackSessionPort;
+  /**
+   * The tab's one realtime connection (Stage 7, the local-API set only): `createApp` calls it ONCE and hands the socket
+   * to the RealtimeClient. The demo has none — nothing in the demo leaves the browser.
+   */
+  readonly realtimeSocket?: () => RealtimeSocket;
   /** Releases what the set holds (the playback session). Idempotent. */
   dispose(): void;
 }

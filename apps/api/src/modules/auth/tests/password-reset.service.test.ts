@@ -20,6 +20,7 @@ import {
   InMemoryRateLimiter,
   InMemorySessionCache,
   InMemorySessionRepository,
+  RecordingSessionSockets,
   RecordingPasswordResetMailer,
 } from './fakes.js';
 
@@ -73,7 +74,7 @@ beforeEach(async () => {
   cache = new InMemorySessionCache();
   const ids = { next: randomUUIDv7 };
   const tokens = new CryptoSessionTokens();
-  sessions = new SessionsService(sessionRows, cache, tokens, users, ids, clock);
+  sessions = new SessionsService(sessionRows, cache, tokens, users, ids, clock, new RecordingSessionSockets());
   service = new PasswordResetService(users, credentials, emailTokens, tokens, hasher, limiter, mailer, sessions, new FakeUnitOfWork(), ids);
   userId = await users.createAccount({ email: EMAIL, handle: 'reset_user', displayName: 'Скидання' });
   await credentials.save(userId, `$argon2id$fake$${OLD_PASSWORD}`);

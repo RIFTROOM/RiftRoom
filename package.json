@@ -24,7 +24,7 @@
     "test:db": "turbo run test:db --filter=@riftroom/api",
     "test:containers": "turbo run build --filter=@riftroom/contracts --output-logs=errors-only && npm run db:generate --workspace @riftroom/api && npm run test:containers --workspace @riftroom/api",
     "test:e2e": "npm run build --workspace @riftroom/web && npm run test:e2e --workspace @riftroom/web",
-    "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-prisma-boundaries.mjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
+    "check:arch": "npm run db:generate --workspace @riftroom/api && depcruise apps packages --config .dependency-cruiser.cjs && node scripts/check-prisma-boundaries.mjs && node scripts/check-singletons.mjs && node scripts/check-workspace-deps.mjs && node --test \"scripts/tests/*.test.mjs\""
   },
   "devDependencies": {
     "dependency-cruiser": "18.9.0",
@@ -43,6 +43,7 @@
   "overrides": {
     "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
     "effect": "3.22.6",
-    "glob": "14.0.7"
+    "glob": "14.0.7",
+    "ws": "8.23.0"
   }
 }
