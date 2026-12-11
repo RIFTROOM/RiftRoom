@@ -37,21 +37,35 @@ type RealtimeSocket = Socket & { data: SocketData };
 const ADAPTER_KEY = 'riftroom:ws';
 
 /**
- * The adapter publishes without handling a failed PUBLISH (Redis down → a rejected promise nobody awaits → an unhandled
- * rejection). The publisher it gets drops such failures: a broadcast that cannot be published is lost, as on any
- * outage, and the instance keeps running. Everything else is the client itself.
+ * The Redis adapter does not handle the promises of its own Redis calls: it never awaits PUBLISH, nor the SUBSCRIBE /
+ * PSUBSCRIBE it sends when created. A rejected one (Redis down, the connection closed at shutdown) would be an
+ * unhandled rejection — which ends a Node process. These commands are wrapped so a failure is reported by name and
+ * otherwise ignored: a lost PUBLISH is a lost broadcast (the client resyncs on reconnect), a SUBSCRIBE waits for the
+ * connection anyway (the subscriber queues it, see createRedisPubSubClients) and fails only when the client closes.
  */
-function tolerantPublisher(client: Redis): Redis {
+export function tolerantRedis(client: Redis, commands: readonly string[], onFailure: (command: string) => void): Redis {
+  const wrapped = new Set(commands);
   return new Proxy(client, {
     get(target, property, receiver) {
-      if (property === 'publish') {
-        return (...args: Parameters<Redis['publish']>) => target.publish(...args).catch(() => 0);
-      }
       const value: unknown = Reflect.get(target, property, receiver);
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      if (typeof value !== 'function') return value;
+      const method = (value as (...args: unknown[]) => unknown).bind(target);
+      if (typeof property !== 'string' || !wrapped.has(property)) return method;
+      return (...args: unknown[]) => {
+        const result = method(...args);
+        return result instanceof Promise
+          ? result.catch(() => {
+              onFailure(property);
+              return undefined;
+            })
+          : result;
+      };
     },
   });
 }
+
+const PUBLISH_COMMANDS = ['publish'];
+const SUBSCRIBE_COMMANDS = ['subscribe', 'psubscribe', 'unsubscribe', 'punsubscribe'];
 
 /**
  * The Socket.IO server of the API (Stage 7.1, ARCHITECTURE §9.1, SECURITY §5), attached to Nest's HTTP server at
@@ -103,7 +117,12 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
       connectTimeout: 10_000,
       allowRequest: (request, callback) => callback(null, isAllowedOrigin(request.headers, this.allowedOrigins)),
     });
-    server.adapter(createAdapter(tolerantPublisher(this.broker.publisher), this.broker.subscriber, { key: ADAPTER_KEY }));
+    const failed = (command: string) => this.log.warn('realtime.redis.command_failed', { command });
+    server.adapter(
+      createAdapter(tolerantRedis(this.broker.publisher, PUBLISH_COMMANDS, failed), tolerantRedis(this.broker.subscriber, SUBSCRIBE_COMMANDS, failed), {
+        key: ADAPTER_KEY,
+      }),
+    );
     server.use((socket, next) => void this.authenticate(socket as RealtimeSocket).then(next));
     server.on('connection', (socket: RealtimeSocket) => this.accept(socket));
     this.server = server;

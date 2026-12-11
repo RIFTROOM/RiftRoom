@@ -111,3 +111,22 @@ describe('RealtimeHub', () => {
     expect(sent).toEqual([['presence.changed', { userId: USER, status: 'online', at: 1 }]]);
   });
 });
+
+describe('tolerantRedis (the adapter never handles its Redis promises)', () => {
+  it('a rejected wrapped command is reported by name and resolves; other methods pass through untouched', async () => {
+    const { tolerantRedis } = await import('../src/platform/realtime/realtime-gateway.js');
+    const client = {
+      subscribe: () => Promise.reject(new Error('Connection is closed.')),
+      publish: () => Promise.resolve(1),
+      get: () => Promise.reject(new Error('not wrapped')),
+      status: 'ready',
+    };
+    const failures: string[] = [];
+    const wrapped = tolerantRedis(client as never, ['subscribe', 'publish'], (command) => failures.push(command)) as unknown as typeof client;
+    await expect(wrapped.subscribe()).resolves.toBeUndefined();
+    await expect(wrapped.publish()).resolves.toBe(1);
+    await expect(wrapped.get()).rejects.toThrow('not wrapped');
+    expect(wrapped.status).toBe('ready');
+    expect(failures).toEqual(['subscribe']);
+  });
+});

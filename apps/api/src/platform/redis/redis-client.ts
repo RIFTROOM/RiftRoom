@@ -58,9 +58,10 @@ export interface RedisPubSubClients {
   /** Publishes; the same bounded, no-backlog policy as every other client. */
   readonly publisher: Redis;
   /**
-   * Subscribes. The one exception to `enableOfflineQueue: false`: a SUBSCRIBE issued while the connection is still
-   * opening waits for it instead of failing, and ioredis re-subscribes after a reconnection (`autoResubscribe`). Only
-   * subscription commands are ever sent on it, so the queue cannot grow beyond the subscriptions themselves.
+   * Subscribes. The one exception to `enableOfflineQueue: false` and `maxRetriesPerRequest: 0`: a SUBSCRIBE issued
+   * while the connection is opening or re-opening waits for it instead of failing (a failed SUBSCRIBE would never be
+   * repeated — `autoResubscribe` restores only confirmed subscriptions), and ioredis re-subscribes after a
+   * reconnection. Only subscription commands are ever sent on it, so the queue cannot grow beyond the subscriptions.
    */
   readonly subscriber: Redis;
 }
@@ -71,7 +72,7 @@ export interface RedisPubSubClients {
  */
 export function createRedisPubSubClients({ url }: RedisConfig): RedisPubSubClients {
   const publisher = new Redis(url, { ...REDIS_CLIENT_OPTIONS, connectionName: 'riftroom-api-pub' });
-  const subscriber = new Redis(url, { ...REDIS_CLIENT_OPTIONS, enableOfflineQueue: true, autoResubscribe: true, connectionName: 'riftroom-api-sub' });
+  const subscriber = new Redis(url, { ...REDIS_CLIENT_OPTIONS, enableOfflineQueue: true, maxRetriesPerRequest: null, autoResubscribe: true, connectionName: 'riftroom-api-sub' });
   publisher.on('error', () => undefined);
   subscriber.on('error', () => undefined);
   return { publisher, subscriber };

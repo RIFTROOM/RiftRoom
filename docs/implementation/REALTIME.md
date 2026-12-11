@@ -4,7 +4,7 @@
 
 Усе працює лише за тим самим **локальним opt-in**, що й auth (Stage 6.3–6.7): API з `RIFTROOM_AUTH_HTTP=enabled`, web у `vite` dev з `VITE_RIFTROOM_AUTH_HTTP=enabled`. Інші режими не змінилися:
 
-- **Демо** (типовий web-build, `:4173`) не має сервера. Realtime-клієнта там немає (`realtime: null`), годинник локальний, коду Socket.IO в бандлі немає (перевірено пошуком по `dist`).
+- **Демо** (типовий web-build, `:4173`) не має сервера. Realtime-клієнт там не створюється (`realtime: null`), годинник локальний. Код Socket.IO / engine.io до бандла не потрапляє: адаптер сокета є лише в наборі local-API, який завантажується динамічним імпортом. Перевірено пошуком по `dist`. Сам невеликий `createRealtimeClient` у бандлі є, бо composition root імпортує його статично, але в демо він не викликається.
 - **API без opt-in** не створює ні Socket.IO, ні presence.
 
 Production-guard auth не змінено.
