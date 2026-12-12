@@ -231,6 +231,9 @@ test.describe('Realtime with the real API (Stage 7)', () => {
     await signIn(page);
     await page.goto('/account');
     await expect.poll(() => links.filter(({ closed }) => !closed).length).toBe(1);
+    // Everything the page loads is here: a request still on its way would get 401 after the sign-out below, and the tab
+    // would be a guest before it ever tried to reconnect.
+    await page.waitForLoadState('networkidle');
     const cookie = await sessionCookie(context);
 
     const live = links.find(({ closed }) => !closed)!;
