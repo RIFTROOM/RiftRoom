@@ -8,6 +8,8 @@ import { io } from 'socket.io-client';
 
 const MAILPIT = process.env.RIFTROOM_E2E_MAILPIT_URL ?? 'http://127.0.0.1:8025';
 const API = `http://127.0.0.1:${process.env.RIFTROOM_API_PORT ?? '3000'}`;
+const WEB_PORT = process.env.RIFTROOM_E2E_WEB_PORT ?? '5174';
+const WEB = `http://localhost:${WEB_PORT}`;
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toLowerCase();
 const EMAIL = `rt-${RUN}@riftroom.test`;
 const PASSWORD = `rift realtime ${RUN} пароль`;
@@ -76,7 +78,7 @@ async function cuttableSockets(page: Page) {
 async function verifiedAccount(request: APIRequestContext): Promise<void> {
   const register = await request.post(`${API}${AUTH_ROUTES.register}`, {
     data: { email: EMAIL, handle: `rt_${RUN}`, displayName: 'Синтетичний Реалтайм', password: PASSWORD },
-    headers: { Origin: 'http://localhost:5174' },
+    headers: { Origin: WEB },
   });
   expect(register.status(), 'register').toBe(202);
   let token: string | undefined;
@@ -93,7 +95,7 @@ async function verifiedAccount(request: APIRequestContext): Promise<void> {
       { message: 'the verification mail in Mailpit', timeout: 30_000 },
     )
     .toBe(true);
-  const verify = await request.post(`${API}${AUTH_ROUTES.verifyEmail}`, { data: { token }, headers: { Origin: 'http://localhost:5174' } });
+  const verify = await request.post(`${API}${AUTH_ROUTES.verifyEmail}`, { data: { token }, headers: { Origin: WEB } });
   expect(verify.status(), 'verify').toBe(200);
 }
 
@@ -176,10 +178,10 @@ test.describe('Realtime with the real API (Stage 7)', () => {
   test('a foreign Origin is refused before the upgrade; the allowed one with the same cookie connects', async ({ page, context }) => {
     await signIn(page);
     const cookie = await sessionCookie(context);
-    expect(await handshake('http://localhost:5174', cookie)).toBe('connected');
+    expect(await handshake(WEB, cookie)).toBe('connected');
     expect(await handshake('http://evil.example', cookie)).toBe('refused:none');
-    expect(await handshake('http://127.0.0.1:5174', cookie)).toBe('refused:none');
-    expect(await handshake('http://localhost:5174', `${SESSION_COOKIE}=forged`)).toBe('refused:UNAUTHENTICATED');
+    expect(await handshake(`http://127.0.0.1:${WEB_PORT}`, cookie)).toBe('refused:none');
+    expect(await handshake(WEB, `${SESSION_COOKIE}=forged`)).toBe('refused:UNAUTHENTICATED');
   });
 
   test('a session ended from another device closes its socket at once; the tab becomes a guest and does not reconnect', async ({ browser, page }) => {
@@ -229,6 +231,9 @@ test.describe('Realtime with the real API (Stage 7)', () => {
     await signIn(page);
     await page.goto('/account');
     await expect.poll(() => links.filter(({ closed }) => !closed).length).toBe(1);
+    // Everything the page loads is here: a request still on its way would get 401 after the sign-out below, and the tab
+    // would be a guest before it ever tried to reconnect.
+    await page.waitForLoadState('networkidle');
     const cookie = await sessionCookie(context);
 
     const live = links.find(({ closed }) => !closed)!;
@@ -236,7 +241,7 @@ test.describe('Realtime with the real API (Stage 7)', () => {
     live.cut();
     // While the tab is disconnected, its session ends on the server (sign-out with its cookie, from elsewhere).
     const request = await playwright.request.newContext();
-    expect((await request.post(`${API}${AUTH_ROUTES.logout}`, { data: {}, headers: { cookie, Origin: 'http://localhost:5174' } })).status()).toBe(204);
+    expect((await request.post(`${API}${AUTH_ROUTES.logout}`, { data: {}, headers: { cookie, Origin: WEB } })).status()).toBe(204);
     await request.dispose();
 
     await expect(page).toHaveURL(/\/$/, { timeout: 40_000 });

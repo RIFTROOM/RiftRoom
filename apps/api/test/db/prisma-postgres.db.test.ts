@@ -14,6 +14,7 @@ const MIGRATIONS = [
   '20261204110000_auth_credentials_sessions',
   '20261204120000_auth_email_tokens',
   '20261206100000_auth_password_reset',
+  '20261212100000_music_catalog',
 ];
 
 // A missing or invalid DATABASE_URL throws here and fails the run: these tests are never skipped.
@@ -43,7 +44,7 @@ describe('PrismaClient over @prisma/adapter-pg against PostgreSQL', () => {
     expect(rows).toEqual(MIGRATIONS.map((name) => ({ name, finished: true, rolledBack: false, steps: 1 })));
   });
 
-  it('created one schema per backend module; tables so far: users (Stage 5.6, 6.1) and auth (Stage 6.2, 6.3)', async () => {
+  it('created one schema per backend module; tables so far: users (Stage 5.6, 6.1) and auth (Stage 6.2, 6.3), music (Stage 8.2)', async () => {
     const schemas = await prisma.$queryRaw<{ name: string }[]>`
       SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name = ANY(${MODULE_SCHEMAS}) ORDER BY schema_name`;
     expect(schemas.map(({ name }) => name)).toEqual(MODULE_SCHEMAS);
@@ -51,6 +52,6 @@ describe('PrismaClient over @prisma/adapter-pg against PostgreSQL', () => {
     const tables = await prisma.$queryRaw<{ name: string }[]>`
       SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
       WHERE table_schema = ANY(${MODULE_SCHEMAS}) ORDER BY 1`;
-    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.email_tokens', 'auth.sessions', 'users.privacy', 'users.profiles', 'users.users']);
+    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.email_tokens', 'auth.sessions', 'music.likes', 'music.local_audio_tracks', 'music.track_sources', 'music.tracks', 'users.privacy', 'users.profiles', 'users.users']);
   });
 });

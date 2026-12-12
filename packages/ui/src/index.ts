@@ -134,6 +134,7 @@ export {
   type MusicWidgetProps,
 } from './components/music/MusicWidget';
 export { MusicPage, type MusicPageLabels, type MusicPageProps } from './components/music/MusicPage';
+export type { MusicLibraryItem, MusicLibraryList, MusicPagePlayer, MusicPlayerLabels } from './components/music/MusicPlayerSections';
 export { NowPlaying, type NowPlayingProps } from './components/music/NowPlaying';
 export { AuthLayout, type AuthLayoutProps } from './components/auth/AuthLayout';
 export { PasswordInput, type PasswordInputLabels, type PasswordInputProps } from './components/auth/PasswordInput';

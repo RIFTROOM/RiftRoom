@@ -63,11 +63,11 @@ describe.each([
 ])('password reset schema — %s', (_name, database) => {
   const verdict = (statement: string) => sqlVerdict(database().sql, statement);
 
-  it('every migration is applied, the password reset migration last', async () => {
+  it('every migration is applied, the password reset migration after the other auth ones', async () => {
     const rows = await database().sql.$queryRaw<{ name: string }[]>`
       SELECT migration_name AS name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name`;
     expect(rows.map(({ name }) => name)).toEqual(await migrationNames());
-    expect(rows.at(-1)!.name).toBe('20261206100000_auth_password_reset');
+    expect(rows.filter(({ name }) => name.includes('_auth_')).at(-1)!.name).toBe('20261206100000_auth_password_reset');
   });
 
   it('the purpose enum has exactly verify_email and reset_password; nothing else is accepted', async () => {

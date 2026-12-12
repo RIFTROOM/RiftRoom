@@ -1,5 +1,6 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
-import { MusicMiniPlayer, MusicPage, NowPlaying } from '@riftroom/ui';
+import { MusicMiniPlayer, MusicPage, NowPlaying, type MusicPagePlayer } from '@riftroom/ui';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ChatPageDemo, musicLabels, musicPageLabels, tracks, useMusicDemo } from '../../mocks/workspace';
 
@@ -103,6 +104,78 @@ export const MusicNarrow: Story = {
   decorators: [box(360, 760)],
   render: () => <MusicPageStory />,
   play: async ({ canvasElement }) => {
+    await noOverflow(canvasElement);
+  },
+};
+
+const nothing = () => {};
+
+/** The real player's sections (Stage 8) with story-local state: no sound, no requests. */
+function MusicPlayerStory({ notice }: { notice?: string }) {
+  const music = useMusicDemo();
+  const [queue, setQueue] = useState(tracks.slice(1, 4));
+  const [query, setQuery] = useState('');
+  const [volume, setVolume] = useState(70);
+  const list = { busy: false, hasMore: false, empty: 'Нічого не знайдено.', onMore: nothing, onRetry: nothing };
+  const found = tracks.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
+  const player: MusicPagePlayer = {
+    labels: {
+      volume: 'Гучність',
+      mute: 'Вимкнути звук',
+      unmute: 'Увімкнути звук',
+      search: 'Пошук треків',
+      catalogue: 'Треки',
+      loading: 'Завантаження…',
+      more: 'Показати ще',
+      retry: 'Спробувати ще раз',
+      clearQueue: 'Очистити чергу',
+      likeTrack: (title) => `Додати до вподобаного: ${title}`,
+      queueTrack: (title) => `Додати в чергу: ${title}`,
+      moveUp: (title) => `Вище в черзі: ${title}`,
+      moveDown: (title) => `Нижче в черзі: ${title}`,
+      removeFromQueue: (title) => `Прибрати з черги: ${title}`,
+    },
+    volume,
+    onVolume: setVolume,
+    seekStep: 1,
+    onPlayEntry: nothing,
+    onRemoveEntry: (id) => setQueue((all) => all.filter((item) => item.id !== id)),
+    onMoveEntry: nothing,
+    onClearQueue: () => setQueue([]),
+    query,
+    onQuery: setQuery,
+    resultsSummary: query === '' ? '' : `Знайдено треків: ${found.length}`,
+    results: { ...list, tracks: found.map((track) => ({ ...track, liked: track.id === 't2' })) },
+    liked: { ...list, tracks: tracks.slice(1, 2).map((track) => ({ ...track, liked: true })) },
+    onPlayTrack: nothing,
+    onQueueTrack: nothing,
+    onLikeTrack: nothing,
+  };
+  return <MusicPage {...music} isPlaying={music.isPlaying && notice === undefined} queue={queue} onPrevious={nothing} onNext={nothing} onSeek={nothing} onCollapse={nothing} notice={notice} player={player} />;
+}
+
+export const MusicPlayerDesktop: Story = {
+  name: 'Music · real player, desktop',
+  decorators: [box(1040, 760)],
+  render: () => <MusicPlayerStory />,
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvas.getByRole('region', { name: 'Музика' });
+    await userEvent.type(within(page).getByRole('searchbox', { name: 'Пошук треків' }), 'low');
+    await expect(within(within(page).getByRole('list', { name: 'Треки' })).getAllByRole('listitem')).toHaveLength(1);
+    await userEvent.click(within(page).getByRole('button', { name: 'Очистити чергу' }));
+    await expect(within(page).getByText('Черга порожня.')).toBeVisible();
+    await userEvent.clear(within(page).getByRole('searchbox', { name: 'Пошук треків' }));
+    await noOverflow(canvasElement);
+  },
+};
+
+/** The browser waits for a press (autoplay), on a phone. */
+export const MusicPlayerNarrow: Story = {
+  name: 'Music · real player, narrow, blocked',
+  decorators: [box(360, 760)],
+  render: () => <MusicPlayerStory notice="Браузер не дозволив почати звук. Натисніть «Відтворити»." />,
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('alert')).toBeVisible();
     await noOverflow(canvasElement);
   },
 };

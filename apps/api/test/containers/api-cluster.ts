@@ -36,6 +36,8 @@ export interface ApiInstance {
 export interface Cluster {
   readonly apis: readonly ApiInstance[];
   readonly sql: PrismaClient;
+  /** Secret: holds the random password. For another process of the same database (the music import). */
+  readonly databaseUrl: string;
   readonly redis: Redis;
   readonly logs: readonly string[];
   readonly secrets: readonly string[];
@@ -171,7 +173,7 @@ export async function startCluster({
       return { cookie, token, sessionId: row!.id };
     };
 
-    return { apis, sql, redis, logs, secrets, request, account, signIn, mailLink, stop };
+    return { apis, sql, databaseUrl: database.url, redis, logs, secrets, request, account, signIn, mailLink, stop };
   } catch (error) {
     await stop();
     throw error;

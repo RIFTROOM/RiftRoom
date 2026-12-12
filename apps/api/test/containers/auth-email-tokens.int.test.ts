@@ -67,11 +67,11 @@ describe.each([
 ])('auth.email_tokens — %s', (_name, database) => {
   const verdict = (statement: string) => sqlVerdict(database().sql, statement);
 
-  it('every migration is applied, in order (Stage 6.5 included)', async () => {
+  it('every migration is applied, in order (Stage 8.2 included)', async () => {
     const rows = await database().sql.$queryRaw<{ name: string }[]>`
       SELECT migration_name AS name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name`;
     expect(rows.map(({ name }) => name)).toEqual(await migrationNames());
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
   });
 
   it('accepts a valid token of an existing account', async () => {

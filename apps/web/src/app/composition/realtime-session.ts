@@ -15,8 +15,8 @@ const SYSTEM_TIMERS: RealtimeSessionTimers = {
   clearInterval: (handle) => globalThis.clearInterval(handle as ReturnType<typeof setInterval>),
 };
 
-/** The account the connection belongs to: a signed-in, verified account session — nothing for a guest or the demo. */
-function accountOf(state: AuthState): string | null {
+/** The account the connection (and the music library, music-session.ts) belongs to: a signed-in, verified account session — nothing for a guest or the demo. */
+export function accountOf(state: AuthState): string | null {
   return state.status === 'authenticated' && state.session?.kind === 'account' ? state.session.user.id : null;
 }
 

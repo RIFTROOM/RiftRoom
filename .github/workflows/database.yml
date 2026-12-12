@@ -123,15 +123,19 @@ jobs:
           grep -q '20261204110000_auth_credentials_sessions' "$RUNNER_TEMP/deploy-1.log"
           grep -q '20261204120000_auth_email_tokens' "$RUNNER_TEMP/deploy-1.log"
           grep -q '20261206100000_auth_password_reset' "$RUNNER_TEMP/deploy-1.log"
+          grep -q '20261212100000_music_catalog' "$RUNNER_TEMP/deploy-1.log"
           grep -q 'All migrations have been successfully applied' "$RUNNER_TEMP/deploy-1.log"
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "6"
-          for table in users.users users.profiles users.privacy auth.credentials auth.sessions auth.email_tokens; do
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')" = "7"
+          for table in users.users users.profiles users.privacy auth.credentials auth.sessions auth.email_tokens music.tracks music.track_sources music.likes music.local_audio_tracks; do
             test "$(sql "SELECT to_regclass('${table}') IS NOT NULL")" = "t"
           done
           # auth refers to users.users through real foreign keys that never cascade (ON DELETE / UPDATE RESTRICT).
           test "$(sql "SELECT string_agg(conname || ':' || conrelid::regclass || '->' || confrelid::regclass || ':' || confdeltype::text || confupdtype::text, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'auth'::regnamespace")" \
             = "credentials_user_id_fkey:auth.credentials->users.users:rr,email_tokens_user_id_fkey:auth.email_tokens->users.users:rr,sessions_user_id_fkey:auth.sessions->users.users:rr"
+          # music: a like refers to users.users under the same rule; nothing that refers to a track cascades its deletion.
+          test "$(sql "SELECT string_agg(conname || ':' || conrelid::regclass || '->' || confrelid::regclass || ':' || confdeltype::text || confupdtype::text, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'music'::regnamespace")" \
+            = "likes_track_id_fkey:music.likes->music.tracks:rc,likes_user_id_fkey:music.likes->users.users:rr,track_sources_track_id_fkey:music.track_sources->music.tracks:rc"
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-1.txt"
 
       - name: prisma migrate deploy — again, nothing is re-applied
@@ -142,7 +146,7 @@ jobs:
           sql "SELECT id, checksum, started_at, finished_at FROM _prisma_migrations ORDER BY id" > "$RUNNER_TEMP/migrations-2.txt"
           # Same rows, same timestamps: no migration was applied a second time.
           diff "$RUNNER_TEMP/migrations-1.txt" "$RUNNER_TEMP/migrations-2.txt"
-          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 6
+          test "$(wc -l < "$RUNNER_TEMP/migrations-2.txt")" -eq 7
 
       - name: prisma migrate status, and no drift between the database and prisma/schema
         working-directory: apps/api
@@ -194,7 +198,7 @@ jobs:
         run: |
           sql() { docker compose exec -T postgres psql -U riftroom -d riftroom -v ON_ERROR_STOP=1 -tAc "$1"; }
           test "$(sql "SELECT count(*) FROM information_schema.schemata WHERE schema_name LIKE 'riftroom_test_%'")" = "0"
-          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "6"
+          test "$(sql 'SELECT count(*) FROM _prisma_migrations')" = "7"
           test "$(docker compose exec -T redis redis-cli --scan --pattern 'riftroom_test:*' | wc -l)" -eq 0
           npm run db:migrate:status --workspace @riftroom/api 2>&1 | tee "$RUNNER_TEMP/status-after-tests.log"
           grep -q 'Database schema is up to date' "$RUNNER_TEMP/status-after-tests.log"

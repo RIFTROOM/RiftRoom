@@ -23,7 +23,8 @@ vi.mock('@nestjs/core', async (importOriginal) => ({
   NestFactory: { create: nest.create },
 }));
 
-describe('API start-up (src/main.ts)', () => {
+// The first import loads the whole application: several seconds when every package is tested at once.
+describe('API start-up (src/main.ts)', { timeout: 20_000 }, () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();

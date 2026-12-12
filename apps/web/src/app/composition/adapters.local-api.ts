@@ -1,8 +1,10 @@
 import { createHttpAuthApi, type AuthFetch } from '../../modules/auth/infrastructure/http';
+import { createHttpMusic } from '../../modules/music/infrastructure/http';
+import { createHtmlAudioDriver } from '../../modules/playback/infrastructure/drivers/html-audio-driver';
 import { createTabSignals } from '../../platform/browser/tab-signals';
 import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
 import { createSocketIoSocket } from '../../platform/realtime/socket-io-socket';
-import type { AppAdapters } from './adapters';
+import type { AppBaseAdapters, PlayerMusicAdapters } from './adapters';
 import { createDemoContentAdapters } from './adapters.demo';
 
 export interface LocalApiAdapterOptions {
@@ -20,7 +22,8 @@ export interface LocalApiAdapterOptions {
  * The local-API set (Stage 6.7) — chosen ONLY by main.tsx under `vite` development with
  * VITE_RIFTROOM_AUTH_HTTP=enabled (`import.meta.env.DEV` is false in every build, so a production bundle never
  * contains it — the production guard of AUTH_LOGIN.md: real auth is not enabled in production). Auth goes to the
- * API over same-origin `/api` with its HttpOnly cookie; Chat, Music and the Feed stay demo data (no backend yet).
+ * API over same-origin `/api` with its HttpOnly cookie, and so does Music (Stage 8): the account's library, real audio through
+ * one `<audio>` element. Chat and the Feed stay demo data (no backend yet).
  * Nothing falls back to the demo Auth when the API answers 401 or 503: those are states, not reasons to switch.
  * Realtime (Stage 7): one Socket.IO connection at same-origin `/ws` (the Vite proxy), only while an account is signed in.
  */
@@ -29,17 +32,14 @@ export function createLocalApiAdapters({
   baseUrl = '',
   window: target,
   realtimeSocket = () => createSocketIoSocket({ url: baseUrl }),
-}: LocalApiAdapterOptions = {}): AppAdapters {
-  const content = createDemoContentAdapters();
+}: LocalApiAdapterOptions = {}): AppBaseAdapters & PlayerMusicAdapters {
   const signals = target ? createTabSignals(target, 'riftroom:auth') : undefined;
   return {
-    ...content,
+    ...createDemoContentAdapters(),
     authApi: createHttpAuthApi({ fetch, baseUrl }),
+    player: { ...createHttpMusic({ fetch, baseUrl }), drivers: { 'local-audio': () => createHtmlAudioDriver() } },
     ...(signals ? { authSignals: signals } : {}),
     realtimeSocket,
-    dispose() {
-      signals?.dispose();
-      content.dispose();
-    },
+    dispose: () => signals?.dispose(),
   };
 }

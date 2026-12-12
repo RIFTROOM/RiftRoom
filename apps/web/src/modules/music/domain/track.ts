@@ -20,12 +20,14 @@ export interface Track {
   readonly artists: readonly string[];
   /** `null` when the duration is not known (ADR-0004: `durationMs: number | null`). */
   readonly durationMs: number | null;
+  /** The credit line the licence asks to show; absent — none is needed. */
+  readonly attribution?: string;
 }
 
 export type TrackError = 'invalid-track-id' | 'empty-title' | 'no-artists' | 'invalid-duration';
 
 /** Validates raw catalogue data (from an adapter) into a Track. */
-export function createTrack(input: { id: string; title: string; artists: readonly string[]; durationMs: number | null }): Result<Track, TrackError> {
+export function createTrack(input: { id: string; title: string; artists: readonly string[]; durationMs: number | null; attribution?: string | null }): Result<Track, TrackError> {
   const id = trackId(input.id);
   if (!id.ok) return id;
   const title = input.title.trim();
@@ -34,7 +36,8 @@ export function createTrack(input: { id: string; title: string; artists: readonl
   if (artists.length === 0) return fail('no-artists');
   const { durationMs } = input;
   if (durationMs !== null && (!Number.isInteger(durationMs) || durationMs <= 0)) return fail('invalid-duration');
-  return ok({ id: id.value, title, artists, durationMs });
+  const attribution = input.attribution?.trim();
+  return ok({ id: id.value, title, artists, durationMs, ...(attribution ? { attribution } : {}) });
 }
 
 /**
