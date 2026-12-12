@@ -463,6 +463,7 @@ PlaybackEngine, RealtimeClient — не зачеплені (живуть поз�
 - Сервер одразу приєднує сокет до `user:{userId}` і `session:{sessionId}`. До `conversation:{id}` і `room:{id}` сокет приєднує **лише сервер** після перевірки членства.
 - Події типізовані Zod-схемами в `contracts` (`ServerToClientEvents`, `ClientToServerEvents`), кожен вхідний payload валідується, кожна команда має ack `{ ok: true, data } | { ok: false, code }`, кожен сокет має rate limit.
 - Revoke сесії → `disconnectSockets()` у `session:{id}`.
+- Реалізація Stage 7 (контракти, ліміти, відхилення від цього ескізу) — [REALTIME.md](implementation/REALTIME.md).
 
 ### 9.2 Де живуть дані
 

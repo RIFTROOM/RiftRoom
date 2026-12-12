@@ -1,5 +1,7 @@
 import { HealthResponseSchema } from '@riftroom/contracts';
+import { createLocalClock, createServerClock } from '../../platform/clock/server-clock';
 import { createHttpClient } from '../../platform/http/http-client';
+import { createRealtimeClient } from '../../platform/realtime/realtime-client';
 import { createBrowserStorage, createMemoryStorage } from '../../platform/storage/key-value-storage';
 import { createSurfacePathValidator, workspaceRoutePatterns } from '../../modules/workspace';
 import {
@@ -22,6 +24,7 @@ import { createAppRoutes } from '../router/routes';
 import { dockableDefinitions, dockableRouteCopy, preloadDockableSurfaces } from '../workspace/dockables';
 import type { AppAdapters } from './adapters';
 import { createNowPlayingFromMusic } from './now-playing';
+import { bindRealtimeToSession } from './realtime-session';
 import { createViewerFromAuth } from './viewer';
 import type { AppConfig } from './app-config';
 import type { AppDependencies } from './dependencies';
@@ -42,7 +45,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Stops the Auth, Workspace, Chat, Music and Social modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
+  /** Closes the realtime connection, stops the Auth, Workspace, Chat, Music and Social modules, the adapters (the playback session) and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -99,6 +102,22 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     ? { ...overrides.social, dispose: () => {} }
     : createSocialModule({ feed: feedApi, friends: friendsApi, viewer: createViewerFromAuth(auth), nowPlaying: createNowPlayingFromMusic(music) });
 
+  // Realtime (Stage 7): the tab's ONE connection, created here and nowhere else (rule F6, check-singletons), outside
+  // React — so a route change, a moved widget or a re-render cannot open a second socket. Only an adapter set with a
+  // server provides a socket (the local-API set); the demo has none and keeps the local clock.
+  const realtime = adapters.realtimeSocket
+    ? createRealtimeClient({ socket: adapters.realtimeSocket(), singleton: import.meta.env.DEV && import.meta.env.MODE !== 'test' })
+    : null;
+  const clock = realtime
+    ? createServerClock({
+        ping: async () => {
+          const ack = await realtime.command('time.ping', {});
+          return ack.ok ? ack.data.serverTime : null;
+        },
+      })
+    : createLocalClock();
+  const unbindRealtime = realtime ? bindRealtimeToSession({ auth, realtime, clock }) : () => undefined;
+
   const dependencies: AppDependencies = {
     http,
     storage,
@@ -108,6 +127,8 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     chat,
     music,
     social,
+    realtime,
+    clock,
   };
 
   let disposed = false;
@@ -118,6 +139,9 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
     dispose() {
       if (disposed) return;
       disposed = true;
+      unbindRealtime();
+      realtime?.dispose();
+      clock.dispose();
       auth.dispose();
       workspace.dispose();
       chat.dispose();

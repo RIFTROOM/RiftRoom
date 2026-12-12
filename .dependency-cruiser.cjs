@@ -353,10 +353,10 @@ module.exports = {
     {
       name: 'api-redis-client-only-in-platform-or-adapters',
       comment:
-        'B7: the Redis client (ioredis), BullMQ and the Socket.IO server are used only by platform/** and by module adapters (modules/*/infrastructure, modules/*/inbound for job / gateway decorators) — never by domain, application, shared or start-up code.',
+        'B7: the Redis client (ioredis), BullMQ and the Socket.IO server with its adapters (socket.io, socket.io-adapter, @socket.io/*: the Redis adapter, Stage 7.1) are used only by platform/** and by module adapters (modules/*/infrastructure, modules/*/inbound for job / gateway decorators) — never by domain, application, shared or start-up code.',
       severity: 'error',
       from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(platform|modules/[^/]+/(infrastructure|inbound))/' },
-      to: { path: '(^|/)node_modules/(ioredis|@ioredis/[^/]+|bullmq|socket\\.io)/' },
+      to: { path: '(^|/)node_modules/(ioredis|@ioredis/[^/]+|bullmq|socket\\.io|socket\\.io-adapter|@socket\\.io/[^/]+)/' },
     },
     {
       name: 'api-redis-module-only-from-redis-or-infrastructure',

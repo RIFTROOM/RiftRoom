@@ -8,6 +8,7 @@ import { AUTH_FACADE, type AuthFacade } from './application/facade/auth.facade.j
 import { SessionsService } from './application/sessions.service.js';
 import { AuthPersistenceModule } from './infrastructure/auth-persistence.module.js';
 import { UsersDirectoryModule } from './infrastructure/modules/users-directory.module.js';
+import { SessionSocketsModule } from './infrastructure/realtime/session-sockets.module.js';
 
 /**
  * The local composition root of `auth` (ARCHITECTURE §5.6). Exports the facade, the platform's SessionValidator
@@ -19,7 +20,7 @@ import { UsersDirectoryModule } from './infrastructure/modules/users-directory.m
  * /api/health and the demo keep starting without them.
  */
 @Module({
-  imports: [AuthPersistenceModule, UsersDirectoryModule, RuntimeModule, SessionCookieModule],
+  imports: [AuthPersistenceModule, UsersDirectoryModule, RuntimeModule, SessionCookieModule, SessionSocketsModule],
   providers: [
     SessionsService,
     CredentialsService,

@@ -33,7 +33,8 @@ The interface is Apple-inspired dark minimalism: black and graphite surfaces, wh
 | **Dynamic Workspace** | Implemented: URL-driven Dock / Stage placement of demo Chat and Music surfaces |
 | **Chat and Music** | Demo interfaces; no real messaging service or audio playback yet |
 | **Auth** | Demo session only: sign-in, registration, verification and reset as local demo flows; no backend |
-| **Realtime, Listening Rooms** | Planned; not production features |
+| **Realtime** | Local opt-in only (Stage 7): one authenticated WebSocket per tab, server time, presence, session revocation disconnects sockets; not in the demo |
+| **Listening Rooms** | Planned; not production features |
 
 Development happens in **`mvp`**; reviewed work is synchronized into **`dev`**. **`main`** is the stable/release branch and is not a reflection of the latest MVP progress.
 
@@ -272,11 +273,21 @@ Stage 6.6 (AUTH-6), behind the same opt-in, for a signed-in **verified** account
 | `POST /api/auth/sessions/revoke` `{ sessionId }` | 204 | ends another session of the caller — for any id, another account's, an unknown and an already ended session change nothing and get the same answer. The current session's id gets 400 `BAD_REQUEST` and nothing changes: the current session ends only through `POST /api/auth/logout`, whose retry after a 503 completes the revocation |
 | `POST /api/auth/sessions/revoke-others` `{}` | 200 `{ revoked }` | ends every other session of the caller; the current one always stays |
 
-Revocation writes Redis marks first, then `revoked_at` (the Stage 6.2 protocol): a store failure answers 503 and reports nothing as done; a retry completes it. Ownership is enforced in the repository (`user_id` in the `UPDATE`), not only by filtering the answer. Socket disconnection comes with Stage 7.
+Revocation writes Redis marks first, then `revoked_at` (the Stage 6.2 protocol): a store failure answers 503 and reports nothing as done; a retry completes it. Ownership is enforced in the repository (`user_id` in the `UPDATE`), not only by filtering the answer. Since Stage 7 every ended session (logout, another session, all others, password reset) also gets `session.ended` and has its sockets disconnected on every API instance ([Realtime](#realtime-local-opt-in)).
 
 ### Web app on the real API (local opt-in)
 
 Stage 6.7. The web app talks to these endpoints only in local development: `VITE_RIFTROOM_AUTH_HTTP=enabled npm run dev --workspace @riftroom/web`, against an API started with `RIFTROOM_AUTH_HTTP=enabled`, `RIFTROOM_SESSION_COOKIE_SECURE=false` and the web origin in `RIFTROOM_ALLOWED_ORIGINS` / `RIFTROOM_PUBLIC_WEB_ORIGIN`. Every build (`vite build --mode demo`) stays on the demo adapters, with no real-auth code in the bundle; there is no fallback between the two. `GET /api/auth/session` (read-only, `no-store`) answers `anonymous`, `verification_required` or `authenticated` with `{ id, handle, displayName }`, or 503. The real end-to-end scenario (Playwright → Vite → API → PostgreSQL / Redis / Mailpit, synthetic users) runs in `.github/workflows/web-auth-e2e.yml` (`npm run test:e2e:real --workspace @riftroom/web`, needs that stack). Details: [WEB_AUTH.md](docs/implementation/WEB_AUTH.md).
+
+### Realtime (local opt-in)
+
+Stage 7, only together with the auth opt-in above (the API creates no Socket.IO server and no presence without it; the demo build has no realtime code). Details: [REALTIME.md](docs/implementation/REALTIME.md).
+
+- **Endpoint:** Socket.IO at `/ws`, WebSocket transport only (no long-polling, no sticky sessions), 64 KB frames. The exact `Origin` must be in `RIFTROOM_ALLOWED_ORIGINS` (checked before the upgrade); the session cookie is validated like REST. Sockets join `user:{id}` and `session:{id}`; the Redis adapter delivers events and disconnects across API instances. Commands are Zod-validated, rate-limited per socket and answered with an ack `{ ok, data } | { ok: false, code }`; connections per account are limited in Redis.
+- **Web:** one `RealtimeClient` per tab, created only by the composition root (rule F6, `scripts/check-singletons.mjs` in `check:arch`), reconnecting with exponential backoff and jitter; navigation and moving widgets never open a second socket. `npm run dev` proxies `/ws` to the API.
+- **Time:** each API instance aligns to Redis `TIME`; `time.ping` gives the room time, the web `ServerClock` measures its offset (min-RTT) after every (re)connect.
+- **Presence:** `modules/presence` — online while any socket is open on any instance, offline only after a 10 s grace (a reload never flickers), leases with heartbeats so a crashed instance's sockets expire; every key has a TTL. Until friendships exist (Stage 9) changes are told to nobody.
+- **Tests:** `apps/api/test/containers/{realtime,presence}.int.test.ts` run **two** API instances on shared PostgreSQL / Redis (Testcontainers); `apps/web/e2e-real/realtime-real.spec.ts` drives the real stack in Chrome.
 
 ### HTTP layer
 

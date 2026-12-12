@@ -1,6 +1,6 @@
 # Stage 6.5: відновлення пароля (AUTH-5)
 
-Backend відновлення пароля за тим самим локальним opt-in `RIFTROOM_AUTH_HTTP=enabled`, що й Stage 6.3–6.4. Production-guard Stage 6.4 не змінено: з `NODE_ENV=production` opt-in заборонено. Вебформ, сокетів, справжніх листів і деплою немає. Листи йдуть лише на локальний SMTP (Mailpit), у тестах лише синтетичні адреси.
+Backend відновлення пароля за тим самим локальним opt-in `RIFTROOM_AUTH_HTTP=enabled`, що й Stage 6.3–6.4. Production-guard Stage 6.4 не змінено: з `NODE_ENV=production` opt-in заборонено. Вебформ, сокетів, справжніх листів і деплою немає (вебформи — Stage 6.7; з Stage 7 скидання пароля від'єднує сокети всіх сесій акаунта — [REALTIME.md](REALTIME.md)). Листи йдуть лише на локальний SMTP (Mailpit), у тестах лише синтетичні адреси.
 
 ## 1. Маршрути
 

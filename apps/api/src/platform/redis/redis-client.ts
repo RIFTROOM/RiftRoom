@@ -52,3 +52,28 @@ export function createRedisClient({ url }: RedisConfig): Redis {
   client.on('error', () => undefined);
   return client;
 }
+
+/** The two extra connections of a pub/sub user (the Socket.IO Redis adapter, Stage 7.1). */
+export interface RedisPubSubClients {
+  /** Publishes; the same bounded, no-backlog policy as every other client. */
+  readonly publisher: Redis;
+  /**
+   * Subscribes. The one exception to `enableOfflineQueue: false` and `maxRetriesPerRequest: 0`: a SUBSCRIBE issued
+   * while the connection is opening or re-opening waits for it instead of failing (a failed SUBSCRIBE would never be
+   * repeated — `autoResubscribe` restores only confirmed subscriptions), and ioredis re-subscribes after a
+   * reconnection. Only subscription commands are ever sent on it, so the queue cannot grow beyond the subscriptions.
+   */
+  readonly subscriber: Redis;
+}
+
+/**
+ * Builds the publisher and subscriber of a pub/sub user, not connected (their owner connects and closes them —
+ * RedisService.createPubSub). The error listener policy of createRedisClient applies to both.
+ */
+export function createRedisPubSubClients({ url }: RedisConfig): RedisPubSubClients {
+  const publisher = new Redis(url, { ...REDIS_CLIENT_OPTIONS, connectionName: 'riftroom-api-pub' });
+  const subscriber = new Redis(url, { ...REDIS_CLIENT_OPTIONS, enableOfflineQueue: true, maxRetriesPerRequest: null, autoResubscribe: true, connectionName: 'riftroom-api-sub' });
+  publisher.on('error', () => undefined);
+  subscriber.on('error', () => undefined);
+  return { publisher, subscriber };
+}

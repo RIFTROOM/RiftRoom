@@ -12,7 +12,9 @@ const memory = { kind: 'memory' } as const;
 describe('createApp — composition root', () => {
   it('assembles typed dependencies and a router once', () => {
     const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: memory });
-    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'auth', 'chat', 'http', 'music', 'social', 'storage', 'workspace']);
+    expect(Object.keys(app.dependencies).toSorted()).toEqual(['api', 'auth', 'chat', 'clock', 'http', 'music', 'realtime', 'social', 'storage', 'workspace']);
+    // The demo has no server: no realtime connection, the local clock.
+    expect(app.dependencies.realtime).toBeNull();
     expect(app.router.state.location.pathname).toBe('/');
     app.dispose();
   });
