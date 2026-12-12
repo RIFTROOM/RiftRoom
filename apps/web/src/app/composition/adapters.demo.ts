@@ -3,12 +3,12 @@ import { createDemoChatApi } from '../../modules/chat/infrastructure/demo';
 import { createDemoMusicApi, createFakePlaybackEngine, type FakePlaybackEngine } from '../../modules/music/infrastructure/demo';
 import { createDemoFeed, createDemoFriendsActivity } from '../../modules/social/infrastructure/demo';
 import { createBrowserStorage, createMemoryStorage } from '../../platform/storage/key-value-storage';
-import type { AppAdapters } from './adapters';
+import type { AppBaseAdapters, DemoMusicAdapters } from './adapters';
 
 export { fakePlaybackEngineLifecycle, type FakePlaybackEngine } from '../../modules/music/infrastructure/demo';
 
 /** The demo set, typed so tests can observe the demo playback session (identity, listeners). */
-export interface DemoAdapters extends AppAdapters {
+export interface DemoAdapters extends AppBaseAdapters, DemoMusicAdapters {
   readonly playbackSession: FakePlaybackEngine;
 }
 
@@ -32,23 +32,22 @@ const DEMO_AUTH_LATENCY_MS = 300;
  * only thing written to browser storage (sessionStorage, no secrets).
  */
 export function createDemoAdapters({ sessionStorage = defaultSessionStorage(), authLatencyMs = DEMO_AUTH_LATENCY_MS }: DemoAdapterOptions = {}): DemoAdapters {
-  return { ...createDemoContentAdapters(), authApi: createDemoAuthApi({ storage: sessionStorage, latencyMs: authLatencyMs }) };
-}
-
-/**
- * The demo content without Auth — Chat, Music, the Feed, Friends Activity and the playback session. The local-API
- * composition (adapters.local-api.ts) pairs it with the real Auth adapter: those modules have no backend yet.
- */
-export function createDemoContentAdapters(): Omit<DemoAdapters, 'authApi'> {
   const playbackSession = createFakePlaybackEngine();
   return {
-    chatApi: createDemoChatApi(),
+    ...createDemoContentAdapters(),
+    authApi: createDemoAuthApi({ storage: sessionStorage, latencyMs: authLatencyMs }),
     musicApi: createDemoMusicApi(),
-    feedApi: createDemoFeed(),
-    friendsApi: createDemoFriendsActivity(),
     playbackSession,
     dispose: () => playbackSession.dispose(),
   };
+}
+
+/**
+ * The demo content of the modules that have no backend yet — Chat, the Feed and Friends Activity. The local-API
+ * composition (adapters.local-api.ts) pairs it with the real Auth and Music adapters.
+ */
+export function createDemoContentAdapters(): Pick<AppBaseAdapters, 'chatApi' | 'feedApi' | 'friendsApi'> {
+  return { chatApi: createDemoChatApi(), feedApi: createDemoFeed(), friendsApi: createDemoFriendsActivity() };
 }
 
 /** `riftroom:`-namespaced sessionStorage; reading `window.sessionStorage` itself can throw (blocked site data). */

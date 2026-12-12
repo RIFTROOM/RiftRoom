@@ -3,6 +3,7 @@
 export type { MusicQueue, QueueItem, QueueItemId } from './domain/queue';
 export type { Track, TrackId } from './domain/track';
 export type { MusicApiPort } from './application/ports/music-api.port';
+export { MusicSignedOutError, type LibraryPage, type LibraryTrack, type MusicLibraryPort } from './application/ports/music-library.port';
 export type { PlaybackSessionPort, PlaybackState, PlaybackStatus } from './application/ports/playback-session.port';
 export type { MusicModuleApi } from './application/music-api';
 export type { MusicState } from './application/state/music-store';

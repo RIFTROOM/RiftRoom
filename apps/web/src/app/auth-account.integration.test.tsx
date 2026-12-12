@@ -135,8 +135,8 @@ describe('account mode (Stage 6.7)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Email підтверджено' })).toBeTruthy();
     expect(screen.getByText('Адресу підтверджено. Ви вже ввійшли в цьому браузері.')).toBeTruthy();
     expect(writes(server)).toEqual([{ method: 'POST', path: AUTH_ROUTES.verifyEmail, body: { token: TOKEN } }]);
-    // Re-read after verify: the last request is the session state.
-    expect(server.requests.at(-1)).toMatchObject({ method: 'GET', path: AUTH_ROUTES.session });
+    // Re-read after verify: the last Auth request is the session state (then the Music library loads for the account).
+    expect(server.requests.findLast(({ path }) => path.startsWith('/api/auth/'))).toMatchObject({ method: 'GET', path: AUTH_ROUTES.session });
     for (const request of server.requests) expect(request.path).not.toContain(TOKEN);
   });
 

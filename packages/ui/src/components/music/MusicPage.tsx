@@ -1,9 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Heart, Minimize2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../../primitives/button';
 import { ScrollArea } from '../../primitives/scroll-area';
 import { Slider } from '../../primitives/slider';
+import { PlayerLibrary, PlayerQueue, PlayerVolume, type MusicPagePlayer } from './MusicPlayerSections';
 import { TrackCover, type MusicTrackItem, type MusicWidgetLabels } from './MusicWidget';
 
 export interface MusicPageLabels extends MusicWidgetLabels {
@@ -38,6 +39,12 @@ export interface MusicPageProps {
   onSeek?: (progress: number) => void;
   /** Leave the page: Music goes back to the context panel (Now Playing). */
   onCollapse?: () => void;
+  /** Instead of "now playing", while the track loads, e.g. "Завантаження…". */
+  statusLabel?: string;
+  /** Why there is no sound — the browser waits for a press, or an error. Announced. */
+  notice?: string;
+  /** The real player and library (Stage 8); absent in the demo. */
+  player?: MusicPagePlayer;
   className?: string;
 }
 
@@ -80,7 +87,8 @@ function Shelf({ title, empty, tracks, note, level = 3 }: { title: string; empty
  * The Music section (D-15, redesign 3/3): a page of the platform, not an enlarged widget. Now playing
  * (artwork, title, artist, like, progress, transport), then "up next" and the library's first shelf
  * ("liked") side by side when there is room, stacked when not — one scroll for the page. Controls
- * without a handler are disabled and named "… — незабаром"; nothing is audible (demo session).
+ * without a handler are disabled and named "… — незабаром" (the demo session has no sound). With `player` the same page
+ * has volume, search, the catalogue and an editable queue. It still makes no sound itself: every control is a callback.
  */
 export function MusicPage({
   labels,
@@ -98,8 +106,13 @@ export function MusicPage({
   onNext,
   onSeek,
   onCollapse,
+  statusLabel,
+  notice,
+  player,
   className,
 }: MusicPageProps) {
+  // While the thumb is dragged it follows the pointer; the seek itself is one, at the end.
+  const [dragged, setDragged] = useState<number | null>(null);
   const titleId = useId();
   const duration = durationLabel ?? track?.durationLabel ?? '–:––';
   const name = (label: string, handler?: () => void) => (handler ? label : `${label} — ${labels.unavailable}`);
@@ -127,12 +140,13 @@ export function MusicPage({
               <div className="flex min-w-0 items-end justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-caption font-medium tracking-eyebrow text-muted-foreground uppercase">
-                    {track ? labels.nowPlaying : labels.nothingPlaying}
+                    {track ? (statusLabel ?? labels.nowPlaying) : labels.nothingPlaying}
                   </p>
                   {track ? (
                     <>
                       <h3 className="mt-2 line-clamp-2 text-headline font-semibold break-words @5xl/music:text-display">{track.title}</h3>
                       <p className="truncate text-lead text-muted-foreground">{track.artist}</p>
+                      {track.attribution && <p className="mt-1 text-meta break-words text-muted-foreground">{track.attribution}</p>}
                     </>
                   ) : (
                     <p className="mt-2 text-body text-muted-foreground">{labels.nothingPlayingHint}</p>
@@ -145,15 +159,27 @@ export function MusicPage({
                 )}
               </div>
 
+              {notice && (
+                <p role="alert" className="max-w-xl rounded-lg bg-surface-2 px-4 py-3 text-body">
+                  {notice}
+                </p>
+              )}
+
               <div className="flex max-w-xl flex-col gap-2">
                 <Slider
                   aria-label={labels.position}
                   aria-valuetext={labels.positionValue(positionLabel, duration)}
-                  value={[track ? progress : 0]}
+                  value={[track ? (dragged ?? progress) : 0]}
                   max={100}
-                  step={0.1}
+                  step={player?.seekStep ?? 0.1}
                   disabled={!track || !onSeek}
-                  onValueChange={([value]) => value !== undefined && onSeek?.(value)}
+                  onValueChange={([value]) => value !== undefined && setDragged(value)}
+                  // Dragged back to where it was: the slider reports no commit, so the pointer's end lets go too.
+                  onLostPointerCapture={() => setDragged(null)}
+                  onValueCommit={([value]) => {
+                    setDragged(null);
+                    if (value !== undefined) onSeek?.(value);
+                  }}
                 />
                 <div aria-hidden="true" className="flex justify-between text-caption text-muted-foreground tabular-nums">
                   <span>{track ? positionLabel : '–:––'}</span>
@@ -161,7 +187,7 @@ export function MusicPage({
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-4 @2xl/music:justify-start">
+              <div className="flex flex-wrap items-center justify-center gap-4 @2xl/music:justify-start">
                 <Button variant="ghost" size="icon" aria-label={name(labels.previous, onPrevious)} title={onPrevious ? undefined : labels.unavailable} disabled={!track || !onPrevious} onClick={onPrevious} className={transport}>
                   <SkipBack aria-hidden="true" strokeWidth={1.5} />
                 </Button>
@@ -176,17 +202,27 @@ export function MusicPage({
                 <Button variant="ghost" size="icon" aria-label={name(labels.next, onNext)} title={onNext ? undefined : labels.unavailable} disabled={!track || !onNext} onClick={onNext} className={transport}>
                   <SkipForward aria-hidden="true" strokeWidth={1.5} />
                 </Button>
+                {player && <PlayerVolume player={player} />}
               </div>
             </div>
           </div>
 
           {/* Up next and the library: two columns divided by a hairline when wide, stacked when narrow. */}
           <div className="grid gap-10 border-t pt-8 @3xl/music:grid-cols-2 @3xl/music:gap-12">
-            <Shelf title={labels.upNext} empty={labels.queueEmpty} tracks={queue} />
-            <div className="flex min-w-0 flex-col gap-4">
-              <h3 className="text-title font-normal">{labels.library}</h3>
-              <Shelf level={4} title={labels.liked} empty={labels.likedEmpty} tracks={likedTracks} note={<p className="text-meta text-muted-foreground">{labels.libraryNote}</p>} />
-            </div>
+            {player ? (
+              <>
+                <PlayerQueue title={labels.upNext} empty={labels.queueEmpty} playLabel={labels.play} queue={queue} player={player} />
+                <PlayerLibrary title={labels.library} likedTitle={labels.liked} playLabel={labels.play} player={player} />
+              </>
+            ) : (
+              <>
+                <Shelf title={labels.upNext} empty={labels.queueEmpty} tracks={queue} />
+                <div className="flex min-w-0 flex-col gap-4">
+                  <h3 className="text-title font-normal">{labels.library}</h3>
+                  <Shelf level={4} title={labels.liked} empty={labels.likedEmpty} tracks={likedTracks} note={<p className="text-meta text-muted-foreground">{labels.libraryNote}</p>} />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </ScrollArea>

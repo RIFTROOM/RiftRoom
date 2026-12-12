@@ -14,6 +14,7 @@ export function MusicMini({ onOpenInStage }: { readonly onOpenInStage: () => voi
       progress={music.progress}
       onPlayPause={music.togglePlayback}
       onOpen={onOpenInStage}
+      notice={music.notice}
     />
   );
 }

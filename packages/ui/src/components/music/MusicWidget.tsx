@@ -14,6 +14,8 @@ export interface MusicTrackItem {
   artist: string;
   coverUrl?: string;
   durationLabel: string;
+  /** The credit line the licence asks to show with the track. */
+  attribution?: string;
 }
 
 export interface MusicWidgetLabels {
@@ -316,6 +318,8 @@ export interface MusicMiniPlayerProps {
   onPlayPause?: () => void;
   /** Opens the Music page. */
   onOpen?: () => void;
+  /** Why there is no sound; shown in place of the artist and announced. */
+  notice?: string;
   className?: string;
 }
 
@@ -324,7 +328,7 @@ export interface MusicMiniPlayerProps {
  * shown): track and play / pause on 44 px touch targets; the track opens the Music page. It drives
  * the same playback session as every other Music view (props only, no engine of its own).
  */
-export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onOpen, className }: MusicMiniPlayerProps) {
+export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0, onPlayPause, onOpen, notice, className }: MusicMiniPlayerProps) {
   return (
     <section aria-label={label} data-slot="music-mini-player" className={cn('relative border-t bg-sidebar px-3 py-1.5', className)}>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border">
@@ -342,7 +346,12 @@ export function MusicMiniPlayer({ label, labels, track, isPlaying, progress = 0,
           <span className="sr-only">{labels.expand}:</span>{' '}
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body font-medium">{track?.title ?? labels.nothingPlaying}</span>{' '}
-            {track && <span className="truncate text-meta text-muted-foreground">{track.artist}</span>}
+            {track && !notice && <span className="truncate text-meta text-muted-foreground">{track.artist}</span>}
+            {notice && (
+              <span role="alert" className="line-clamp-2 text-meta text-muted-foreground">
+                {notice}
+              </span>
+            )}
           </span>
         </button>
         <Button variant="ghost" aria-label={isPlaying ? labels.pause : labels.play} disabled={!track || !onPlayPause} onClick={onPlayPause} className="size-11 shrink-0 p-0">

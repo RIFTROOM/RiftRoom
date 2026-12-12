@@ -17,6 +17,8 @@ export interface NowPlayingProps {
   onToggleLike?: () => void;
   /** Opens the Music page. */
   onOpen?: () => void;
+  /** Why there is no sound — the browser waits for a press, or an error. Announced. */
+  notice?: string;
   className?: string;
 }
 
@@ -26,7 +28,7 @@ export interface NowPlayingProps {
  * queue, no transport row: the full player is the Music page. Presentational: it reads the one
  * playback session through props and owns nothing.
  */
-export function NowPlaying({ labels, track, isPlaying = false, progress = 0, positionLabel = '0:00', durationLabel, liked = false, onPlayPause, onToggleLike, onOpen, className }: NowPlayingProps) {
+export function NowPlaying({ labels, track, isPlaying = false, progress = 0, positionLabel = '0:00', durationLabel, liked = false, onPlayPause, onToggleLike, onOpen, notice, className }: NowPlayingProps) {
   const titleId = useId();
   const duration = durationLabel ?? track?.durationLabel ?? '–:––';
   const value = track ? Math.min(100, Math.max(0, progress)) : 0;
@@ -73,9 +75,15 @@ export function NowPlaying({ labels, track, isPlaying = false, progress = 0, pos
         </Button>
       </div>
 
+      {notice && (
+        <p role="alert" className="text-meta text-muted-foreground">
+          {notice}
+        </p>
+      )}
+
       {track && (
         <div className="flex flex-col gap-1.5">
-          {/* Read-only: seeking is not wired (demo session); the Music page has the full slider. */}
+          {/* Read-only: the Music page has the full slider. */}
           <progress
             aria-label={labels.position}
             aria-valuetext={labels.positionValue(positionLabel, duration)}
