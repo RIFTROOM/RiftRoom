@@ -13,6 +13,7 @@ import { ID_GENERATOR } from '../../../shared/id-generator.js';
 import { SESSION_VALIDATOR, type SessionValidator } from '../../../shared/session-validator.js';
 import { AuthFacadeService } from '../application/facade/auth-facade.service.js';
 import { SESSION_CACHE } from '../application/ports/session-cache.port.js';
+import { SESSION_SOCKETS } from '../application/ports/session-sockets.port.js';
 import { SESSION_REPOSITORY } from '../application/ports/session-repository.port.js';
 import { SESSION_TOKENS } from '../application/ports/session-tokens.port.js';
 import { USER_DIRECTORY } from '../application/ports/user-directory.port.js';
@@ -20,7 +21,7 @@ import { SessionManagementService } from '../application/session-management.serv
 import { SessionsService } from '../application/sessions.service.js';
 import { SessionsController } from '../inbound/http/sessions.controller.js';
 import { CryptoSessionTokens } from '../infrastructure/security/crypto-session-tokens.js';
-import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository } from './fakes.js';
+import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository, RecordingSessionSockets } from './fakes.js';
 
 /*
  * The HTTP contract of session management (Stage 6.6) over the real controller, SessionGuard, SessionValidator
@@ -52,6 +53,7 @@ beforeAll(async () => {
       { provide: USER_DIRECTORY, useValue: users },
       { provide: SESSION_REPOSITORY, useValue: repository },
       { provide: SESSION_CACHE, useValue: cache },
+      { provide: SESSION_SOCKETS, useValue: new RecordingSessionSockets() },
       { provide: SESSION_TOKENS, useValue: new CryptoSessionTokens() },
       { provide: CLOCK, useValue: clock },
       { provide: ID_GENERATOR, useValue: { next: () => randomUUIDv7() } },

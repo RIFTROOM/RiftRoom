@@ -21,6 +21,8 @@ const STAND_IN_PACKAGES = [
   '@nestjs-cls/transactional',
   'ioredis',
   'bullmq',
+  'socket.io',
+  '@socket.io/redis-adapter',
   'nodemailer',
   '@nestjs/common',
   '@riftroom/contracts',
@@ -104,6 +106,14 @@ test('ioredis in application, shared or start-up code is rejected (B7; in applic
 test('the composition root or the health controller importing platform/redis is rejected (B7, explicit activation)', () => {
   assert.deepEqual(rulesFrom(`${API}/app-to-redis.module.ts`), [REDIS_MODULE_RULE]);
   assert.deepEqual(rulesFrom(`${API}/platform/health/to-redis-module.ts`), [REDIS_MODULE_RULE]);
+  // Stage 7.1: platform/realtime gets its Redis connections as a broker from a module's infrastructure, never activates Redis.
+  assert.deepEqual(rulesFrom(`${API}/platform/realtime/to-redis-module.ts`), [REDIS_MODULE_RULE]);
+});
+
+test('Socket.IO and its Redis adapter outside platform and module adapters are rejected (B7, Stage 7.1)', () => {
+  assert.deepEqual(rulesFrom(`${API}/shared/to-socket-io.ts`), [REDIS_CLIENT_RULE]);
+  assert.deepEqual(rulesFrom(`${API}/modules/rooms/application/to-redis-adapter.ts`), [L5, REDIS_CLIENT_RULE].toSorted());
+  assert.deepEqual(rulesFrom(`${API}/platform/realtime/uses-socket-io.ts`), []);
 });
 
 test('platform/redis, a module infrastructure adapter and an inbound job adapter may use Redis / BullMQ (B7)', () => {

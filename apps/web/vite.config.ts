@@ -4,7 +4,8 @@ import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { forbidDemoAdapters } from './tooling/forbid-demo-adapters';
 
-// Dev-only proxy: the browser talks to same-origin /api, Vite forwards it to the local API.
+// Dev-only proxy: the browser talks to same-origin /api and /ws (Socket.IO over WebSocket, Stage 7), Vite forwards
+// both to the local API. The Origin header is passed on unchanged, so the API's allowlist still decides.
 // Follows RIFTROOM_API_PORT (not the generic PORT) so it always matches apps/api.
 const apiProxyTarget =
   process.env.RIFTROOM_API_PROXY_TARGET ?? `http://localhost:${process.env.RIFTROOM_API_PORT ?? '3000'}`;
@@ -20,6 +21,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': { target: apiProxyTarget, changeOrigin: false },
+      '/ws': { target: apiProxyTarget, changeOrigin: false, ws: true },
     },
   },
   test: {

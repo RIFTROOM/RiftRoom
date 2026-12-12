@@ -11,6 +11,7 @@ import { createApiLogger } from '../../../platform/observability/logger.js';
 import { CLOCK } from '../../../shared/clock.js';
 import { ID_GENERATOR } from '../../../shared/id-generator.js';
 import { SESSION_CACHE } from '../application/ports/session-cache.port.js';
+import { SESSION_SOCKETS } from '../application/ports/session-sockets.port.js';
 import { SESSION_REPOSITORY } from '../application/ports/session-repository.port.js';
 import { SESSION_TOKENS } from '../application/ports/session-tokens.port.js';
 import { USER_DIRECTORY } from '../application/ports/user-directory.port.js';
@@ -19,7 +20,7 @@ import { SessionsService } from '../application/sessions.service.js';
 import { SESSION_IDLE_TIMEOUT_MS, SESSION_TOUCH_INTERVAL_MS } from '../domain/session.js';
 import { SessionStateController } from '../inbound/http/session-state.controller.js';
 import { CryptoSessionTokens } from '../infrastructure/security/crypto-session-tokens.js';
-import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository } from './fakes.js';
+import { FakeClock, FakeUserDirectory, InMemorySessionCache, InMemorySessionRepository, RecordingSessionSockets } from './fakes.js';
 
 /*
  * GET /api/auth/session (Stage 6.7) over the real controller, use case, SessionsService.inspect, HTTP layer and error
@@ -48,6 +49,7 @@ beforeAll(async () => {
       { provide: USER_DIRECTORY, useValue: users },
       { provide: SESSION_REPOSITORY, useValue: repository },
       { provide: SESSION_CACHE, useValue: cache },
+      { provide: SESSION_SOCKETS, useValue: new RecordingSessionSockets() },
       { provide: SESSION_TOKENS, useValue: new CryptoSessionTokens() },
       { provide: CLOCK, useValue: clock },
       { provide: ID_GENERATOR, useValue: { next: () => randomUUIDv7() } },

@@ -2,6 +2,7 @@ import { AUTH_ROUTES } from '@riftroom/contracts';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { createFakeRealtimeSocket } from '../platform/realtime/fake-realtime-socket';
 import { createMemoryStorage } from '../platform/storage/key-value-storage';
 import { AppRoot } from './AppRoot';
 import { createLocalApiAdapters } from './composition/adapters.local-api';
@@ -76,7 +77,7 @@ function fakeServer(initial: State) {
 
 function renderAccountApp(path: string, initial: State) {
   const { server, fetch } = fakeServer(initial);
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createLocalApiAdapters({ fetch }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createLocalApiAdapters({ fetch, realtimeSocket: createFakeRealtimeSocket }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
   render(<AppRoot app={app} />);
   const location = () => app.router.state.location;
   return { app, server, location };

@@ -96,6 +96,7 @@ Guard `@RequirePermission('room:moderate')` у inbound-шарі перевіря
 - До каналів `conversation:{id}` і `room:{id}` сокет приєднує **лише сервер** після перевірки членства. При втраті членства (вигнали, вийшов, заблокували) сервер виводить сокети користувача з каналу.
 - Кожна вхідна подія: Zod-валідація → перевірка прав (та сама політика, що й у REST) → rate limit (на сокет, на користувача, на кімнату).
 - `maxHttpBufferSize` — 64 КБ; лише транспорт `websocket`.
+- **Stage 7** ([REALTIME.md](implementation/REALTIME.md)): Origin перевіряється до upgrade (`allowRequest`, точний збіг з `RIFTROOM_ALLOWED_ORIGINS`, без Origin — відмова); cookie → `SessionValidator`; ліміт з'єднань на акаунт (Redis, усі інстанси); token bucket команд на сокет; кожна завершена сесія (logout, завершення з іншого пристрою, «всі інші», скидання пароля) отримує `session.ended` і від'єднується на всіх інстансах, reconnect проходить handshake заново; періодична повторна перевірка сесій як запасний механізм. У логах — лише назви подій і коди, без cookie, токенів, адрес. Presence до Stage 9 не залишає сервер (аудиторія — «нікому»).
 - Сервер не довіряє клієнтському часу: час кімнати — Redis `TIME`.
 - Команди кімнат ідемпотентні або захищені версіями (`expectedVersion`, `expectedQueueRevision`) — [ADR-0004](decisions/0004-playback-architecture.md).
 

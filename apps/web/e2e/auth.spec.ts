@@ -228,11 +228,15 @@ test.describe('Auth (demo session)', () => {
     await expect(page).toHaveTitle(/Сторінку не знайдено/);
   });
 
-  test('returnTo is sanitised: an outside address lands on Home, never off-site', async ({ page }) => {
+  test('returnTo is sanitised: an outside address lands on Home, never off-site', async ({ page, baseURL }) => {
+    // Home of the app under test, exactly: its own origin (whatever port the config serves it on), path `/`, no query
+    // or fragment. A string `toHaveURL` is an exact match, as strict as the anchored pattern it replaces.
+    expect(baseURL, 'the Playwright baseURL').toBeDefined();
+    const home = new URL('/', baseURL).href;
     for (const returnTo of ['//evil.example/x', 'https://evil.example', '/\\evil.example', '/login']) {
       await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       await signInWithDemo(page);
-      await expect(page).toHaveURL(/^http:\/\/localhost:4173\/$/);
+      await expect(page).toHaveURL(home);
       await waitForWorkspace(page, '/');
       await page.evaluate(() => sessionStorage.clear());
     }
