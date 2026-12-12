@@ -299,7 +299,7 @@ Stage 8, only together with the auth opt-in above; the demo stays silent and unc
 - **Import:** `npm run music:import --workspace @riftroom/api -- [--check] <manifest.json>`, after `npm run build --workspace @riftroom/api`. Every track needs its origin, licence, basis and a person's approval; being AI-generated is an origin, not a permission. `--withdraw <id>` takes a track out at once.
 - **API:** `/api/music/tracks` (search), `/tracks/:id/playback`, `/tracks/:id/audio` (HTTP Range), `/liked` — all behind the session; likes belong to one account.
 - **Web:** one `PlaybackEngine` and one `<audio>` element per tab, outside React (rules F6 / F8): moving Music or navigating never interrupts or restarts the sound. Nothing starts without a press.
-- **Tests:** `apps/api/test/containers/music.int.test.ts`; `apps/web/e2e-real/playback-real.spec.ts` plays real audio in Chrome (needs `RIFTROOM_E2E_MUSIC=1` and the imported fixtures).
+- **Tests:** `apps/api/test/containers/music.int.test.ts`; `apps/web/e2e-real/playback-real.spec.ts` plays real audio in Chrome (needs `RIFTROOM_E2E_MUSIC=1` and the imported fixtures). CI runs it in `.github/workflows/web-auth-e2e.yml` with fixtures synthesised and imported into a temporary directory of the runner.
 
 ### HTTP layer
 

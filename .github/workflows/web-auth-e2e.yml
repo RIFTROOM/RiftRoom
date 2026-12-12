@@ -5,6 +5,8 @@ name: Web auth E2E (real API)
 # Vite proxy to the real API process (RIFTROOM_AUTH_HTTP=enabled, development cookie over http://localhost), PostgreSQL
 # and Redis, and mail to the local Mailpit only (no external SMTP, no real addresses). A fresh, throw-away compose
 # project (the services of infrastructure/docker/compose.dev.yml, the pinned images) is removed at the end.
+# Stage 8: real playback too — the API serves tones this run synthesises itself (music:fixtures) and imports into a
+# temporary directory of the runner; no other audio is used, and nothing is uploaded.
 # Synthetic users of this run only. No `branches` filter on pull_request, so stacked PRs are covered too.
 on:
   pull_request:
@@ -62,6 +64,8 @@ jobs:
       RIFTROOM_API_PORT: '3200'
       RIFTROOM_E2E_WEB_PORT: '5174'
       RIFTROOM_E2E_MAILPIT_URL: http://127.0.0.1:8025
+      # playback-real.spec.ts skips itself without it (a local stack may have no audio); here it must run.
+      RIFTROOM_E2E_MUSIC: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,6 +124,19 @@ jobs:
           grep -q 'RIFTROOM_AUTH_HTTP' "$RUNNER_TEMP/api-production.log"
           ! curl --silent --max-time 1 http://127.0.0.1:3201/api/health
 
+      - name: Synthesise the audio fixtures and import them into a temporary library (npm run music:fixtures, music:import)
+        run: |
+          incoming="$RUNNER_TEMP/music/incoming"
+          # Also for the API and Playwright below (one test withdraws a track with the import command).
+          export RIFTROOM_MUSIC_STORAGE_DIR="$RUNNER_TEMP/music/library"
+          echo "RIFTROOM_MUSIC_STORAGE_DIR=$RIFTROOM_MUSIC_STORAGE_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$incoming"
+          npm run music:fixtures --workspace @riftroom/api -- "$incoming"
+          jq -e '(.tracks | length) == 6 and ([.tracks[].origin.kind == "synthesized"] | all)' "$incoming/manifest.json"
+          npm run music:import --workspace @riftroom/api -- --check "$incoming/manifest.json"
+          npm run music:import --workspace @riftroom/api -- "$incoming/manifest.json" 2>&1 | tee "$RUNNER_TEMP/music-import.log"
+          test "$(grep -c '^created: fixture-' "$RUNNER_TEMP/music-import.log")" -eq 6
+
       - name: Start the API with the auth opt-in (local Mailpit, development cookie, the web origin allowlisted)
         env:
           RIFTROOM_AUTH_HTTP: enabled
@@ -141,8 +158,10 @@ jobs:
           grep -qi '^cache-control: no-store' "$RUNNER_TEMP/session.headers"
           ! grep -qi '^set-cookie' "$RUNNER_TEMP/session.headers"
 
-      - name: Playwright — register, verify by link, restore / guards, sessions, logout, reset (npm run test:e2e:real)
-        run: npm run test:e2e:real --workspace @riftroom/web
+      - name: Playwright — register, verify by link, restore / guards, sessions, logout, reset; realtime; real playback (npm run test:e2e:real)
+        run: |
+          npm run test:e2e:real --workspace @riftroom/web 2>&1 | tee "$RUNNER_TEMP/playwright.log"
+          if grep -qE '[0-9]+ (skipped|did not run)' "$RUNNER_TEMP/playwright.log"; then echo "some tests did not run"; exit 1; fi
 
       - name: Mailpit received only this run's synthetic mail (riftroom.test)
         run: |
@@ -157,6 +176,7 @@ jobs:
           timeout 15 tail --pid="$API_PID" -f /dev/null || true
           ! kill -0 "$API_PID" 2>/dev/null
           test -s "$RUNNER_TEMP/api.log"
+          if grep -qE 'rift playback|pb-[a-z0-9]+@riftroom\.test' "$RUNNER_TEMP/api.log"; then echo "the API log holds playback test credentials"; exit 1; fi
           ! grep -qF "$DB_PASSWORD_FOR_LOG_CHECK" "$RUNNER_TEMP/api.log"
           ! grep -q 'rift e2e' "$RUNNER_TEMP/api.log"
           ! grep -qi 'token=' "$RUNNER_TEMP/api.log"

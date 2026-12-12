@@ -182,6 +182,11 @@ Spec пропускається без `RIFTROOM_E2E_MUSIC=1`. Йому потр
 RIFTROOM_E2E_MUSIC=1 npm run test:e2e:real --workspace @riftroom/web
 ```
 
+**CI** (нових jobs і тригерів немає):
+
+- `database.yml` — сьома міграція `20261212100000_music_catalog`, чотири таблиці `music` і три її FK з правилами видалення; чистий старт, повторний deploy і відсутність drift, як раніше.
+- `web-auth-e2e.yml` — синтезує фікстури командою `music:fixtures`, імпортує їх командою `music:import` у тимчасову теку раннера й запускає `playback-real.spec.ts` разом з auth і realtime. Пропущений тест робить job червоним.
+
 Емуляція «офлайн» у Chromium дає вже початому завантаженню медіа дійти до кінця, тому обрив моделюється відмовою запитів (`page.route`).
 
 **Перевірено вручну (2026-12-12):** тип і тривалість WAV, FLAC, M4A (`afconvert`) та MP3 на справжніх файлах проти `afinfo`.
@@ -190,9 +195,6 @@ RIFTROOM_E2E_MUSIC=1 npm run test:e2e:real --workspace @riftroom/web
 
 ## 9. Обмеження й наступні кроки
 
-- **CI** не змінювався (рішення власника):
-  - `.github/workflows/database.yml` очікує рівно 6 міграцій, а їх тепер 7, — без правки цей workflow впаде;
-  - `web-auth-e2e.yml` пропустить `playback-real.spec.ts`, доки стек не матиме фікстур і `RIFTROOM_E2E_MUSIC=1`.
 - Черга й гучність не переживають reload. Дві вкладки можуть грати одночасно.
 - Обкладинок, плейлистів і Media Session (назва треку на медіаклавішах) немає.
 - Пошук — по нормалізованому тексту в PostgreSQL; для великого каталогу знадобиться індекс (trigram або FTS).
