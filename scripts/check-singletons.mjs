@@ -1,6 +1,7 @@
 // Rule F6 (PROJECT_STRUCTURE §3.2, ARCHITECTURE §6): objects that must exist once per tab are created only where the
 // composition decides it, so no screen, widget or module can open a second realtime connection or a second engine.
-// A call search over apps/web/src (definitions, type positions and imports do not count; tests may create their own).
+// Rule F8 (PROJECT_STRUCTURE §3.3): the same for the audio element.
+// A call search over apps/web/src and packages/ui/src (definitions, type positions and imports do not count; tests may create their own).
 // Usage: node scripts/check-singletons.mjs [rootDir]
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -15,6 +16,10 @@ export const SINGLETONS = Object.freeze({
   createPlaybackEngine: ['apps/web/src/modules/playback/playback.module.ts'],
 });
 
+/** Rule F8: the tab's audio element is created by the playback drivers alone — a second one would be a second sound. */
+export const AUDIO_ELEMENT_PLACE = 'apps/web/src/modules/playback/infrastructure/drivers/';
+const AUDIO_ELEMENT = /\bnew\s+(?:(?:window|globalThis|self)\s*\.\s*)?Audio\s*\(|\bcreateElement(?:NS)?\s*\([^)]*['"`](?:audio|video)['"`]|<(?:audio|video)[\s/>]/;
+
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs)$/;
 const TEST = /(^|\/)(tests?|__tests__)\/|\.test\.[cm]?[jt]sx?$|(^|\/)fake-[^/]*$/;
 
@@ -27,28 +32,33 @@ function* files(dir) {
   }
 }
 
+const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+
 /** Code without comments and string contents (so a mention in a comment or a message is not a call). */
 function codeOf(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/(^|[^:\\])\/\/.*$/gm, '$1')
-    .replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+  return withoutComments(text).replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
 }
 
 /** Returns human-readable problems; an empty list means every singleton is created only where allowed. */
 export function checkSingletons(rootDir) {
   const problems = [];
   const webSrc = join(rootDir, 'apps', 'web', 'src');
-  let paths;
-  try {
-    paths = [...files(webSrc)];
-  } catch {
-    return problems;
-  }
-  for (const path of paths) {
+  const listed = (directory) => {
+    try {
+      return [...files(directory)];
+    } catch {
+      return [];
+    }
+  };
+  // The widgets of @riftroom/ui are presentational: they create no factories, and no sound either (F8).
+  for (const path of [...listed(webSrc), ...listed(join(rootDir, 'packages', 'ui', 'src'))]) {
     const file = relative(rootDir, path).split(sep).join('/');
     if (TEST.test(file)) continue;
-    const code = codeOf(readFileSync(path, 'utf8'));
+    const text = readFileSync(path, 'utf8');
+    if (!file.startsWith(AUDIO_ELEMENT_PLACE) && AUDIO_ELEMENT.test(withoutComments(text))) {
+      problems.push(`${file}: an audio / video element may be created only in ${AUDIO_ELEMENT_PLACE} (rule F8)`);
+    }
+    const code = codeOf(text);
     for (const [factory, allowed] of Object.entries(SINGLETONS)) {
       // A call: the name followed by `(`, not preceded by `function `, `.` (a method of something else) or a letter.
       const calls = [...code.matchAll(new RegExp(`(?<![\\w$.])(?<!function\\s+)${factory}\\s*\\(`, 'g'))];
