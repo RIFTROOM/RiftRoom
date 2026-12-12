@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createPlaybackEngine, SecondPlaybackEngineError } from '../application/playback-engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPlaybackEngine, SecondPlaybackEngineError, STALL_MS } from '../application/playback-engine';
 import { createFakeDriver, createFakeResolver, flush } from './fake-driver';
 
 function setup() {
@@ -16,6 +16,8 @@ function setup() {
   };
   return { engine, fake, errors, asked, create, playing, state: engine.getState };
 }
+
+const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 describe('PlaybackEngine', () => {
   it('creates nothing until something is loaded', () => {
@@ -172,6 +174,62 @@ describe('PlaybackEngine', () => {
       expect(state()).toMatchObject({ phase: 'error', error: apiCode });
       errors.clear();
     }
+  });
+
+  describe('no sound for long', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => void vi.useRealTimers());
+    const stalled = async () => {
+      const all = setup();
+      all.engine.load('a', { autoplay: true });
+      await tick(0);
+      void all.fake.loaded();
+      await tick(0);
+      all.fake.emit('started');
+      all.fake.at(12_000);
+      all.fake.emit('waiting');
+      all.fake.take();
+      all.asked.length = 0;
+      return all;
+    };
+
+    it('the API is gone: an error with the position kept, the driver let go; play loads again from there', async () => {
+      const { engine, fake, errors, state } = await stalled();
+      errors.set('a', 'network');
+      await tick(STALL_MS - 1);
+      expect(state().phase).toBe('buffering');
+      await tick(1);
+      expect(state()).toMatchObject({ phase: 'error', error: 'network', wantsPlay: false, positionMs: 12_000 });
+      expect(fake.take()).toEqual(['unload']);
+      await tick(STALL_MS * 3);
+      expect(fake.take()).toEqual([]); // nothing by itself
+      errors.clear();
+      engine.play();
+      await tick(0);
+      expect(fake.take()).toEqual(['unload', 'load /audio/a 12000']);
+    });
+
+    it('the API answers: a slow line is waited for, and asked again', async () => {
+      const { fake, asked, errors, state } = await stalled();
+      await tick(STALL_MS);
+      await tick(STALL_MS);
+      expect(asked).toEqual(['a', 'a']);
+      expect(state().phase).toBe('buffering');
+      expect(fake.take()).toEqual([]);
+      errors.set('a', 'unavailable');
+      await tick(STALL_MS);
+      expect(state()).toMatchObject({ phase: 'error', error: 'unavailable' });
+    });
+
+    it('the sound came back, was paused or disposed in time: nobody is asked', async () => {
+      for (const act of [({ fake }) => fake.emit('started'), ({ engine }) => engine.pause(), ({ engine }) => engine.dispose()] as ((all: ReturnType<typeof setup>) => void)[]) {
+        const all = await stalled();
+        act(all);
+        await tick(STALL_MS * 2);
+        expect(all.asked).toEqual([]);
+        expect(all.state().phase).not.toBe('error');
+      }
+    });
   });
 
   it('the resolver refuses, or no driver knows the provider', async () => {

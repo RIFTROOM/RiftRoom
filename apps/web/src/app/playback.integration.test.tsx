@@ -123,6 +123,16 @@ describe('real playback in the app', () => {
     app.dispose();
   });
 
+  it('the session ended on the server: the next track finds out, and the tab becomes a guest', async () => {
+    const { app, server, user } = await setup();
+    const list = await screen.findByRole('list', { name: 'Треки' });
+    server.signedIn = false;
+    await user.click(within(list).getByRole('button', { name: /^Відтворити: Дрон/ }));
+    expect(await within(stage()).findByText(/Увійдіть в акаунт/)).toBeTruthy();
+    expect(play).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
   it('signing out stops the sound and empties the library; a guest sees how to get one', async () => {
     const { app, server, user } = await setup();
     await start(user, 'Дрон');

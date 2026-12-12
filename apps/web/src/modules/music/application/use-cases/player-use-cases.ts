@@ -44,8 +44,13 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
     });
 
   let shownQueue = controls.getState().queue;
+  let shownError = controls.getState().error;
   const offControls = controls.subscribe(() => {
-    const { queue } = controls.getState();
+    const { queue, error } = controls.getState();
+    if (error !== shownError) {
+      shownError = error;
+      if (error === 'signed-out') onSignedOut?.();
+    }
     if (queue === shownQueue) return;
     shownQueue = queue;
     const items = queue.items.flatMap(({ id, trackId }) => {

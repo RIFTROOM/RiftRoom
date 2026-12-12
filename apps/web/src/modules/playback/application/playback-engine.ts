@@ -42,6 +42,9 @@ export class SecondPlaybackEngineError extends Error {
   }
 }
 
+/** So long without sound, the API is asked whether it is still there. */
+export const STALL_MS = 8_000;
+
 let liveSingletons = 0;
 let sequence = 0;
 
@@ -64,6 +67,30 @@ export function createPlaybackEngine({ drivers: factories, resolver, singleton =
   let unsubscribeDriver: (() => void) | null = null;
   let request = new AbortController();
   let disposed = false;
+  let stall: ReturnType<typeof setTimeout> | undefined;
+
+  // A browser that loses the connection in the middle of a track may retry for minutes without an `error` (Chrome does).
+  const offStall = store.subscribe((now, before) => {
+    if (now.phase === before.phase && now.trackId === before.trackId) return;
+    clearTimeout(stall);
+    stall = now.phase === 'buffering' ? setTimeout(() => void checkStall(request), STALL_MS) : undefined;
+  });
+
+  /** A slow line goes on waiting; a lost one is an error the user can see, and its late data may not start the sound. */
+  async function checkStall(of: AbortController): Promise<void> {
+    const mine = stall;
+    const { trackId } = store.getState();
+    const stillWaiting = () => stall === mine && of === request && !of.signal.aborted && !disposed;
+    if (trackId === null) return;
+    try {
+      await resolver.resolve(trackId, { signal: of.signal });
+      if (stillWaiting()) stall = setTimeout(() => void checkStall(of), STALL_MS);
+    } catch (reason) {
+      if (!stillWaiting()) return;
+      driver?.unload();
+      dispatch({ type: 'failed', error: errorCodeOf(reason) });
+    }
+  }
 
   function dispatch(event: PlaybackEvent, change: Partial<Omit<EngineState, keyof PlaybackMachine>> = {}): void {
     const state = store.getState();
@@ -196,6 +223,8 @@ export function createPlaybackEngine({ drivers: factories, resolver, singleton =
       disposed = true;
       if (singleton) liveSingletons -= 1;
       request.abort();
+      clearTimeout(stall);
+      offStall();
       unsubscribeDriver?.();
       endedListeners.clear();
       drivers.dispose();
