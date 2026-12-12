@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Heart, ListPlus, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Heart, ListPlus, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
@@ -69,15 +69,42 @@ export interface MusicPagePlayer {
 
 const rowButton = 'size-11 shrink-0 text-muted-foreground @xl/music:size-9';
 
-function Row({ track, playLabel, onPlay, children, entry }: { track: MusicTrackItem; playLabel: string; onPlay: () => void; children: ReactNode; entry?: string }) {
+/** The track the player has now, marked in the library: on a phone "now playing" is far above the pressed row. */
+export interface CurrentTrack {
+  readonly id: string;
+  readonly isPlaying: boolean;
+  /** Said after the row's name while it plays. */
+  readonly playingLabel: string;
+}
+
+interface RowProps {
+  track: MusicTrackItem;
+  playLabel: string;
+  onPlay: () => void;
+  children: ReactNode;
+  entry?: string;
+  current?: CurrentTrack | null;
+}
+
+function Row({ track, playLabel, onPlay, children, entry, current }: RowProps) {
+  const active = current?.id === track.id;
+  const playing = active && current.isPlaying;
   return (
     <li data-entry={entry} className="flex min-w-0 items-center gap-1 py-1">
       <button
         type="button"
         onClick={onPlay}
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md py-1 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring"
+        aria-current={active || undefined}
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md py-1 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-surface-2"
       >
-        <TrackCover track={track} className="size-10 rounded-md" />
+        <span className="relative shrink-0">
+          <TrackCover track={track} className="size-10 rounded-md" />
+          {active && (
+            <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-md bg-background/60 [&_svg]:size-4">
+              {playing ? <Volume2 strokeWidth={1.5} /> : <Play fill="currentColor" strokeWidth={0} />}
+            </span>
+          )}
+        </span>
         {/* The name is the action plus the visible text, so voice control matches what is seen (WCAG 2.5.3). */}
         <span className="sr-only">{playLabel}:</span>{' '}
         <span className="flex min-w-0 flex-1 flex-col">
@@ -85,6 +112,7 @@ function Row({ track, playLabel, onPlay, children, entry }: { track: MusicTrackI
           <span className="truncate text-meta text-muted-foreground">{track.artist}</span>
         </span>{' '}
         <span className="shrink-0 text-caption text-muted-foreground tabular-nums">{track.durationLabel}</span>
+        {playing && <span className="sr-only"> {current.playingLabel}</span>}
       </button>
       {children}
     </li>
@@ -167,7 +195,7 @@ export function PlayerQueue({ title, empty, playLabel, queue, player }: { title:
   );
 }
 
-function LibraryShelf({ title, list, playLabel, player }: { title: string; list: MusicLibraryList; playLabel: string; player: MusicPagePlayer }) {
+function LibraryShelf({ title, list, playLabel, player, current }: { title: string; list: MusicLibraryList; playLabel: string; player: MusicPagePlayer; current: CurrentTrack | null }) {
   const headingId = useId();
   const { labels } = player;
   return (
@@ -178,7 +206,7 @@ function LibraryShelf({ title, list, playLabel, player }: { title: string; list:
       {list.tracks.length > 0 && (
         <ul aria-labelledby={headingId} className="flex flex-col divide-y divide-border">
           {list.tracks.map((track) => (
-            <Row key={track.id} track={track} playLabel={playLabel} onPlay={() => player.onPlayTrack(track.id)}>
+            <Row key={track.id} track={track} playLabel={playLabel} current={current} onPlay={() => player.onPlayTrack(track.id)}>
               <div className="flex shrink-0 items-center">
                 <Button variant="ghost" size="icon" aria-label={labels.likeTrack(track.title)} aria-pressed={track.liked} onClick={() => player.onLikeTrack(track.id)} className={cn(rowButton, 'aria-pressed:text-foreground')}>
                   <Heart aria-hidden="true" strokeWidth={1.5} fill={track.liked ? 'currentColor' : 'none'} />
@@ -211,7 +239,7 @@ function LibraryShelf({ title, list, playLabel, player }: { title: string; list:
 }
 
 /** Search over the catalogue and "liked" (MUS-1, MUS-4). */
-export function PlayerLibrary({ title, likedTitle, playLabel, player }: { title: string; likedTitle: string; playLabel: string; player: MusicPagePlayer }) {
+export function PlayerLibrary({ title, likedTitle, playLabel, player, current }: { title: string; likedTitle: string; playLabel: string; player: MusicPagePlayer; current: CurrentTrack | null }) {
   const searchId = useId();
   if (player.locked) {
     return (
@@ -235,8 +263,8 @@ export function PlayerLibrary({ title, likedTitle, playLabel, player }: { title:
           </p>
         )}
       </div>
-      <LibraryShelf title={player.labels.catalogue} list={player.results} playLabel={playLabel} player={player} />
-      <LibraryShelf title={likedTitle} list={player.liked} playLabel={playLabel} player={player} />
+      <LibraryShelf title={player.labels.catalogue} list={player.results} playLabel={playLabel} player={player} current={current} />
+      <LibraryShelf title={likedTitle} list={player.liked} playLabel={playLabel} player={player} current={current} />
     </div>
   );
 }

@@ -141,6 +141,7 @@ async function openMusic(page: Page): Promise<void> {
 async function play(page: Page, title: string): Promise<void> {
   await playRow(page, title).click();
   await expect(now(page).getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
+  await expect(playRow(page, title), 'the row says it is the current track').toHaveAttribute('aria-current', 'true');
   await expect.poll(() => currentTime(page), { message: `${title} is playing` }).toBeGreaterThan(0.2);
 }
 

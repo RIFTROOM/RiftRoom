@@ -218,7 +218,7 @@ export function MusicPage({
             {player ? (
               <>
                 <PlayerQueue title={labels.upNext} empty={labels.queueEmpty} playLabel={labels.play} queue={queue} player={player} />
-                <PlayerLibrary title={labels.library} likedTitle={labels.liked} playLabel={labels.play} player={player} />
+                <PlayerLibrary title={labels.library} likedTitle={labels.liked} playLabel={labels.play} player={player} current={track && { id: track.id, isPlaying, playingLabel: labels.nowPlaying }} />
               </>
             ) : (
               <>
