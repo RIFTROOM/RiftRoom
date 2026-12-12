@@ -115,7 +115,9 @@ export function MusicPage({
   const [dragged, setDragged] = useState<number | null>(null);
   const titleId = useId();
   const duration = durationLabel ?? track?.durationLabel ?? '–:––';
-  const name = (label: string, handler?: () => void) => (handler ? label : `${label} — ${labels.unavailable}`);
+  // In the real player a disabled button means "nothing there", not "coming soon".
+  const soon = (handler?: () => void) => (handler || player ? undefined : labels.unavailable);
+  const name = (label: string, handler?: () => void) => (soon(handler) ? `${label} — ${labels.unavailable}` : label);
   const transport = 'size-11 text-foreground disabled:text-subtle-foreground';
 
   return (
@@ -132,7 +134,8 @@ export function MusicPage({
       </div>
 
       <ScrollArea className="min-h-0 flex-1 border-t">
-        <div aria-label={labels.page} className="flex flex-col gap-10 pt-6 pb-8">
+        <div aria-label={labels.page} className={cn('flex flex-col gap-10 pt-6 pb-8', player && 'pr-4')}>
+          {/* `pr-4`: the library makes the page scroll, and the scrollbar lies over the content. */}
           {/* Now playing: artwork beside the details when there is room, above them when not. */}
           <div data-slot="music-now" className="flex flex-col gap-6 @2xl/music:flex-row @2xl/music:items-end @2xl/music:gap-10">
             <TrackCover track={track} className="aspect-square w-full max-w-[min(18rem,32dvh)] self-center @2xl/music:w-64 @2xl/music:self-auto @5xl/music:w-80 @5xl/music:max-w-80" />
@@ -188,7 +191,7 @@ export function MusicPage({
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-4 @2xl/music:justify-start">
-                <Button variant="ghost" size="icon" aria-label={name(labels.previous, onPrevious)} title={onPrevious ? undefined : labels.unavailable} disabled={!track || !onPrevious} onClick={onPrevious} className={transport}>
+                <Button variant="ghost" size="icon" aria-label={name(labels.previous, onPrevious)} title={soon(onPrevious)} disabled={!track || !onPrevious} onClick={onPrevious} className={transport}>
                   <SkipBack aria-hidden="true" strokeWidth={1.5} />
                 </Button>
                 <Button
@@ -199,7 +202,7 @@ export function MusicPage({
                 >
                   {isPlaying ? <Pause aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />}
                 </Button>
-                <Button variant="ghost" size="icon" aria-label={name(labels.next, onNext)} title={onNext ? undefined : labels.unavailable} disabled={!track || !onNext} onClick={onNext} className={transport}>
+                <Button variant="ghost" size="icon" aria-label={name(labels.next, onNext)} title={soon(onNext)} disabled={!track || !onNext} onClick={onNext} className={transport}>
                   <SkipForward aria-hidden="true" strokeWidth={1.5} />
                 </Button>
                 {player && <PlayerVolume player={player} />}

@@ -19,6 +19,20 @@ function setup() {
 
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
+const stalled = async () => {
+  const all = setup();
+  all.engine.load('a', { autoplay: true });
+  await tick(0);
+  void all.fake.loaded();
+  await tick(0);
+  all.fake.emit('started');
+  all.fake.at(12_000);
+  all.fake.emit('waiting');
+  all.fake.take();
+  all.asked.length = 0;
+  return all;
+};
+
 describe('PlaybackEngine', () => {
   it('creates nothing until something is loaded', () => {
     const { engine, create, state } = setup();
@@ -179,19 +193,6 @@ describe('PlaybackEngine', () => {
   describe('no sound for long', () => {
     beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
     afterEach(() => void vi.useRealTimers());
-    const stalled = async () => {
-      const all = setup();
-      all.engine.load('a', { autoplay: true });
-      await tick(0);
-      void all.fake.loaded();
-      await tick(0);
-      all.fake.emit('started');
-      all.fake.at(12_000);
-      all.fake.emit('waiting');
-      all.fake.take();
-      all.asked.length = 0;
-      return all;
-    };
 
     it('the API is gone: an error with the position kept, the driver let go; play loads again from there', async () => {
       const { engine, fake, errors, state } = await stalled();

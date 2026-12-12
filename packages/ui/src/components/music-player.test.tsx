@@ -61,7 +61,8 @@ describe('MusicPage with a real player (Stage 8)', () => {
     expect(props.onQueueTrack).toHaveBeenCalledWith('b');
     await user.click(screen.getByRole('button', { name: 'Показати ще' }));
     expect(props.results.onMore).toHaveBeenCalledOnce();
-    // Nothing of the demo's "soon" note.
+    // Nothing of the demo's "soon": no note, and "next" without a next track is only disabled.
+    expect((screen.getByRole('button', { name: 'Наступний трек' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText('Плейлисти — незабаром')).toBeNull();
   });
 
