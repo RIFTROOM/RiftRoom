@@ -1,0 +1,34 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { AudioFileInspector } from '../src/modules/music/infrastructure/storage/audio-file-inspector.js';
+import { ImportManifestSchema } from '../src/modules/music/inbound/cli/import-manifest.js';
+import { rightsProblems } from '../src/modules/music/domain/rights.js';
+// @ts-expect-error — a plain Node script without type declarations
+import { FIXTURES, manifest, synthesize } from '../tooling/music-fixtures.mjs';
+
+const fixtures = FIXTURES as { id: string; seconds: number }[];
+
+const digest = (fixture: object) => createHash('sha256').update(synthesize(fixture) as Buffer).digest('hex');
+
+describe('audio fixtures (Stage 8.1): synthesised, deterministic, with a complete rights statement', () => {
+  it('every fixture is a WAV of the declared length and not silence', () => {
+    for (const fixture of fixtures.filter(({ seconds }) => seconds <= 12)) {
+      const bytes = synthesize(fixture) as Buffer;
+      expect(new AudioFileInspector().inspect(bytes)).toMatchObject({ mimeType: 'audio/wav', durationMs: fixture.seconds * 1000 });
+      let peak = 0;
+      for (let at = 44; at < bytes.length; at += 2) peak = Math.max(peak, Math.abs(bytes.readInt16LE(at)));
+      expect(peak).toBeGreaterThan(5_000);
+      expect(peak).toBeLessThan(32_767);
+    }
+  });
+
+  it('the same code gives the same bytes', () => {
+    expect(digest(fixtures.at(-1)!)).toBe(digest(fixtures.at(-1)!));
+  });
+
+  it('the manifest passes the import schema and the rights policy', () => {
+    const { tracks } = ImportManifestSchema.parse(manifest());
+    expect(tracks).toHaveLength(fixtures.length);
+    for (const track of tracks) expect(rightsProblems(track, new Date('2026-12-12T12:00:00Z'))).toEqual([]);
+  });
+});

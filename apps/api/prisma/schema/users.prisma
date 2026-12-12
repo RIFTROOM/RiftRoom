@@ -73,6 +73,8 @@ model User {
   fk_auth_credential   Credential?
   fk_auth_sessions     Session[]
   fk_auth_email_tokens EmailToken[]
+  /// Back-relation of the music foreign key (music.prisma) — never navigated (B6).
+  fk_music_likes       TrackLike[]
 
   @@map("users")
   @@schema("users")

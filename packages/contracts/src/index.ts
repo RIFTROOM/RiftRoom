@@ -79,3 +79,27 @@ export type {
   SessionEndedEvent,
   TimePingResponse,
 } from './realtime.js';
+export {
+  MUSIC_DEFAULT_PAGE,
+  MUSIC_MAX_OFFSET,
+  MUSIC_PAGE_LIMIT,
+  MUSIC_QUERY_MAX_LENGTH,
+  MUSIC_ROUTES,
+  PlaybackDescriptorSchema,
+  ProviderCapabilitiesSchema,
+  ProviderIdSchema,
+  SetLikeRequestSchema,
+  TrackIdSchema,
+  TrackListQuerySchema,
+  TrackListResponseSchema,
+  TrackSchema,
+} from './music.js';
+export type {
+  PlaybackDescriptor,
+  ProviderCapabilities,
+  ProviderId,
+  SetLikeRequest,
+  TrackDto,
+  TrackListQuery,
+  TrackListResponse,
+} from './music.js';

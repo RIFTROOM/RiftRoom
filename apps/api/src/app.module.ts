@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import type { Logger } from 'pino';
 import { AuthHttpModule, AuthRealtimeModule } from './modules/auth/index.js';
+import { MusicHttpModule } from './modules/music/index.js';
 import { PresenceModule } from './modules/presence/index.js';
 import { HealthModule } from './platform/health/health.module.js';
 import { EventLogModule } from './platform/observability/event-log.module.js';
@@ -28,6 +29,9 @@ export interface AppModuleOptions {
  *
  * The realtime endpoint `/ws` (Stage 7) comes with the same opt-in: it authenticates sockets with the auth module's
  * sessions and runs on Redis, and with it presence (Stage 7.4). Disabled, nothing of Socket.IO or presence is created.
+ *
+ * The music endpoints (Stage 8) come with it too: the catalogue is private to signed-in accounts. Their session check is
+ * the auth module's, passed in because `music` itself depends on no other module (ARCHITECTURE §5.3).
  */
 @Module({
   imports: [HealthModule],
@@ -35,6 +39,6 @@ export interface AppModuleOptions {
 export class AppModule {
   static forRoot({ logger, authHttp, allowedOrigins = [], realtimeLimits }: AppModuleOptions): DynamicModule {
     const realtime = RealtimeModule.forRoot({ imports: [AuthRealtimeModule], allowedOrigins, ...(realtimeLimits ? { limits: realtimeLimits } : {}) });
-    return { module: AppModule, imports: [EventLogModule.forRoot(logger), ...(authHttp ? [AuthHttpModule, realtime, PresenceModule] : [])] };
+    return { module: AppModule, imports: [EventLogModule.forRoot(logger), ...(authHttp ? [AuthHttpModule, realtime, PresenceModule, MusicHttpModule.forRoot({ imports: [AuthHttpModule] })] : [])] };
   }
 }
