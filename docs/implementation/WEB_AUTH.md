@@ -84,7 +84,7 @@ Web-стани `AuthStatus`: `restoring | guest | unverified | authenticated | u
    VITE_RIFTROOM_AUTH_HTTP=enabled npm run dev --workspace @riftroom/web
    ```
    Vite проксіює `/api` на `RIFTROOM_API_PROXY_TARGET` або `localhost:${RIFTROOM_API_PORT}`.
-5. Листи — лише в локальний Mailpit.
+5. Листи — лише в локальний Mailpit. Необов’язково: `VITE_RIFTROOM_MAILPIT_URL=http://127.0.0.1:8025` показує на `/verify` підказку з посиланням на нього. Приймається лише loopback-адреса (з неї лишається тільки origin); у збірку не потрапляє.
 
 ## 8. Тести
 

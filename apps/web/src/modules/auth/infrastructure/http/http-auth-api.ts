@@ -23,6 +23,8 @@ export interface HttpAuthOptions {
   readonly fetch: AuthFetch;
   /** Empty: same origin (`/api/...`, the Vite proxy in local development). */
   readonly baseUrl?: string;
+  /** Local development: where the letters can be read. */
+  readonly localMailbox?: string | undefined;
 }
 
 /** The API answered something the contract does not allow (a 5xx, an unknown status or body): `unavailable` above. */
@@ -97,7 +99,7 @@ async function signedInCall(response: Response, status: number): Promise<Respons
  * - The state of the session is read from `GET /api/auth/session` only — after sign-in too (the sign-in answer
  *   says no more than its status).
  */
-export function createHttpAuthApi({ fetch, baseUrl = '' }: HttpAuthOptions): AuthApiPort {
+export function createHttpAuthApi({ fetch, baseUrl = '', localMailbox }: HttpAuthOptions): AuthApiPort {
   function call(method: 'GET' | 'POST', path: string, body: unknown, options?: AuthCallOptions): Promise<Response> {
     return fetch(`${baseUrl}${path}`, {
       method,
@@ -141,6 +143,7 @@ export function createHttpAuthApi({ fetch, baseUrl = '' }: HttpAuthOptions): Aut
 
   return {
     mode: 'account',
+    localMailbox,
 
     restoreSession: readSession,
 

@@ -6,6 +6,7 @@ import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
 import { createSocketIoSocket } from '../../platform/realtime/socket-io-socket';
 import type { AppBaseAdapters, PlayerMusicAdapters } from './adapters';
 import { createDemoContentAdapters } from './adapters.demo';
+import { localMailbox } from './local-mailbox';
 
 export interface LocalApiAdapterOptions {
   /** The network (tests pass a fake). */
@@ -16,6 +17,8 @@ export interface LocalApiAdapterOptions {
   readonly window?: Window;
   /** The realtime socket (tests pass a fake); default: Socket.IO at same-origin `/ws`. */
   readonly realtimeSocket?: () => RealtimeSocket;
+  /** Where the local mail catcher shows the letters; only a loopback address is taken (local-mailbox.ts). */
+  readonly mailpitUrl?: string | undefined;
 }
 
 /**
@@ -32,11 +35,12 @@ export function createLocalApiAdapters({
   baseUrl = '',
   window: target,
   realtimeSocket = () => createSocketIoSocket({ url: baseUrl }),
+  mailpitUrl,
 }: LocalApiAdapterOptions = {}): AppBaseAdapters & PlayerMusicAdapters {
   const signals = target ? createTabSignals(target, 'riftroom:auth') : undefined;
   return {
     ...createDemoContentAdapters(),
-    authApi: createHttpAuthApi({ fetch, baseUrl }),
+    authApi: createHttpAuthApi({ fetch, baseUrl, localMailbox: localMailbox(mailpitUrl) }),
     player: { ...createHttpMusic({ fetch, baseUrl }), drivers: { 'local-audio': () => createHtmlAudioDriver() } },
     ...(signals ? { authSignals: signals } : {}),
     realtimeSocket,

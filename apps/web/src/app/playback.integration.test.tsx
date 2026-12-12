@@ -78,6 +78,23 @@ describe('real playback in the app', () => {
     expect(audio()).toBeNull();
   });
 
+  it('the library marks the track of the player — playing or paused — and only that one', async () => {
+    const { app, user } = await setup();
+    const list = await screen.findByRole('list', { name: 'Треки' });
+    const marked = () => [...list.querySelectorAll('[aria-current="true"]')].map((row) => row.textContent);
+    expect(marked()).toEqual([]);
+    await start(user, 'Дрон');
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+    fire('playing');
+    expect(marked()).toEqual([expect.stringMatching(/^Відтворити: Дрон .*Зараз грає$/)]);
+    await user.click(within(stage()).getByRole('button', { name: 'Пауза' }));
+    fire('pause');
+    expect(marked()).toEqual([expect.stringMatching(/^Відтворити: Дрон .*\d$/)]);
+    await start(user, 'Кроки');
+    expect(marked()).toEqual([expect.stringContaining('Кроки')]);
+    app.dispose();
+  });
+
   it('moving Music and opening other sections keeps the element, its source and the one play()', async () => {
     const { app, user } = await setup();
     await start(user, 'Дрон');

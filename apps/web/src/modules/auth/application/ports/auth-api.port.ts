@@ -86,6 +86,8 @@ export interface SessionManagementPort {
  */
 export interface AuthApiPort {
   readonly mode: 'demo' | 'account';
+  /** Account in local development: letters never leave this machine, and this is where they can be read. */
+  readonly localMailbox?: string | undefined;
   /** On start and on refresh: the session as it stands (demo: this tab's sessionStorage; account: `GET /api/auth/session`). */
   restoreSession(options?: AuthCallOptions): Promise<RestoredSession>;
   login(input: LoginInput, options?: AuthCallOptions): Promise<Result<SignedIn, 'invalid-credentials' | 'rate-limited'>>;
