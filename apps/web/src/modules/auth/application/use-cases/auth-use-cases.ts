@@ -429,6 +429,7 @@ export function createAuthUseCases({ api, store, now = () => new Date(), timers 
 
   return {
     mode: api.mode,
+    localMailbox: api.localMailbox,
     restoreSession,
     refreshSession,
     login,

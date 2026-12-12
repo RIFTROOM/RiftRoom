@@ -1,5 +1,5 @@
 import { AUTH_ROUTES } from '@riftroom/contracts';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createFakeRealtimeSocket } from '../platform/realtime/fake-realtime-socket';
@@ -75,9 +75,9 @@ function fakeServer(initial: State) {
   return { server, fetch };
 }
 
-function renderAccountApp(path: string, initial: State) {
+function renderAccountApp(path: string, initial: State, mailpitUrl?: string) {
   const { server, fetch } = fakeServer(initial);
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createLocalApiAdapters({ fetch, realtimeSocket: createFakeRealtimeSocket }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createLocalApiAdapters({ fetch, realtimeSocket: createFakeRealtimeSocket, mailpitUrl }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
   render(<AppRoot app={app} />);
   const location = () => app.router.state.location;
   return { app, server, location };
@@ -122,6 +122,23 @@ describe('account mode (Stage 6.7)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Вийти' })).toBeNull());
     expect(screen.getByText('Щоб завершити реєстрацію, відкрийте посилання з листа на цьому пристрої.')).toBeTruthy();
     expect(server.state).toBe('anonymous');
+  });
+
+  it('waiting for the letter: with a local mail catcher the page says where the letters are, otherwise there is no such link', async () => {
+    const first = renderAccountApp('/verify', 'verification_required', 'http://127.0.0.1:8025/view/latest?token=x');
+    const link = await screen.findByRole('link', { name: 'Відкрити локальну пошту (нова вкладка)' });
+    expect(link.getAttribute('href')).toBe('http://127.0.0.1:8025');
+    expect([link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+    first.app.dispose();
+    cleanup();
+    for (const address of [undefined, 'https://mail.example.com']) {
+      const { app } = renderAccountApp('/verify', 'verification_required', address);
+      expect(await screen.findByRole('button', { name: 'Надіслати лист' })).toBeTruthy();
+      expect(screen.queryByText(/Локальний режим/)).toBeNull();
+      expect(screen.queryByRole('link', { name: /локальну пошту/ })).toBeNull();
+      app.dispose();
+      cleanup();
+    }
   });
 
   it('the verification link: the token leaves the address bar at once, nothing is sent until "Підтвердити", then the cookie decides', async () => {

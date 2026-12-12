@@ -23,6 +23,15 @@ export function AuthLink({ to, children, className }: { to: string; children: Re
   );
 }
 
+/** Another site, in a new tab: the form stays as it is. */
+export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+      {children}
+    </a>
+  );
+}
+
 /** Is the adapter the demo one? (It is the only one with a credential-less session.) */
 export function useIsDemo(): boolean {
   return useAuthModule().useCases.canStartDemoSession;

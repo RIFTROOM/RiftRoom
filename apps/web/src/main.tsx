@@ -25,14 +25,15 @@ const localApiAuth = import.meta.env.DEV && import.meta.env.VITE_RIFTROOM_AUTH_H
 async function chooseAdapters(): Promise<AppAdapters> {
   if (localApiAuth) {
     const { createLocalApiAdapters } = await import('./app/composition/adapters.local-api');
-    return createLocalApiAdapters({ window });
+    return createLocalApiAdapters({ window, mailpitUrl: import.meta.env.VITE_RIFTROOM_MAILPIT_URL });
   }
   return createDemoAdapters();
 }
 
 void chooseAdapters().then((adapters) => {
   // Composition root runs exactly once, outside the React tree.
-  const app = createApp(readAppConfig(import.meta.env), { adapters });
+  // One variable, not the whole `import.meta.env`: a build would inline every VITE_* of its environment.
+  const app = createApp(readAppConfig({ VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL }), { adapters });
   const root = createRoot(container);
   root.render(
     <StrictMode>

@@ -5,7 +5,7 @@ import { withReturnTo } from '../../domain/return-to';
 import { useAuthModule, useAuthState } from '../context';
 import { copy } from '../copy';
 import { useBusy, useFormFeedback, useInitialNotice } from '../feedback';
-import { AuthLink, AuthPage, GuestOnly, SubmitButton, TextField, readForm, useCancelOnLeave, useInitialFocus, useReturnTo } from '../form';
+import { AuthLink, AuthPage, ExternalLink, GuestOnly, SubmitButton, TextField, readForm, useCancelOnLeave, useInitialFocus, useReturnTo } from '../form';
 
 /**
  * Route `/verify`. Demo: the code of the registration in progress → signed in, back to `returnTo`. Account: where
@@ -145,6 +145,11 @@ function VerifyByLink() {
         )
       }
     >
+      {useCases.localMailbox && (
+        <p className="rounded-lg bg-surface-2 px-4 py-3 text-body">
+          {copy.verify.localMail} <ExternalLink href={useCases.localMailbox}>{copy.verify.localMailOpen}</ExternalLink>
+        </p>
+      )}
       <form ref={feedback.formRef} method="post" noValidate aria-busy={busy || undefined} aria-label={copy.verify.resendTitle} className="flex flex-col gap-5" onSubmit={onResend} onChange={feedback.onChange}>
         <TextField
           id={`${id}-email`}
