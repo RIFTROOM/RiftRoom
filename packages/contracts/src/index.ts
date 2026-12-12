@@ -81,7 +81,7 @@ export type {
 } from './realtime.js';
 export {
   MUSIC_DEFAULT_PAGE,
-  MUSIC_MAX_OFFSET,
+  MUSIC_CURSOR_MAX_LENGTH,
   MUSIC_PAGE_LIMIT,
   MUSIC_QUERY_MAX_LENGTH,
   MUSIC_ROUTES,

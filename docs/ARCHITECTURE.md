@@ -342,9 +342,10 @@ chat.conversations      id, type direct|group, title, direct_key UNIQUE, created
 chat.members            conversation_id, user_id (PK), role owner|admin|member, joined_at, last_read_message_id
 chat.messages           id, conversation_id, sender_id, body, track_id NULL, reply_to_id, client_message_id, edited_at, deleted_at
 chat.message_reactions  message_id, user_id, emoji (PK)
-music.tracks            id, title, artists jsonb, album, duration_ms NULL, artwork_url
-music.track_sources     id, track_id→music.tracks, provider, external_id, metadata jsonb; UNIQUE(provider, external_id)
-music.likes             user_id, track_id (PK), created_at
+music.tracks            id, title, artists text[], album, duration_ms NULL, attribution
+music.track_sources     id, track_id→music.tracks, provider, external_id; UNIQUE(provider, external_id)
+music.likes             user_id→users.users, track_id→music.tracks (PK), created_at
+music.local_audio_tracks external_id (PK), метадані, storage_key, sha256, origin, license, rights jsonb, approved_by/at, withdrawn_at
 playlists.playlists     id, owner_id, title, visibility private|friends, is_collaborative, deleted_at
 playlists.collaborators playlist_id, user_id (PK), added_at
 playlists.items         id, playlist_id, track_id→music.tracks, position text COLLATE "C", added_by, added_at
@@ -504,7 +505,7 @@ API stateless; `@socket.io/redis-adapter` доставляє broadcast між і
 - Аудіоелемент (`HTMLAudioElement`) створює й тримає драйвер **поза React-деревом**.
 - Engine має одного активного **controller-а**: `local` (власна черга користувача) або `room` (джерело знімків кімнати). Перехід у кімнату вимагає явної дії користувача.
 - Внутрішня модель `Track` не прив'язана до провайдера; `ProviderCapabilities` визначають допуск у кімнату та стратегію корекції дрейфу.
-- Тестовий провайдер — `local-audio` (легальні CC0/CC-BY файли, HTTP Range, `sync: precise`).
+- Перший провайдер — `local-audio` (власна бібліотека: лише файли зі схваленою заявою про права; HTTP Range, `sync: precise`) — [PLAYBACK_MUSIC.md](implementation/PLAYBACK_MUSIC.md).
 
 ## 11. Security
 

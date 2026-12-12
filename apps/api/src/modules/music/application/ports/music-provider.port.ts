@@ -9,12 +9,14 @@ export interface SearchPage {
   /** Empty — everything the provider offers, in its own order. */
   readonly query: string;
   readonly limit: number;
-  readonly offset: number;
+  /** `nextCursor` of the page before; null — the first page. Throws InvalidCursorError for anything else. */
+  readonly cursor: string | null;
 }
 
 export interface ProviderPage {
   readonly tracks: readonly ProviderTrack[];
-  readonly hasMore: boolean;
+  /** The provider's own text; null — this was the last page. */
+  readonly nextCursor: string | null;
 }
 
 /** How the browser gets the sound (packages/contracts: PlaybackDescriptor.media). */

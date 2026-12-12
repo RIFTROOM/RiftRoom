@@ -31,7 +31,8 @@ The interface is Apple-inspired dark minimalism: black and graphite surfaces, wh
 | **Design system** | Implemented: tokens, UI primitives, Storybook, accessible component stories |
 | **Web app** | Implemented: React application shell, routing, Workspace UI |
 | **Dynamic Workspace** | Implemented: URL-driven Dock / Stage placement of demo Chat and Music surfaces |
-| **Chat and Music** | Demo interfaces; no real messaging service or audio playback yet |
+| **Chat** | Demo interface; no real messaging service yet |
+| **Music** | Silent demo by default. Local opt-in (Stage 8): real playback of RIFTROOM's own audio library — search, queue, likes, seek — over one audio engine per tab |
 | **Auth** | Demo session only: sign-in, registration, verification and reset as local demo flows; no backend |
 | **Realtime** | Local opt-in only (Stage 7): one authenticated WebSocket per tab, server time, presence, session revocation disconnects sockets; not in the demo |
 | **Listening Rooms** | Planned; not production features |
@@ -288,6 +289,17 @@ Stage 7, only together with the auth opt-in above (the API creates no Socket.IO 
 - **Time:** each API instance aligns to Redis `TIME`; `time.ping` gives the room time, the web `ServerClock` measures its offset (min-RTT) after every (re)connect.
 - **Presence:** `modules/presence` — online while any socket is open on any instance, offline only after a 10 s grace (a reload never flickers), leases with heartbeats so a crashed instance's sockets expire; every key has a TTL. Until friendships exist (Stage 9) changes are told to nobody.
 - **Tests:** `apps/api/test/containers/{realtime,presence}.int.test.ts` run **two** API instances on shared PostgreSQL / Redis (Testcontainers); `apps/web/e2e-real/realtime-real.spec.ts` drives the real stack in Chrome.
+
+### Music and playback (local opt-in)
+
+Stage 8, only together with the auth opt-in above; the demo stays silent and unchanged. Details, the import manifest and the failure states: [PLAYBACK_MUSIC.md](docs/implementation/PLAYBACK_MUSIC.md).
+
+- **Library:** set `RIFTROOM_MUSIC_STORAGE_DIR` (an absolute directory outside the repository). Unset, the catalogue is empty and the API starts as before. No audio is committed.
+- **Test audio:** `npm run music:fixtures --workspace @riftroom/api -- <dir>` synthesises six neutral tracks from sine waves (no samples, no third-party material), for development and tests only.
+- **Import:** `npm run music:import --workspace @riftroom/api -- [--check] <manifest.json>`, after `npm run build --workspace @riftroom/api`. Every track needs its origin, licence, basis and a person's approval; being AI-generated is an origin, not a permission. `--withdraw <id>` takes a track out at once.
+- **API:** `/api/music/tracks` (search), `/tracks/:id/playback`, `/tracks/:id/audio` (HTTP Range), `/liked` — all behind the session; likes belong to one account.
+- **Web:** one `PlaybackEngine` and one `<audio>` element per tab, outside React (rules F6 / F8): moving Music or navigating never interrupts or restarts the sound. Nothing starts without a press.
+- **Tests:** `apps/api/test/containers/music.int.test.ts`; `apps/web/e2e-real/playback-real.spec.ts` plays real audio in Chrome (needs `RIFTROOM_E2E_MUSIC=1` and the imported fixtures).
 
 ### HTTP layer
 

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { TransactionalPrisma } from '../../../../platform/database/transactional-prisma.js';
 import type { LocalAudioEntry, LocalAudioFile, LocalAudioLibrary } from '../../application/ports/local-audio-library.port.js';
 import type { ProviderPage, ProviderTrack, SearchPage } from '../../application/ports/music-provider.port.js';
+import { decodeCursor, encodeCursor, keyOf } from '../../domain/cursor.js';
 import { searchTerms, searchTextOf } from '../../domain/search.js';
 
 const TRACK = { externalId: true, title: true, artists: true, album: true, durationMs: true, attribution: true } as const;
@@ -53,15 +54,21 @@ export class PrismaLocalAudioLibrary implements LocalAudioLibrary {
     return row?.withdrawnAt ?? null;
   }
 
-  async search({ query, limit, offset }: SearchPage): Promise<ProviderPage> {
+  async search({ query, limit, cursor }: SearchPage): Promise<ProviderPage> {
+    const [title, externalId] = cursor === null ? [] : keyOf(decodeCursor(cursor), 2);
     const rows = await this.prisma.client.localAudioTrack.findMany({
-      where: { withdrawnAt: null, AND: searchTerms(query).map((term) => ({ searchText: { contains: literal(term) } })) },
+      where: {
+        withdrawnAt: null,
+        AND: searchTerms(query).map((term) => ({ searchText: { contains: literal(term) } })),
+        ...(title !== undefined && externalId !== undefined && { OR: [{ title: { gt: title } }, { title, externalId: { gt: externalId } }] }),
+      },
       orderBy: [{ title: 'asc' }, { externalId: 'asc' }],
       select: TRACK,
-      skip: offset,
       take: limit + 1,
     });
-    return { tracks: rows.slice(0, limit), hasMore: rows.length > limit };
+    const tracks = rows.slice(0, limit);
+    const last = rows.length > limit ? tracks.at(-1) : undefined;
+    return { tracks, nextCursor: last ? encodeCursor([last.title, last.externalId]) : null };
   }
 
   findTracks(externalIds: readonly string[]): Promise<ProviderTrack[]> {

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionalPrisma } from '../../../../platform/database/transactional-prisma.js';
 import type { LikeRepository } from '../../application/ports/like-repository.port.js';
+import { decodeCursor, encodeCursor, InvalidCursorError, keyOf } from '../../domain/cursor.js';
 import { isUuid } from './uuid.js';
 
 /** "Liked" over Prisma. Every query is bound to one user id. */
@@ -17,15 +18,17 @@ export class PrismaLikeRepository implements LikeRepository {
     if (isUuid(trackId)) await this.prisma.client.trackLike.deleteMany({ where: { userId, trackId } });
   }
 
-  async list(userId: string, { limit, offset }: { limit: number; offset: number }): Promise<{ trackIds: string[]; hasMore: boolean }> {
+  async list(userId: string, { limit, cursor }: { limit: number; cursor: string | null }): Promise<{ trackIds: string[]; nextCursor: string | null }> {
+    const after = cursor === null ? null : lastLike(cursor);
     const rows = await this.prisma.client.trackLike.findMany({
-      where: { userId },
+      where: { userId, ...(after && { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, trackId: { lt: after.trackId } }] }) },
       orderBy: [{ createdAt: 'desc' }, { trackId: 'desc' }],
-      select: { trackId: true },
-      skip: offset,
+      select: { trackId: true, createdAt: true },
       take: limit + 1,
     });
-    return { trackIds: rows.slice(0, limit).map(({ trackId }) => trackId), hasMore: rows.length > limit };
+    const page = rows.slice(0, limit);
+    const last = rows.length > limit ? page.at(-1) : undefined;
+    return { trackIds: page.map(({ trackId }) => trackId), nextCursor: last ? encodeCursor([last.createdAt.toISOString(), last.trackId]) : null };
   }
 
   async likedAmong(userId: string, trackIds: readonly string[]): Promise<Set<string>> {
@@ -36,4 +39,11 @@ export class PrismaLikeRepository implements LikeRepository {
     });
     return new Set(rows.map(({ trackId }) => trackId));
   }
+}
+
+function lastLike(cursor: string): { createdAt: Date; trackId: string } {
+  const [time, trackId] = keyOf(decodeCursor(cursor), 2) as [string, string];
+  const createdAt = new Date(time);
+  if (Number.isNaN(createdAt.getTime()) || !isUuid(trackId)) throw new InvalidCursorError();
+  return { createdAt, trackId };
 }

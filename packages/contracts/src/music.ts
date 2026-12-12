@@ -8,18 +8,19 @@ import { z } from 'zod';
 /** Largest page of a track list. */
 export const MUSIC_PAGE_LIMIT = 50;
 export const MUSIC_DEFAULT_PAGE = 30;
-export const MUSIC_MAX_OFFSET = 10_000;
+/** Longer than any cursor the API gives out. */
+export const MUSIC_CURSOR_MAX_LENGTH = 4096;
 export const MUSIC_QUERY_MAX_LENGTH = 200;
 
 /** Every route needs a signed-in, verified account: the catalogue is private to RIFTROOM's users. */
 export const MUSIC_ROUTES = Object.freeze({
-  /** GET ?query=&limit=&offset= → TrackListResponse */
+  /** GET ?query=&limit=&cursor= → TrackListResponse */
   tracks: '/api/music/tracks',
   /** GET → PlaybackDescriptor */
   playback: (trackId: string) => `/api/music/tracks/${trackId}/playback`,
   /** GET / HEAD, HTTP Range → the audio bytes (provider `local-audio`) */
   audio: (trackId: string) => `/api/music/tracks/${trackId}/audio`,
-  /** GET ?limit=&offset= → TrackListResponse, newest like first */
+  /** GET ?limit=&cursor= → TrackListResponse, newest like first */
   liked: '/api/music/liked',
   /** PUT {liked} → 204 */
   like: (trackId: string) => `/api/music/liked/${trackId}`,
@@ -45,19 +46,22 @@ export const TrackSchema = z
   })
   .strict();
 
+/** Opaque: where the next page starts. Only a value the API has given out means anything. */
+export const TrackCursorSchema = z.string().max(MUSIC_CURSOR_MAX_LENGTH).regex(/^[A-Za-z0-9_-]+$/);
+
 export const TrackListQuerySchema = z
   .object({
     query: z.string().max(MUSIC_QUERY_MAX_LENGTH).default(''),
     limit: z.coerce.number().int().min(1).max(MUSIC_PAGE_LIMIT).default(MUSIC_DEFAULT_PAGE),
-    offset: z.coerce.number().int().min(0).max(MUSIC_MAX_OFFSET).default(0),
+    cursor: TrackCursorSchema.optional(),
   })
   .strict();
 
 export const TrackListResponseSchema = z
   .object({
     tracks: z.array(TrackSchema),
-    /** Offset of the next page; null on the last one. */
-    nextOffset: z.number().int().positive().nullable(),
+    /** The `cursor` of the next page; null on the last one. */
+    nextCursor: TrackCursorSchema.nullable(),
   })
   .strict();
 

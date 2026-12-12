@@ -87,12 +87,12 @@ it('two verified accounts sign in', async () => {
 
 describe('import of the local audio library', () => {
   it('an empty library is an empty catalogue, not an error', async () => {
-    expect(await search('')).toEqual({ tracks: [], nextOffset: null });
+    expect(await search('')).toEqual({ tracks: [], nextCursor: null });
   });
 
   it('--check writes nothing', async () => {
     expect(await run('--check', manifestPath)).toMatchObject({ code: 0, out: 'ok: 6 track(s) can be imported.' });
-    expect(await search('')).toEqual({ tracks: [], nextOffset: null });
+    expect(await search('')).toEqual({ tracks: [], nextCursor: null });
   });
 
   it('imports every track; importing again keeps the ids and adds nothing', async () => {
@@ -150,6 +150,8 @@ describe('import of the local audio library', () => {
   });
 });
 
+const forged = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
 describe('catalogue and search', () => {
   it('finds by title, artist and album, in any case and word order; % is a character, not a wildcard', async () => {
     expect(titles(await search('ДРОН'))).toEqual(['Тестовий дрон']);
@@ -161,16 +163,21 @@ describe('catalogue and search', () => {
     expect(titles(await search('немає такого'))).toEqual([]);
   });
 
-  it('pages through the catalogue without gaps or repeats', async () => {
+  it('pages through the catalogue without gaps or repeats, also when a track before the page goes away', async () => {
+    const all = titles(await search(''));
     const seen: string[] = [];
-    let offset: number | null = 0;
-    while (offset !== null) {
-      const page: { tracks: TrackDto[]; nextOffset: number | null } = await list(`${MUSIC_ROUTES.tracks}?limit=4&offset=${offset}`);
-      seen.push(...page.tracks.map(({ id }) => id));
-      offset = page.nextOffset;
-    }
-    expect(seen).toHaveLength(6);
-    expect(new Set(seen).size).toBe(6);
+    let cursor: string | null = null;
+    do {
+      const page: { tracks: TrackDto[]; nextCursor: string | null } = await list(`${MUSIC_ROUTES.tracks}?limit=2${cursor === null ? '' : `&cursor=${cursor}`}`);
+      seen.push(...page.tracks.map(({ title }) => title));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(seen).toEqual(all);
+
+    const { nextCursor } = await list(`${MUSIC_ROUTES.tracks}?limit=2`);
+    await cluster.sql.$executeRaw`UPDATE music.local_audio_tracks SET withdrawn_at = now() WHERE title = ${all[0]}`;
+    expect(titles(await list(`${MUSIC_ROUTES.tracks}?limit=2&cursor=${nextCursor}`))).toEqual(all.slice(2, 4));
+    await cluster.sql.$executeRaw`UPDATE music.local_audio_tracks SET withdrawn_at = NULL WHERE title = ${all[0]}`;
   });
 
   it('a first search by many at once stores each track once', async () => {
@@ -194,8 +201,11 @@ describe('catalogue and search', () => {
   });
 
   it('a bad page is 400', async () => {
-    for (const query of ['limit=0', 'limit=51', 'offset=-1', 'offset=x', 'userId=1']) {
-      expect((await call(`${MUSIC_ROUTES.tracks}?${query}`, { cookie: ann.cookie })).status).toBe(400);
+    for (const cursor of ['x', forged(['yesterday', 'x']), forged([new Date().toISOString(), 'not-an-id']), forged([1, 2])]) {
+      expect((await call(`${MUSIC_ROUTES.liked}?cursor=${cursor}`, { cookie: ann.cookie })).status, cursor).toBe(400);
+    }
+    for (const query of ['limit=0', 'limit=51', 'offset=1', 'userId=1', 'cursor=', 'cursor=x', `cursor=${forged({})}`, `cursor=${forged([['local-audio', 'x']])}`]) {
+      expect((await call(`${MUSIC_ROUTES.tracks}?${query}`, { cookie: ann.cookie })).status, query).toBe(400);
     }
   });
 });
@@ -209,7 +219,7 @@ describe('"liked" belongs to one user', () => {
     expect(titles(await list(MUSIC_ROUTES.liked))).toEqual(['Even Pulse 100%', 'Тестовий дрон']);
     expect((await one('дрон')).liked).toBe(true);
 
-    expect(await list(MUSIC_ROUTES.liked, bob.cookie)).toEqual({ tracks: [], nextOffset: null });
+    expect(await list(MUSIC_ROUTES.liked, bob.cookie)).toEqual({ tracks: [], nextCursor: null });
     expect((await search('дрон', bob.cookie)).tracks[0]!.liked).toBe(false);
     expect((await like(drone.id, false, bob.cookie)).status).toBe(204);
     expect(titles(await list(MUSIC_ROUTES.liked))).toHaveLength(2);
@@ -219,6 +229,21 @@ describe('"liked" belongs to one user', () => {
     expect(titles(await list(MUSIC_ROUTES.liked))).toEqual(['Even Pulse 100%']);
     const rows = await cluster.sql.$queryRaw<{ user_id: string }[]>`SELECT user_id::text FROM music.likes`;
     expect(rows).toEqual([{ user_id: ann.userId }]);
+  });
+
+  it('pages through "liked"; a like removed between two pages hides nothing', async () => {
+    const all = (await search('')).tracks;
+    for (const { id } of all) expect((await like(id, true, bob.cookie)).status).toBe(204);
+    const newestFirst = titles(await list(MUSIC_ROUTES.liked, bob.cookie));
+    expect(newestFirst).toHaveLength(6);
+    const first = await list(`${MUSIC_ROUTES.liked}?limit=2`, bob.cookie);
+    expect(titles(first)).toEqual(newestFirst.slice(0, 2));
+    await like(first.tracks[0]!.id, false, bob.cookie);
+    const second = await list(`${MUSIC_ROUTES.liked}?limit=4&cursor=${first.nextCursor}`, bob.cookie);
+    expect(titles(second)).toEqual(newestFirst.slice(2));
+    expect(second.nextCursor).toBeNull();
+    for (const { id } of all) await like(id, false, bob.cookie);
+    expect(titles(await list(MUSIC_ROUTES.liked))).toEqual(['Even Pulse 100%']);
   });
 
   it('the database keeps likes to existing accounts and tracks, without a cascade', async () => {
@@ -312,7 +337,7 @@ describe('resolvePlayback and the audio with HTTP Range', () => {
     expect(await run('--withdraw', 'fixture-even-pulse')).toMatchObject({ code: 0 });
     expect(await run('--withdraw', 'fixture-even-pulse')).toMatchObject({ code: 1 });
     expect(titles(await search('pulse'))).toEqual([]);
-    expect(await list(MUSIC_ROUTES.liked)).toEqual({ tracks: [], nextOffset: null });
+    expect(await list(MUSIC_ROUTES.liked)).toEqual({ tracks: [], nextCursor: null });
     expect((await call(MUSIC_ROUTES.playback(track.id), { cookie: ann.cookie })).status).toBe(404);
     expect((await call(MUSIC_ROUTES.audio(track.id), { cookie: ann.cookie })).status).toBe(404);
 

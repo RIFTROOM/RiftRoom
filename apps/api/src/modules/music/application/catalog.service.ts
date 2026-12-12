@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../shared/clock.js';
+import { decodeCursor, encodeCursor, InvalidCursorError } from '../domain/cursor.js';
 import { TrackNotFoundError, type Capabilities, type Track } from '../domain/track.js';
 import { LIKE_REPOSITORY, type LikeRepository } from './ports/like-repository.port.js';
 import type { ResolvedMedia } from './ports/music-provider.port.js';
@@ -13,7 +14,7 @@ export interface ListedTrack extends Track {
 
 export interface TrackPage {
   readonly tracks: readonly ListedTrack[];
-  readonly nextOffset: number | null;
+  readonly nextCursor: string | null;
 }
 
 export interface ResolvedPlayback {
@@ -37,29 +38,38 @@ export class CatalogService {
   ) {}
 
   /** Searches every active provider; an empty query lists the catalogue. A page holds up to `limit` per provider. */
-  async search(userId: string, page: { query: string; limit: number; offset: number }): Promise<TrackPage> {
+  async search(userId: string, { query, limit, cursor }: { query: string; limit: number; cursor: string | null }): Promise<TrackPage> {
+    // Where each provider goes on; one that has given everything is not in it.
+    const after = cursor === null ? null : providerCursors(cursor);
     const found = await Promise.all(
-      this.providers.active().map(async (provider) => {
-        const { tracks, hasMore } = await provider.search(page);
-        return { tracks: await this.tracks.upsertFromProvider(provider.id, tracks), hasMore };
+      this.providers.active().flatMap((provider) => {
+        const from = after === null ? null : after.get(provider.id);
+        if (from === undefined) return [];
+        return [
+          provider.search({ query, limit, cursor: from }).then(async ({ tracks, nextCursor }) => ({
+            tracks: await this.tracks.upsertFromProvider(provider.id, tracks),
+            next: nextCursor === null ? [] : [[provider.id, nextCursor]],
+          })),
+        ];
       }),
     );
+    const next = found.flatMap((page) => page.next);
     return {
       tracks: await this.forUser(userId, found.flatMap(({ tracks }) => tracks)),
-      nextOffset: found.some(({ hasMore }) => hasMore) ? page.offset + page.limit : null,
+      nextCursor: next.length === 0 ? null : encodeCursor(next),
     };
   }
 
   /** The user's liked tracks, newest like first. Ones that are not available now are left out; the like itself stays. */
-  async liked(userId: string, page: { limit: number; offset: number }): Promise<TrackPage> {
-    const { trackIds, hasMore } = await this.likes.list(userId, page);
+  async liked(userId: string, page: { limit: number; cursor: string | null }): Promise<TrackPage> {
+    const { trackIds, nextCursor } = await this.likes.list(userId, page);
     const available = new Map((await this.available(trackIds)).map((track) => [track.id, track]));
     return {
       tracks: trackIds.flatMap((id) => {
         const track = available.get(id);
         return track ? [{ ...track, liked: true }] : [];
       }),
-      nextOffset: hasMore ? page.offset + page.limit : null,
+      nextCursor,
     };
   }
 
@@ -99,4 +109,12 @@ export class CatalogService {
     const liked = await this.likes.likedAmong(userId, tracks.map(({ id }) => id));
     return tracks.map((track) => ({ ...track, liked: liked.has(track.id) }));
   }
+}
+
+const isPair = (pair: unknown): pair is [string, string] => Array.isArray(pair) && pair.length === 2 && pair.every((part) => typeof part === 'string');
+
+function providerCursors(cursor: string): ReadonlyMap<string, string> {
+  const value = decodeCursor(cursor);
+  if (!Array.isArray(value) || !value.every(isPair)) throw new InvalidCursorError();
+  return new Map(value);
 }

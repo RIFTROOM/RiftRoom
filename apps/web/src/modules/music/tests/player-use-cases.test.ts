@@ -10,9 +10,9 @@ const track = (id: string): Track => {
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
-const page = (ids: string, { liked = '', nextOffset = null as number | null } = {}): LibraryPage => ({
+const page = (ids: string, { liked = '', nextCursor = null as string | null } = {}): LibraryPage => ({
   tracks: [...ids].map((id) => ({ track: track(id), liked: liked.includes(id) })),
-  nextOffset,
+  nextCursor,
 });
 const id = (raw: string) => raw as TrackId;
 
@@ -69,7 +69,7 @@ describe('player use cases', () => {
     for (const text of ['д', 'др', 'дрон ']) player.setQuery(text);
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
     expect(library.search).toHaveBeenCalledTimes(2);
-    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['дрон', 0]);
+    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['дрон', null]);
     player.setQuery('кроки');
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
     expect(library.search.mock.calls[1]![2]!.signal!.aborted).toBe(true);
@@ -81,7 +81,7 @@ describe('player use cases', () => {
 
   it('pages without repeating a track; a failed page keeps the list and can be asked again', async () => {
     const { library, player, shown, state } = setup();
-    library.search.mockResolvedValueOnce(page('ab', { nextOffset: 2 }));
+    library.search.mockResolvedValueOnce(page('ab', { nextCursor: 'after-b' }));
     player.setAccount('ann');
     await settle();
     expect(state().library!.results.hasMore).toBe(true);
@@ -93,7 +93,7 @@ describe('player use cases', () => {
     library.search.mockResolvedValueOnce(page('bc'));
     player.loadMore('results');
     await settle();
-    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['', 2]);
+    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['', 'after-b']);
     expect(shown('results')).toBe('abc');
     expect(state().library!.results).toMatchObject({ status: 'ready', hasMore: false });
   });

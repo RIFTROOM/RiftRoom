@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { AUTH_ROUTES } from '@riftroom/contracts';
+import { axeViolations } from '../e2e/helpers';
 
 // Stage 8 — real playback, end to end: Web (vite dev, local-API opt-in) → /api through the Vite proxy → API → the local
 // audio library with the synthesised fixtures (npm run music:fixtures, music:import) → Chrome's own <audio>. Nothing is
@@ -334,6 +335,7 @@ test.describe('Real playback (Stage 8)', () => {
     await expect.poll(() => currentTime(page)).toBeGreaterThan(0.2);
     expect(await calls(page, 'play'), 'one play() per track').toBe(3);
     await expect(stage(page).getByText('Черга порожня.')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
 
     await now(page).getByRole('button', { name: 'Попередній трек' }).click();
     await expect(now(page).getByRole('heading', { level: 3, name: SHORT_TWO })).toBeVisible();
@@ -414,6 +416,7 @@ test.describe('Real playback (Stage 8)', () => {
       await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2); // 72 s: not buffered
       await expect(now(page).getByRole('alert')).toContainText('Немає зв’язку із сервером', { timeout: 30_000 });
       await expect(now(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuetext', '1:12 з 1:30');
+      expect(await axeViolations(page)).toEqual([]);
       const plays = await calls(page, 'play');
 
       await page.unroute('**/api/music/**', lose);

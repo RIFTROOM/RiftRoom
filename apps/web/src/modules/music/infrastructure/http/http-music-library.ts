@@ -44,14 +44,14 @@ export function createHttpMusic({ fetch, baseUrl = '' }: HttpMusicOptions): { li
     const response = await call(`${path}?${new URLSearchParams({ limit: String(MUSIC_PAGE_LIMIT), ...query })}`, options);
     if (response.status === 401) throw new MusicSignedOutError();
     if (response.status !== 200) throw new UnexpectedMusicResponseError(response.status);
-    const { tracks, nextOffset } = TrackListResponseSchema.parse(await response.json());
-    return { tracks: tracks.map(toLibraryTrack), nextOffset };
+    const { tracks, nextCursor } = TrackListResponseSchema.parse(await response.json());
+    return { tracks: tracks.map(toLibraryTrack), nextCursor };
   }
 
   return {
     library: {
-      search: (query, offset, options) => list(MUSIC_ROUTES.tracks, { ...(query === '' ? {} : { query }), offset: String(offset) }, options),
-      liked: (offset, options) => list(MUSIC_ROUTES.liked, { offset: String(offset) }, options),
+      search: (query, cursor, options) => list(MUSIC_ROUTES.tracks, { ...(query === '' ? {} : { query }), ...(cursor === null ? {} : { cursor }) }, options),
+      liked: (cursor, options) => list(MUSIC_ROUTES.liked, cursor === null ? {} : { cursor }, options),
       async setLiked(trackId, liked) {
         const response = await call(MUSIC_ROUTES.like(encodeURIComponent(trackId)), { method: 'PUT', body: { liked } });
         if (response.status === 401) throw new MusicSignedOutError();

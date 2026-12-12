@@ -31,8 +31,8 @@ async function setup(path = '/music') {
     const url = new URL(input, 'http://x');
     if (url.pathname === '/api/auth/session') return json(200, server.signedIn ? { status: 'authenticated', user: USER } : { status: 'anonymous' });
     if (!server.signedIn) return json(401, { error: { code: 'UNAUTHENTICATED', message: 'x' } });
-    if (url.pathname === MUSIC_ROUTES.tracks) return json(200, { tracks: [track(ids.drone, 'Дрон'), track(ids.steps, 'Кроки')], nextOffset: null });
-    if (url.pathname === MUSIC_ROUTES.liked) return json(200, { tracks: [], nextOffset: null });
+    if (url.pathname === MUSIC_ROUTES.tracks) return json(200, { tracks: [track(ids.drone, 'Дрон'), track(ids.steps, 'Кроки')], nextCursor: null });
+    if (url.pathname === MUSIC_ROUTES.liked) return json(200, { tracks: [], nextCursor: null });
     const id = Object.values(ids).find((one) => url.pathname === MUSIC_ROUTES.playback(one));
     if (id && server.gone.has(id)) return json(404, { error: { code: 'NOT_FOUND', message: 'x' } });
     if (id) return json(200, { trackId: id, provider: 'local-audio', media: { kind: 'stream', url: MUSIC_ROUTES.audio(id), mimeType: 'audio/wav' }, capabilities });

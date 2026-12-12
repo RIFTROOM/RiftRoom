@@ -8,7 +8,7 @@ export interface LibraryTrack {
 export interface LibraryPage {
   readonly tracks: readonly LibraryTrack[];
   /** null on the last page. */
-  readonly nextOffset: number | null;
+  readonly nextCursor: string | null;
 }
 
 export interface LibraryCallOptions {
@@ -26,8 +26,8 @@ export class MusicSignedOutError extends Error {
 /** The catalogue and the account's own "liked" (Stage 8.2). Rejects with MusicSignedOutError, or anything else for "try later". */
 export interface MusicLibraryPort {
   /** An empty query lists the whole catalogue. */
-  search(query: string, offset: number, options?: LibraryCallOptions): Promise<LibraryPage>;
+  search(query: string, cursor: string | null, options?: LibraryCallOptions): Promise<LibraryPage>;
   /** Newest like first. */
-  liked(offset: number, options?: LibraryCallOptions): Promise<LibraryPage>;
+  liked(cursor: string | null, options?: LibraryCallOptions): Promise<LibraryPage>;
   setLiked(trackId: TrackId, liked: boolean): Promise<void>;
 }

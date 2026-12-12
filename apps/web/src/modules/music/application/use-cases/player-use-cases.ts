@@ -28,7 +28,7 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
   /** Every track seen in a list: the queue holds ids, the interface needs titles. */
   const known = new Map<string, Track>();
   const requests: Record<ListName, AbortController> = { results: new AbortController(), liked: new AbortController() };
-  const offsets: Record<ListName, number | null> = { results: null, liked: null };
+  const cursors: Record<ListName, string | null> = { results: null, liked: null };
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   /** Per track: what the user last asked for, and what the server is known to have. */
   const likes = new Map<TrackId, { wanted: boolean; saved: boolean; saving: boolean }>();
@@ -66,8 +66,8 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
   }
 
   async function loadPage(name: ListName, from: 'start' | 'next'): Promise<void> {
-    const offset = from === 'start' ? 0 : offsets[name];
-    if (account === null || disposed || offset === null) return;
+    const cursor = from === 'start' ? null : cursors[name];
+    if (account === null || disposed || (from === 'next' && cursor === null)) return;
     requests[name].abort();
     const mine = new AbortController();
     requests[name] = mine;
@@ -76,7 +76,7 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
     patch({ [name]: { ...read()[name], status: 'loading' } });
     try {
       const options = { signal: mine.signal };
-      const page: LibraryPage = await (name === 'results' ? library.search(read().query.trim(), offset, options) : library.liked(offset, options));
+      const page: LibraryPage = await (name === 'results' ? library.search(read().query.trim(), cursor, options) : library.liked(cursor, options));
       if (mine.signal.aborted) return;
       for (const { track, liked } of page.tracks) {
         known.set(track.id, track);
@@ -86,10 +86,10 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
         likes.set(track.id, { wanted: liked, saved: liked, saving: false });
         setHeart(track.id, liked);
       }
-      offsets[name] = page.nextOffset;
+      cursors[name] = page.nextCursor;
       const seen = new Set(before.map(({ id }) => id));
       const tracks = [...before, ...page.tracks.map(({ track }) => track).filter(({ id }) => !seen.has(id))];
-      patch({ [name]: { status: 'ready', tracks, hasMore: page.nextOffset !== null } });
+      patch({ [name]: { status: 'ready', tracks, hasMore: page.nextCursor !== null } });
     } catch (error) {
       if (mine.signal.aborted) return;
       patch({ [name]: { ...read()[name], status: 'error' } });
@@ -151,7 +151,7 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
       clearTimeout(searchTimer);
       for (const name of ['results', 'liked'] as const) {
         requests[name].abort();
-        offsets[name] = null;
+        cursors[name] = null;
       }
       controls.stop();
       known.clear();

@@ -12,6 +12,7 @@ import { CurrentUser } from '../../../../platform/http/session/current-user.deco
 import { SessionGuard } from '../../../../platform/http/session/session.guard.js';
 import type { AuthenticatedSession } from '../../../../shared/session-validator.js';
 import { CatalogService, type TrackPage } from '../../application/catalog.service.js';
+import { InvalidCursorError } from '../../domain/cursor.js';
 import { TrackNotFoundError } from '../../domain/track.js';
 
 /**
@@ -19,9 +20,9 @@ import { TrackNotFoundError } from '../../domain/track.js';
  * valid session of an active, verified account (SessionGuard, 401 otherwise); the user is the session's, never a
  * parameter. Answers are private: `Cache-Control: no-store`.
  *
- * - GET /api/music/tracks?query=&limit=&offset= → 200 TrackListResponse (an empty query lists everything).
+ * - GET /api/music/tracks?query=&limit=&cursor= → 200 TrackListResponse (an empty query lists everything).
  * - GET /api/music/tracks/:trackId/playback → 200 PlaybackDescriptor; 404 unknown or not available any more.
- * - GET /api/music/liked?limit=&offset= → 200 TrackListResponse, newest like first.
+ * - GET /api/music/liked?limit=&cursor= → 200 TrackListResponse, newest like first.
  * - PUT /api/music/liked/:trackId {liked} → 204; idempotent.
  */
 @Controller('music')
@@ -32,7 +33,7 @@ export class MusicController {
   @Get('tracks')
   @Header('Cache-Control', 'no-store')
   async search(@CurrentUser() { userId }: AuthenticatedSession, @Query() query: unknown): Promise<TrackListResponse> {
-    return toResponse(await this.catalog.search(userId, pageOf(query)));
+    return toResponse(await found(() => this.catalog.search(userId, pageOf(query))));
   }
 
   @Get('tracks/:trackId/playback')
@@ -45,8 +46,8 @@ export class MusicController {
   @Get('liked')
   @Header('Cache-Control', 'no-store')
   async liked(@CurrentUser() { userId }: AuthenticatedSession, @Query() query: unknown): Promise<TrackListResponse> {
-    const { limit, offset } = pageOf(query);
-    return toResponse(await this.catalog.liked(userId, { limit, offset }));
+    const { limit, cursor } = pageOf(query);
+    return toResponse(await found(() => this.catalog.liked(userId, { limit, cursor })));
   }
 
   @Put('liked/:trackId')
@@ -63,7 +64,7 @@ export class MusicController {
 function pageOf(query: unknown) {
   const parsed = TrackListQuerySchema.safeParse({ ...(query as object) });
   if (!parsed.success) throw new ApiErrorException('BAD_REQUEST');
-  return parsed.data;
+  return { ...parsed.data, cursor: parsed.data.cursor ?? null };
 }
 
 /** A malformed id is simply not a track. */
@@ -76,11 +77,12 @@ export async function found<T>(useCase: () => Promise<T>): Promise<T> {
   try {
     return await useCase();
   } catch (error) {
+    if (error instanceof InvalidCursorError) throw new ApiErrorException('BAD_REQUEST');
     throw error instanceof TrackNotFoundError ? new ApiErrorException('NOT_FOUND') : error;
   }
 }
 
-function toResponse({ tracks, nextOffset }: TrackPage): TrackListResponse {
+function toResponse({ tracks, nextCursor }: TrackPage): TrackListResponse {
   return {
     tracks: tracks.map(({ id, title, artists, album, durationMs, attribution, liked }) => ({
       id,
@@ -91,6 +93,6 @@ function toResponse({ tracks, nextOffset }: TrackPage): TrackListResponse {
       attribution,
       liked,
     })),
-    nextOffset,
+    nextCursor,
   };
 }

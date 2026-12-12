@@ -4,8 +4,8 @@ export interface LikeRepository {
   add(userId: string, trackId: string, at: Date): Promise<void>;
   /** Idempotent. */
   remove(userId: string, trackId: string): Promise<void>;
-  /** Newest like first; up to `limit` track ids from `offset`. */
-  list(userId: string, page: { limit: number; offset: number }): Promise<{ trackIds: string[]; hasMore: boolean }>;
+  /** Newest like first; up to `limit` track ids after `cursor` (null — from the start; InvalidCursorError — not ours). */
+  list(userId: string, page: { limit: number; cursor: string | null }): Promise<{ trackIds: string[]; nextCursor: string | null }>;
   /** Which of these tracks the user liked. */
   likedAmong(userId: string, trackIds: readonly string[]): Promise<Set<string>>;
 }

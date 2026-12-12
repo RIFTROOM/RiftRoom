@@ -17,11 +17,12 @@ const signal = new AbortController().signal;
 
 describe('HTTP music library', () => {
   it('search: same-origin, the cookie only, the query encoded', async () => {
-    const { fetch, library } = setup(() => json(200, { tracks: [dto], nextOffset: 50 }));
-    const page = await library.search('дрон & 100%', 0);
-    expect(page).toEqual({ tracks: [{ track: { id: ID, title: 'Дрон', artists: ['Synth'], durationMs: 90_000, attribution: 'Synth, CC BY 4.0' }, liked: true }], nextOffset: 50 });
+    const { fetch, library } = setup(() => json(200, { tracks: [dto], nextCursor: 'bmV4dA' }));
+    const page = await library.search('дрон & 100%', 'WyJhIl0');
+    expect(page).toEqual({ tracks: [{ track: { id: ID, title: 'Дрон', artists: ['Synth'], durationMs: 90_000, attribution: 'Synth, CC BY 4.0' }, liked: true }], nextCursor: 'bmV4dA' });
     const [url, init] = fetch.mock.lastCall!;
     expect(new URL(url, 'http://x').searchParams.get('query')).toBe('дрон & 100%');
+    expect(new URL(url, 'http://x').searchParams.get('cursor')).toBe('WyJhIl0');
     expect(init).toMatchObject({ method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error' });
   });
 
@@ -29,11 +30,11 @@ describe('HTTP music library', () => {
     const { fetch, library } = setup(() => json(204));
     await library.setLiked(ID, true);
     expect(fetch.mock.lastCall).toMatchObject([`/api/music/liked/${ID}`, { method: 'PUT', body: '{"liked":true}' }]);
-    for (const call of [(l: typeof library) => l.search('', 0), (l: typeof library) => l.liked(0), (l: typeof library) => l.setLiked(ID, true)]) {
+    for (const call of [(l: typeof library) => l.search('', null), (l: typeof library) => l.liked(null), (l: typeof library) => l.setLiked(ID, true)]) {
       await expect(call(setup(() => json(401)).library)).rejects.toBeInstanceOf(MusicSignedOutError);
       await expect(call(setup(() => json(503)).library)).rejects.toThrow('HTTP 503');
     }
-    await expect(setup(() => json(200, { tracks: [{ ...dto, storageKey: 'x' }], nextOffset: null })).library.liked(0)).rejects.toThrow();
+    await expect(setup(() => json(200, { tracks: [{ ...dto, storageKey: 'x' }], nextCursor: null })).library.liked(null)).rejects.toThrow();
   });
 });
 

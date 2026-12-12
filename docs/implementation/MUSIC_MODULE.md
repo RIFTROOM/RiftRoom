@@ -8,6 +8,8 @@
 >
 > Справжній PlaybackEngine (модуль `playback`, Stage 8) не створювався. Stage 4 **не** завершено: Auth (4.6) і адаптивність за D-9 (4.7) лишаються. Stage 3 PR D не виконано.
 
+> **Stage 8:** цей документ описує демо-режим, який лишився без змін. Справжній звук, каталог, черга й «Вподобане» в локальному opt-in — [PLAYBACK_MUSIC.md](PLAYBACK_MUSIC.md).
+
 > **D-15, redesign 3/3:** Music у головній області — сторінка `MusicPage`, у контекстній панелі — компактний `NowPlaying`, на телефоні — `MusicMiniPlayer`; усі три читають одну playback session; ports, domain, application і `FakePlaybackEngine` не змінено — [CHAT_MUSIC_PAGES.md](CHAT_MUSIC_PAGES.md).
 
 ## 1. Що змінилося
