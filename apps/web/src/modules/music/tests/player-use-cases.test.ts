@@ -98,6 +98,21 @@ describe('player use cases', () => {
     expect(state().library!.results).toMatchObject({ status: 'ready', hasMore: false });
   });
 
+  it('a failed new search is retried as a new search, not as the next page of the old one', async () => {
+    const { library, player, shown } = setup();
+    library.search.mockResolvedValueOnce(page('ab', { nextCursor: 'after-b' }));
+    player.setAccount('ann');
+    await settle();
+    library.search.mockRejectedValueOnce(new Error('offline'));
+    player.setQuery('дрон');
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
+    library.search.mockResolvedValueOnce(page('c'));
+    player.loadMore('results');
+    await settle();
+    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['дрон', null]);
+    expect(shown('results')).toBe('c');
+  });
+
   it('a like shows at once, on every view, and is saved; quick presses end in the last wish', async () => {
     const { library, player, shown, state } = setup();
     player.setAccount('ann');

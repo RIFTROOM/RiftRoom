@@ -29,6 +29,8 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
   const known = new Map<string, Track>();
   const requests: Record<ListName, AbortController> = { results: new AbortController(), liked: new AbortController() };
   const cursors: Record<ListName, string | null> = { results: null, liked: null };
+  /** What each list asked for last: a retry after a failure asks for exactly that again. */
+  const lastAsked: Record<ListName, 'start' | 'next'> = { results: 'start', liked: 'start' };
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   /** Per track: what the user last asked for, and what the server is known to have. */
   const likes = new Map<TrackId, { wanted: boolean; saved: boolean; saving: boolean }>();
@@ -71,6 +73,7 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
     requests[name].abort();
     const mine = new AbortController();
     requests[name] = mine;
+    lastAsked[name] = from;
     const before = from === 'start' ? [] : read()[name].tracks;
     // The old list stays on the screen until the new one is here: no flicker while typing.
     patch({ [name]: { ...read()[name], status: 'loading' } });
@@ -168,8 +171,8 @@ export function createPlayerUseCases({ library, controls, store, onSignedOut }: 
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => void loadPage('results', 'start'), SEARCH_DELAY_MS);
     },
-    /** The next page — or, after a failure, the list once more. */
-    loadMore: (name: ListName) => void loadPage(name, read()[name].status === 'error' && read()[name].tracks.length === 0 ? 'start' : 'next'),
+    /** The next page — or, after a failure, the same request once more. */
+    loadMore: (name: ListName) => void loadPage(name, read()[name].status === 'error' ? lastAsked[name] : 'next'),
     reload: (name: ListName) => void loadPage(name, 'start'),
 
     toggleLike,
