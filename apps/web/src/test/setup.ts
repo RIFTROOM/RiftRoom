@@ -1,5 +1,8 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Every surface is lazy: with all packages tested at once the first import alone can take longer than the default second.
+configure({ asyncUtilTimeout: 5_000 });
 
 // Radix Tooltip (Popper) measures its anchor with ResizeObserver, which jsdom does not implement.
 class ResizeObserverStub {
