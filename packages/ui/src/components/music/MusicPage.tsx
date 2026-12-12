@@ -134,8 +134,11 @@ export function MusicPage({
       </div>
 
       <ScrollArea className="min-h-0 flex-1 border-t">
-        <div aria-label={labels.page} className={cn('flex flex-col gap-10 pt-6 pb-8', player && 'pr-4')}>
-          {/* `pr-4`: the library makes the page scroll, and the scrollbar lies over the content. */}
+        <div aria-label={labels.page} className={cn('relative flex flex-col gap-10 pt-6 pb-8', player && 'pr-4')}>
+          {/*
+           * `relative`: the visually hidden labels are absolute; they must scroll with the page, not stretch the app frame.
+           * `pr-4`: the library makes the page scroll, and the scrollbar lies over the content.
+           */}
           {/* Now playing: artwork beside the details when there is room, above them when not. */}
           <div data-slot="music-now" className="flex flex-col gap-6 @2xl/music:flex-row @2xl/music:items-end @2xl/music:gap-10">
             <TrackCover track={track} className="aspect-square w-full max-w-[min(18rem,32dvh)] self-center @2xl/music:w-64 @2xl/music:self-auto @5xl/music:w-80 @5xl/music:max-w-80" />

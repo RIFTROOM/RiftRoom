@@ -314,6 +314,8 @@ test.describe('Real playback (Stage 8)', () => {
 
   test('search and the queue: order, next, previous, the end of a track — always the one element', async ({ page }) => {
     await openMusic(page);
+    // Only the page scrolls: with a frame that could, a jump to a row (find in page) would push the header away for good.
+    expect(await page.locator('[data-slot="workspace-frame"]').evaluate((frame) => frame.scrollHeight - frame.clientHeight)).toBe(0);
     const search = stage(page).getByRole('searchbox', { name: 'Пошук треків' });
     await search.fill('НОТА');
     await expect(results(page).getByRole('listitem')).toHaveCount(2);
