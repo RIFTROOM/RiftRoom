@@ -11,6 +11,14 @@ export const dock = (page: Page) => page.getByRole('complementary', { name: 'В�
 export const player = (page: Page) => page.getByRole('region', { name: 'Плеєр', exact: true });
 export const announcer = (page: Page) => page.getByTestId('workspace-announcer');
 
+/** What was coming in has come in (DESIGN D-19): boxes, colours and contrast are those of the page at rest. */
+export async function settled(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every(({ playState, effect }) => playState !== 'running' || effect?.getTiming().iterations === Infinity));
+}
+
+/** How long the longest motion on the page takes, ms: with reduced motion everything is over in a hundredth. */
+export const longestMotion = (page: Page) => page.evaluate(() => Math.max(0, ...document.getAnimations().map(({ effect }) => Number(effect?.getComputedTiming().endTime ?? 0))));
+
 type Module = 'Чат' | 'Музика';
 
 /** What the Stage shows for a Workspace path (the URL is the source of truth). */
@@ -31,6 +39,11 @@ export async function openWorkspace(page: Page, path = '/') {
 }
 
 export async function waitForWorkspace(page: Page, path: string) {
+  await shows(page, path);
+  await settled(page);
+}
+
+async function shows(page: Page, path: string) {
   // The current track and its text take the whole Music page; Escape or the player leads out of them.
   if (!/^\/music\/(now|lyrics)$/.test(path)) await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
   const inStage = stageModuleFor(path);
@@ -75,6 +88,7 @@ export async function expectEachModuleOnce(page: Page) {
 
 /** axe-core (WCAG 2.x A / AA) on the current page; returns the violations. */
 export async function axeViolations(page: Page) {
+  await settled(page);
   await page.addScriptTag({ content: axeSource });
   return page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe;

@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { AUTH_ROUTES } from '@riftroom/contracts';
+import { settled } from '../e2e/helpers';
 
 /*
  * What the specs that listen to real audio share: an account on the running stack, the places of the page, and a probe
@@ -111,6 +112,7 @@ export async function openMusic(page: Page): Promise<void> {
   await signIn(page);
   await page.goto('/music/library');
   await expect(playRow(page, LONG)).toBeVisible();
+  await settled(page);
 }
 
 export async function play(page: Page, title: string): Promise<void> {

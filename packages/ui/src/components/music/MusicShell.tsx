@@ -32,7 +32,7 @@ export interface MusicShellProps {
  */
 export function MusicShell({ label, title, sidebar, search, appNavigation, account, player, tabs, immersive = false, scrollRef, children }: MusicShellProps) {
   return (
-    <div data-slot="music-shell" className="@container/app relative isolate h-dvh w-full overflow-hidden">
+    <div data-slot="music-shell" className="@container/app relative isolate h-dvh w-full overflow-clip">
       <div data-slot="music-frame" data-app-frame="" data-immersive={immersive} className="group/app relative isolate h-full tracking-[-0.02em] text-glass-foreground">
 
         <div className="contents group-data-[immersive=true]/app:hidden">{sidebar}</div>

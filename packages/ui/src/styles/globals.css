@@ -14,6 +14,7 @@
 @import '../tokens/tokens.css';
 @import '../tokens/theme.css';
 @import '../tokens/glass.css';
+@import './motion.css';
 
 /* Class names used by the package's own components. Tests are not scanned. */
 @source '../';
@@ -67,17 +68,12 @@
     *,
     ::before,
     ::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-
-    /* Overlays appear and disappear instantly (DESIGN §2.5): no enter / exit keyframes at all, so Radix
-       Presence unmounts on close instead of waiting for an animationend. */
-    [class*='animate-in'],
-    [class*='animate-out'] {
+      /* No keyframes at all (DESIGN §2.5), not very short ones: nothing is faded even for a frame, and Radix Presence
+         unmounts an overlay on close instead of waiting for an animationend. */
       animation-name: none !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
     }
   }
 }

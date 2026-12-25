@@ -82,6 +82,9 @@ function Brand({ rail = false }: { rail?: boolean }) {
 
 const nothing = () => undefined;
 
+/** Longer than the entrance of the widgets (packages/ui/src/styles/motion.css). */
+const INTRO_MS = 1_000;
+
 /** Global search above the page (D-15). Not available yet — shown disabled and labelled so. */
 function HeaderSearch() {
   return (
@@ -151,6 +154,12 @@ export function WorkspaceView() {
   const surfaceFor = (id: string): DockableSurface | undefined => surfaces.find((surface) => surface.id === id);
   const stageId = layout.stage.kind === 'dockable' ? layout.stage.id : null;
   const frameRef = useRef<HTMLDivElement>(null);
+
+  // The entrance is for the first look at the app, not for the way from page to page.
+  useEffect(() => {
+    const timer = setTimeout(() => delete document.documentElement.dataset['intro'], INTRO_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // The last move, derived while rendering (no effect → no extra render): from → to of the Stage.
   const [trackedStage, setTrackedStage] = useState(stageId);

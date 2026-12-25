@@ -89,6 +89,7 @@ export { NavigationStrip, type NavigationStripProps } from './components/navigat
 // The look of the app (DESIGN D-18): the blurred cover behind everything and the glass on it.
 export { AppBackdrop } from './components/shell/AppBackdrop';
 export { AppBrand } from './components/shell/AppBrand';
+export { LikeHeart, PlayPause } from './components/shell/icons';
 export { glassPanel, glassWidget, pageTitle } from './components/shell/glass';
 export { WorkspaceFrame, type WorkspaceFrameProps } from './components/workspace/WorkspaceFrame';
 export { WorkspaceHeader, type WorkspaceHeaderProps } from './components/workspace/WorkspaceHeader';

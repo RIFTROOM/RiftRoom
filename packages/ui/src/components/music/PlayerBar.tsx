@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { AudioLines, Heart, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, ListMusic, Maximize2, MicVocal, Repeat, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { useChanged } from '../../lib/use-changed';
 import { cn } from '../../lib/utils';
+import { LikeHeart, PlayPause } from '../shell/icons';
 import { musicFocus, MusicIconButton, MusicSlider } from './controls';
 import { glassWidget } from '../shell/glass';
 import { TrackCover, type MusicTrackItem } from './TrackCover';
@@ -117,6 +119,8 @@ const PANELS = [
 export function PlayerBar(props: PlayerBarProps) {
   const { labels, track, isPlaying, volume, notice, openPanel } = props;
   const none = track === null;
+  // Another track comes in; the one that is there when a page opens does not.
+  const anotherTrack = useChanged(track?.id);
   return (
     <section
       aria-label={labels.player}
@@ -130,18 +134,18 @@ export function PlayerBar(props: PlayerBarProps) {
       )}
     >
       {notice && (
-        <p role="alert" className="absolute bottom-[calc(100%+10px)] left-1/2 w-max max-w-[90%] -translate-x-1/2 rounded-3xl bg-[#eeeeee] px-5 py-2.5 text-center text-sm text-[#111111]">
+        <p role="alert" className="motion-rise absolute bottom-[calc(100%+10px)] left-1/2 w-max max-w-[90%] -translate-x-1/2 rounded-3xl bg-[#eeeeee] px-5 py-2.5 text-center text-sm text-[#111111]">
           {notice}
         </p>
       )}
       <div className="flex min-w-0 items-center gap-3 @max-app-tight/app:gap-1 @max-app-phone/app:flex-1">
         <button type="button" disabled={none} onClick={() => props.onPanel('now')} className={cn('flex min-w-0 cursor-pointer items-center gap-3 rounded-xl text-left disabled:cursor-default', musicFocus)}>
-          <TrackCover track={track} className="size-[58px] rounded-[9px] @max-app-rail/app:size-[46px] @max-app-phone/app:size-[43px]" />
+          <TrackCover key={track?.id} track={track} className={cn('size-[58px] rounded-[9px] @max-app-rail/app:size-[46px] @max-app-phone/app:size-[43px]', anotherTrack && 'motion-zoom')} />
           {track ? (
             <>
               {/* The name is the action plus the visible text, so voice control matches what is seen (WCAG 2.5.3). */}
               <span className="sr-only">{labels.expand}:</span>{' '}
-              <span className="min-w-0">
+              <span key={track.id} className={cn('min-w-0', anotherTrack && 'motion-rise')}>
                 <b className="block truncate text-[15px] font-semibold @max-app-phone/app:text-sm">{track.title}</b>{' '}
                 <span className="block truncate text-sm text-glass-dim @max-app-phone/app:text-[13px]">{track.artist}</span>
               </span>
@@ -152,7 +156,7 @@ export function PlayerBar(props: PlayerBarProps) {
         </button>
         {track && (
           <MusicIconButton label={labels.like} pressed={props.liked} onClick={props.onToggleLike} className="@max-app-phone/app:hidden">
-            <Heart aria-hidden="true" strokeWidth={1.8} fill={props.liked ? 'currentColor' : 'none'} />
+            <LikeHeart key={track.id} liked={props.liked} />
           </MusicIconButton>
         )}
       </div>
@@ -166,7 +170,7 @@ export function PlayerBar(props: PlayerBarProps) {
             <SkipBack aria-hidden="true" fill="currentColor" strokeWidth={1.8} />
           </MusicIconButton>
           <MusicIconButton label={isPlaying ? labels.pause : labels.play} disabled={none} onClick={props.onTogglePlay} className="size-[39px] bg-primary text-glass-ink hover:bg-glass-primary-hover hover:text-glass-ink">
-            {isPlaying ? <Pause aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />}
+            <PlayPause isPlaying={isPlaying} />
           </MusicIconButton>
           <MusicIconButton label={labels.next} disabled={!props.hasNext} onClick={props.onNext}>
             <SkipForward aria-hidden="true" fill="currentColor" strokeWidth={1.8} />

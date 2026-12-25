@@ -35,7 +35,7 @@ export function AuthLayout({ brand, title, description, badge, children, footer,
         className,
       )}
     >
-      <div className={cn(glassWidget, 'flex w-full max-w-[464px] flex-col gap-7 bg-glass-widget-strong px-5 py-6 sm:p-8')}>
+      <div className={cn(glassWidget, 'motion-zoom flex w-full max-w-[464px] flex-col gap-7 bg-glass-widget-strong px-5 py-6 sm:p-8')}>
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">{brand}</div>
           {badge}

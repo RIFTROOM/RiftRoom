@@ -172,7 +172,7 @@ export function ChatPage({
           <div role="log" aria-label={labels.messages}>
             {/* relative: the sr-only author names are absolutely positioned — their containing block must be
                 inside the scroll viewport, or they escape it and stretch the page (Stage 4.7). */}
-            <ol className="relative mx-auto flex max-w-[52rem] flex-col gap-4 px-4 py-6 @3xl/chat:px-6">
+            <ol className="motion-cascade relative mx-auto flex max-w-[52rem] flex-col gap-4 px-4 py-6 @3xl/chat:px-6">
               {messages.map((message) => (
                 <li key={message.id} className={cn('flex min-w-0 items-end gap-3', message.own && 'flex-row-reverse')}>
                   {!message.own && <PersonAvatar name={message.author} initials={message.initials} url={message.avatarUrl} className="size-8" />}
@@ -219,7 +219,7 @@ export function ChatPage({
       // focus rings at the edges without changing the content (and container) width.
       className={cn('@container/chat -mx-2 flex h-full min-h-0 min-w-0 flex-col overflow-y-auto px-2', className)}
     >
-      <div data-slot="page-header" className="flex min-w-0 items-center justify-between gap-3 pt-1 pb-4">
+      <div data-slot="page-header" className="motion-rise flex min-w-0 items-center justify-between gap-3 pt-1 pb-4">
         <h2 id={titleId} className={cn('min-w-0 truncate outline-none', pageTitle)}>
           {labels.title}
         </h2>
@@ -230,7 +230,7 @@ export function ChatPage({
         )}
       </div>
 
-      <div className="flex min-h-80 flex-1 gap-3.5 pb-px">
+      <div className="motion-cascade flex min-h-80 flex-1 gap-3.5 pb-px [--motion-after:40ms]">
         {/* Conversations: the whole width when narrow and nothing is open; a 20rem column when wide. */}
         <section
           ref={listRef}

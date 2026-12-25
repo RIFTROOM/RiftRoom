@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Plus, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { musicFocus, MusicIconButton, MusicViewLink, type MusicLinks } from './controls';
+import { ActivePlate } from '../shell/ActivePlate';
 import { AppBrand } from '../shell/AppBrand';
 import { glassWidget } from '../shell/glass';
 import { TrackCover } from './TrackCover';
@@ -22,7 +23,7 @@ export interface MusicPlaylistItem {
 /** On the 72 px rail a name is for screen readers and the tooltip only. */
 const name = 'min-w-0 truncate @max-app-rail/app:sr-only';
 const link = cn(
-  'flex shrink-0 items-center rounded-[11px] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-glass-active aria-[current=page]:text-primary @max-app-rail/app:justify-center @max-app-rail/app:gap-0 @max-app-rail/app:px-0',
+  'flex shrink-0 items-center rounded-[11px] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-transparent aria-[current=page]:text-primary @max-app-rail/app:justify-center @max-app-rail/app:gap-0 @max-app-rail/app:px-0',
   musicFocus,
 );
 
@@ -76,7 +77,8 @@ export function MusicSidebar({ label, brand, homeView, sections, footerSections,
       <MusicViewLink view={homeView} links={links} title={brand} className={cn(link, 'my-3 h-[50px] px-3.5 hover:bg-transparent')}>
         <AppBrand name={brand} rail />
       </MusicViewLink>
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 [scrollbar-width:none]">
+      <div className="motion-cascade relative -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 [--motion-step:24ms] [scrollbar-width:none]">
+        <ActivePlate />
         {sections.map((section) => (
           <MusicSectionLink key={section.view} section={section} current={current} links={links} />
         ))}
@@ -124,7 +126,7 @@ export interface MusicTabsProps {
   more: { label: string; icon: LucideIcon; onOpen: () => void };
 }
 
-const tab = cn('flex h-full min-w-11 cursor-pointer flex-col items-center justify-center gap-[3px] rounded-xl px-1 text-xs text-[#c2c2c9] aria-[current=page]:text-primary [&_svg]:size-[21px]', musicFocus);
+const tab = cn('flex h-[calc(100%-12px)] min-w-11 cursor-pointer flex-col items-center justify-center gap-[3px] rounded-xl px-1 text-xs text-[#c2c2c9] aria-[current=page]:text-primary [&_svg]:size-[21px]', musicFocus);
 
 /** The same sections for a thumb: a floating bar under the player on a phone. */
 export function MusicTabs({ label, sections, current, links, more }: MusicTabsProps) {
@@ -134,8 +136,9 @@ export function MusicTabs({ label, sections, current, links, more }: MusicTabsPr
       data-slot="music-tabs"
       className={cn(glassWidget, 'absolute inset-x-(--app-edge) bottom-(--app-bottom) z-10 hidden h-(--app-tabs) items-center justify-evenly rounded-[18px] bg-[#121215a6] @max-app-phone/app:flex')}
     >
+      <ActivePlate className="rounded-xl" />
       {sections.map(({ view, label: text, icon: Icon }) => (
-        <MusicViewLink key={view} view={view} links={links} aria-current={view === current ? 'page' : undefined} className={tab}>
+        <MusicViewLink key={view} view={view} links={links} aria-current={view === current ? 'page' : undefined} className={cn(tab, 'relative')}>
           <Icon aria-hidden="true" strokeWidth={1.8} />
           {text}
         </MusicViewLink>

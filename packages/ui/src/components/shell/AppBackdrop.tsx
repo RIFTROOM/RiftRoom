@@ -39,7 +39,7 @@ export function AppBackdrop({ coverUrl }: { coverUrl: string | null }) {
             setLayers((now) => now.map((layer) => (layer.url === url ? { url, dimming: measured } : layer)));
           }}
           style={{ filter: `blur(clamp(36px, 5cqw, 96px)) saturate(1.18) brightness(${dimming ?? 1})` }}
-          className={cn('absolute -inset-[10%] size-[120%] max-w-none object-cover transition-opacity duration-650 ease-[ease]', live && url === newest?.url ? 'opacity-100' : 'opacity-0')}
+          className={cn('absolute -inset-[10%] size-[120%] max-w-none object-cover transition-[opacity,scale] duration-[650ms,1200ms] ease-out', live && url === newest?.url ? 'scale-100 opacity-100' : 'scale-110 opacity-0')}
         />
       ))}
       <div className="absolute inset-0 bg-[linear-gradient(165deg,rgba(12,12,16,0.28),rgba(13,13,15,0.32)_42%,rgba(10,10,13,0.63))]" />

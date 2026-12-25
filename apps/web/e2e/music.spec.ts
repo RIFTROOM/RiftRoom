@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, moveTo, openWorkspace, player, stage, startMusic, visiblePlaybackControls, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, longestMotion, moveTo, openWorkspace, player, stage, startMusic, visiblePlaybackControls, waitForWorkspace } from './helpers';
 
 /*
  * The Music page (DESIGN D-17) in the demo: its frame by geometry and computed styles, its views by what the listener
@@ -199,6 +199,6 @@ test.describe('reduced motion', () => {
   test('a cover changes at once and nothing keeps moving', async ({ page }) => {
     await startMusic(page, '/music/library');
     await expect.poll(async () => (await backdrop(page)).shown.length).toBe(1);
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    expect(await longestMotion(page)).toBeLessThanOrEqual(0.02);
   });
 });

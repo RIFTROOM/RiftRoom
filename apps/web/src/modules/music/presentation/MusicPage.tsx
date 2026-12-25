@@ -166,17 +166,20 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
           <MusicTabs label={pageCopy.sections} sections={TABS} current={key} links={links} more={{ label: pageCopy.more, icon: Menu, onOpen: () => show({ kind: 'more' }) }} />
         }
       >
-        {!signedIn ? (
-          <p className="px-4 py-[75px] text-center text-glass-dim">{pageCopy.locked}</p>
-        ) : view.name === 'home' ? (
-          <HomeView />
-        ) : view.name === 'sound' ? (
-          <SoundView />
-        ) : view.name === 'now' || view.name === 'lyrics' ? (
-          <NowView text={view.name === 'lyrics'} />
-        ) : (
-          <LibraryView view={view} />
-        )}
+        {/* Another view is another element: it comes in. The cover and the text of a track are one view. */}
+        <div key={isImmersive(view.name) ? 'track' : key} className="motion-cascade">
+          {!signedIn ? (
+            <p className="px-4 py-[75px] text-center text-glass-dim">{pageCopy.locked}</p>
+          ) : view.name === 'home' ? (
+            <HomeView />
+          ) : view.name === 'sound' ? (
+            <SoundView />
+          ) : view.name === 'now' || view.name === 'lyrics' ? (
+            <NowView text={view.name === 'lyrics'} />
+          ) : (
+            <LibraryView view={view} />
+          )}
+        </div>
       </MusicShell>
       {dialog?.kind === 'more' && <MoreDialog sections={MORE} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'track' && <TrackDialog trackId={dialog.trackId} onClose={() => setDialog(null)} onNewPlaylist={(withTrack) => show({ kind: 'create', withTrack })} />}

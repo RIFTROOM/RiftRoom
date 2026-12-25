@@ -31,6 +31,7 @@
   --rr-duration-fast: 120ms;
   --rr-duration-base: 200ms;
   --rr-duration-layout: 320ms;
+  --rr-duration-page: 380ms;
   --rr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --rr-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 

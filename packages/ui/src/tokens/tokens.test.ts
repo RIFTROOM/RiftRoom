@@ -117,14 +117,14 @@ const bezier = (name: string) => resolveToken(name).match(/[\d.]+/g)?.map(Number
 
 describe('motion tokens', () => {
   it('keeps the JS mirror equal to the CSS tokens', () => {
-    expect(durations).toEqual({ fast: ms('--rr-duration-fast'), base: ms('--rr-duration-base'), layout: ms('--rr-duration-layout') });
+    expect(durations).toEqual({ fast: ms('--rr-duration-fast'), base: ms('--rr-duration-base'), layout: ms('--rr-duration-layout'), page: ms('--rr-duration-page') });
     expect([...easings.out]).toEqual(bezier('--rr-ease-out'));
     expect([...easings.inOut]).toEqual(bezier('--rr-ease-in-out'));
   });
 
-  it('removes overlay enter / exit keyframes under prefers-reduced-motion (instant change, DESIGN §2.5)', () => {
+  it('removes every keyframe under prefers-reduced-motion (instant change, DESIGN §2.5)', () => {
     const reduced = globalsCss.slice(globalsCss.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\[class\*='animate-in'\],\s*\[class\*='animate-out'\]\s*\{\s*animation-name: none !important;/);
+    expect(reduced).toMatch(/\*,\s*::before,\s*::after\s*\{[^}]*animation-name: none !important;/);
   });
 
   it('D-3 B: loads Inter with the opsz axis and lets large sizes use the Display cut', () => {

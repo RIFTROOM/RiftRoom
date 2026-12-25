@@ -71,7 +71,7 @@ export function FriendsActivity({ labels, friends, status = 'ready', variant = '
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll container must be reachable from the keyboard (WCAG 2.1.1, axe scrollable-region-focusable)
           tabIndex={strip ? 0 : undefined}
           className={cn(
-            'flex gap-1',
+            'motion-cascade flex gap-1 [--motion-after:120ms]',
             strip ? '-mx-1 snap-x flex-row gap-2 overflow-x-auto rounded-xl px-1 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'flex-col',
           )}
         >

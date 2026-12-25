@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import {
   Equalizer,
-  Heart,
+  LikeHeart,
   Image,
   LyricsText,
   MicVocal,
@@ -86,7 +86,7 @@ export function NowView({ text }: { text: boolean }) {
       {title}
       <NowPlayingView track={toItem(track)} text={verses} note={text && mine?.lyrics ? (mine.lyrics.synced ? pageCopy.lyricsSynced : pageCopy.lyricsPlain) : undefined}>
         <MusicIconButton label={playerLabels.like} pressed={liked} onClick={() => useCases.toggleLike(track.id)}>
-          <Heart aria-hidden="true" strokeWidth={1.8} fill={liked ? 'currentColor' : 'none'} />
+          <LikeHeart key={track.id} liked={liked} />
         </MusicIconButton>
         <MusicViewLink view={text ? 'now' : 'lyrics'} links={links} className={musicPill()}>
           {text ? <Image aria-hidden="true" strokeWidth={1.8} /> : <MicVocal aria-hidden="true" strokeWidth={1.8} />}
