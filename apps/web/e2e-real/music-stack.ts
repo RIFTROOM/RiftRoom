@@ -9,9 +9,8 @@ import { AUTH_ROUTES } from '@riftroom/contracts';
 const MAILPIT = process.env.RIFTROOM_E2E_MAILPIT_URL ?? 'http://127.0.0.1:8025';
 const API = `http://127.0.0.1:${process.env.RIFTROOM_API_PORT ?? '3000'}`;
 const WEB = `http://localhost:${process.env.RIFTROOM_E2E_WEB_PORT ?? '5174'}`;
-const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toLowerCase();
-const EMAIL = `pb-${RUN}@riftroom.test`;
-const PASSWORD = `rift playback ${RUN} пароль`;
+/** The account of the running spec. One worker runs every spec and loads this module once, so each spec registers its own. */
+let account = { email: '', password: '' };
 
 export const LONG = 'Тестовий дрон'; // 90 s
 export const SHORT_ONE = 'Коротка нота'; // 3 s
@@ -74,9 +73,12 @@ export const calls = (page: Page, type: string) => page.evaluate((name) => windo
 export const currentTime = (page: Page) => page.evaluate(() => window.probe.player()?.currentTime ?? -1);
 export const isPaused = (page: Page) => page.evaluate(() => window.probe.player()?.paused ?? true);
 
+/** Registers and verifies a new account; `signIn` uses it from now on. */
 export async function verifiedAccount(request: APIRequestContext): Promise<void> {
+  const run = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+  const { email, password } = (account = { email: `pb-${run}@riftroom.test`, password: `rift playback ${run} пароль` });
   const register = await request.post(`${API}${AUTH_ROUTES.register}`, {
-    data: { email: EMAIL, handle: `pb_${RUN}`, displayName: 'Синтетичний Слухач', password: PASSWORD },
+    data: { email, handle: `pb_${run}`, displayName: 'Синтетичний Слухач', password },
     headers: { Origin: WEB },
   });
   expect(register.status(), 'register').toBe(202);
@@ -85,7 +87,7 @@ export async function verifiedAccount(request: APIRequestContext): Promise<void>
     .poll(
       async () => {
         const list = (await (await fetch(`${MAILPIT}/api/v1/messages?limit=500`)).json()) as { messages: { ID: string; To: { Address: string }[] }[] };
-        const mail = list.messages.find((message) => message.To.some((to) => to.Address === EMAIL));
+        const mail = list.messages.find((message) => message.To.some((to) => to.Address === email));
         if (!mail) return false;
         const body = (await (await fetch(`${MAILPIT}/api/v1/message/${mail.ID}`)).json()) as { Text: string };
         token = /verify-email#token=([A-Za-z0-9_-]+)/.exec(body.Text)?.[1];
@@ -99,7 +101,7 @@ export async function verifiedAccount(request: APIRequestContext): Promise<void>
 
 /** Straight to the API, so most tests need no form; the cookie lands in the page's context. */
 export async function signIn(page: Page): Promise<void> {
-  const response = await page.context().request.post(`${WEB}${AUTH_ROUTES.login}`, { data: { email: EMAIL, password: PASSWORD }, headers: { Origin: WEB } });
+  const response = await page.context().request.post(`${WEB}${AUTH_ROUTES.login}`, { data: account, headers: { Origin: WEB } });
   expect(response.status(), 'sign-in').toBe(200);
 }
 
