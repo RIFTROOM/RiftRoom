@@ -9,10 +9,11 @@ interface Layer {
 }
 
 /**
- * The blurred cover behind the whole Music page. The next cover fades in over the previous one, and only once it has
+ * The blurred cover of the current track behind every page of the app (DESIGN D-18). Rendered once, outside the pages, so
+ * moving between them never repaints it. The next cover fades in over the previous one, and only once it has
  * loaded; without a cover — a neutral grey. Decorative.
  */
-export function MusicBackdrop({ coverUrl }: { coverUrl: string | null }) {
+export function AppBackdrop({ coverUrl }: { coverUrl: string | null }) {
   const [layers, setLayers] = useState<readonly Layer[]>([]);
   const wanted = layers.at(-1)?.url ?? null;
   // At most two pictures: the one that is shown and the one that replaces it.
@@ -23,9 +24,9 @@ export function MusicBackdrop({ coverUrl }: { coverUrl: string | null }) {
   return (
     <div
       aria-hidden="true"
-      data-slot="music-backdrop"
+      data-slot="app-backdrop"
       data-live={live}
-      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-(--music-base) bg-[radial-gradient(ellipse_at_56%_-20%,#68686b_0%,#474749_44%,#272729_95%)]"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-(--app-base) bg-[radial-gradient(ellipse_at_56%_-20%,#68686b_0%,#474749_44%,#272729_95%)]"
     >
       {layers.map(({ url, dimming }) => (
         <img

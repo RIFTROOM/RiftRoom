@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Search, SendHorizontal } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '../../primitives/avatar';
@@ -6,8 +6,6 @@ import { Badge } from '../../primitives/badge';
 import { Button } from '../../primitives/button';
 import { ScrollArea } from '../../primitives/scroll-area';
 import { Textarea } from '../../primitives/textarea';
-import { WidgetPanel } from '../workspace/WidgetPanel';
-import type { WorkspacePlacement } from '../workspace/WorkspaceDock';
 
 /** Presentation DTO (not a transport contract): everything is already formatted for display. */
 export interface ChatConversationItem {
@@ -33,9 +31,8 @@ export interface ChatMessageItem {
   own?: boolean;
 }
 
-export interface ChatWidgetLabels {
+export interface ChatLabels {
   title: string;
-  expand: string;
   collapse: string;
   searchPlaceholder: string;
   conversations: string;
@@ -49,29 +46,6 @@ export interface ChatWidgetLabels {
   unread: (count: number) => string;
 }
 
-export interface ChatWidgetProps {
-  placement: WorkspacePlacement;
-  labels: ChatWidgetLabels;
-  conversations: readonly ChatConversationItem[];
-  activeConversationId?: string;
-  /** Messages of the active conversation (stage placement). */
-  messages?: readonly ChatMessageItem[];
-  /** Subtitle under the active conversation title, e.g. "Слухає Midnight Echo". */
-  activeConversationSubtitle?: string;
-  searchValue?: string;
-  onSearchChange?: (value: string) => void;
-  onSelectConversation?: (id: string) => void;
-  onExpand?: () => void;
-  onCollapse?: () => void;
-  /** Controlled draft; without it the composer keeps its own local state. */
-  draft?: string;
-  onDraftChange?: (value: string) => void;
-  onSend?: (text: string) => void;
-  /** Extra header actions (e.g. "new conversation"), rendered only when the app supports them. */
-  actions?: ReactNode;
-  className?: string;
-}
-
 export function PersonAvatar({ name, initials, url, className }: { name: string; initials: string; url?: string; className?: string }) {
   return (
     <Avatar className={cn('size-11', className)}>
@@ -83,7 +57,7 @@ export function PersonAvatar({ name, initials, url, className }: { name: string;
 
 export function SearchField({ id, placeholder, value, onChange }: { id: string; placeholder: string; value?: string; onChange?: (v: string) => void }) {
   return (
-    <div className="flex h-11 shrink-0 items-center gap-3 rounded-full bg-surface-2 px-4 text-muted-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+    <div className="flex h-11 shrink-0 items-center gap-3 rounded-full border bg-surface-2 px-4 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
       <Search aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
       <label htmlFor={id} className="sr-only">
         {placeholder}
@@ -112,7 +86,7 @@ export function ConversationList({
 }: {
   conversations: readonly ChatConversationItem[];
   activeId?: string;
-  labels: ChatWidgetLabels;
+  labels: ChatLabels;
   onSelect?: (id: string) => void;
   roomy: boolean;
   /** Soft fade at the bottom edge in the Dock, so a cut-off row reads as "more below". */
@@ -172,7 +146,14 @@ export function Composer({
   onDraftChange,
   onSend,
   sendUnavailable,
-}: Pick<ChatWidgetProps, 'labels' | 'draft' | 'onDraftChange' | 'onSend'> & { sendUnavailable?: { label: string; note: string } }) {
+}: {
+  labels: ChatLabels;
+  /** Controlled draft; without it the composer keeps its own local state. */
+  draft?: string;
+  onDraftChange?: (value: string) => void;
+  onSend?: (text: string) => void;
+  sendUnavailable?: { label: string; note: string };
+}) {
   const id = useId();
   const noteId = useId();
   const [localDraft, setLocalDraft] = useState('');
@@ -224,145 +205,5 @@ export function Composer({
         </p>
       )}
     </div>
-  );
-}
-
-function ConversationPane({
-  conversation,
-  subtitle,
-  messages,
-  labels,
-  composer,
-}: {
-  conversation?: ChatConversationItem;
-  subtitle?: string;
-  messages: readonly ChatMessageItem[];
-  labels: ChatWidgetLabels;
-  composer: ReactNode;
-}) {
-  if (!conversation) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg text-body text-muted-foreground">
-        {labels.selectConversation}
-      </div>
-    );
-  }
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
-      <div className="flex min-w-0 items-center gap-3 border-b pb-4">
-        <PersonAvatar name={conversation.title} initials={conversation.initials} url={conversation.avatarUrl} className="size-10" />
-        <div className="min-w-0">
-          <p className="truncate text-lead font-medium">{conversation.title}</p>
-          {subtitle && <p className="truncate text-body text-muted-foreground">{subtitle}</p>}
-        </div>
-      </div>
-      {messages.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center text-body text-muted-foreground">{labels.noMessages}</div>
-      ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div role="log" aria-label={labels.messages}>
-          <ol className="relative flex flex-col gap-4 pr-3">
-            {messages.map((message) => (
-              <li key={message.id} className={cn('flex min-w-0 items-end gap-3', message.own && 'flex-row-reverse')}>
-                {!message.own && (
-                  <PersonAvatar name={message.author} initials={message.initials} url={message.avatarUrl} className="size-8" />
-                )}
-                <div className={cn('flex max-w-[75%] min-w-0 flex-col gap-1', message.own && 'items-end')}>
-                  <p
-                    className={cn(
-                      'rounded-2xl px-4 py-2.5 text-chat break-words whitespace-pre-wrap',
-                      message.own ? 'rounded-br-md bg-surface-3' : 'rounded-bl-md bg-surface-2',
-                    )}
-                  >
-                    <span className="sr-only">{message.author}: </span>
-                    {message.text}
-                  </p>
-                  <span className="px-1 text-caption text-muted-foreground tabular-nums">{message.timeLabel}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
-          </div>
-        </ScrollArea>
-      )}
-      {composer}
-    </div>
-  );
-}
-
-/**
- * Chat as a dockable widget (DESIGN §5.2). Presentational: data and callbacks only — no network,
- * no stores. The Workspace tells it where it is via `placement`.
- */
-export function ChatWidget({
-  placement,
-  labels,
-  conversations,
-  activeConversationId,
-  messages = [],
-  activeConversationSubtitle,
-  searchValue,
-  onSearchChange,
-  onSelectConversation,
-  onExpand,
-  onCollapse,
-  draft,
-  onDraftChange,
-  onSend,
-  actions,
-  className,
-}: ChatWidgetProps) {
-  const titleId = useId();
-  const searchId = useId();
-  const search = <SearchField id={searchId} placeholder={labels.searchPlaceholder} value={searchValue} onChange={onSearchChange} />;
-  const active = conversations.find((conversation) => conversation.id === activeConversationId);
-
-  return (
-    <WidgetPanel
-      placement={placement}
-      titleId={titleId}
-      title={labels.title}
-      actions={actions}
-      onExpand={onExpand}
-      expandLabel={labels.expand}
-      onCollapse={onCollapse}
-      collapseLabel={labels.collapse}
-      className={className}
-    >
-      {placement === 'stage' ? (
-        <div className="flex min-h-0 flex-1 gap-6">
-          <div className="hidden w-80 shrink-0 flex-col gap-4 @2xl/widget:flex">
-            {search}
-            <ConversationList
-              conversations={conversations}
-              activeId={activeConversationId}
-              labels={labels}
-              onSelect={onSelectConversation}
-              roomy={false}
-              fade={false}
-            />
-          </div>
-          <ConversationPane
-            conversation={active}
-            subtitle={activeConversationSubtitle}
-            messages={messages}
-            labels={labels}
-            composer={<Composer labels={labels} draft={draft} onDraftChange={onDraftChange} onSend={onSend} />}
-          />
-        </div>
-      ) : (
-        <>
-          {search}
-          <ConversationList
-            conversations={conversations}
-            activeId={activeConversationId}
-            labels={labels}
-            onSelect={onSelectConversation}
-            roomy={placement === 'dock-full'}
-            fade
-          />
-        </>
-      )}
-    </WidgetPanel>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DriverEvent } from '../application/ports/playback-driver.port';
-import { createDemoResolver, createSilentDriver } from '../infrastructure/demo';
+import type { DriverEvent } from '../../modules/playback/application/ports/playback-driver.port';
+import { createSilentDriver } from './silent-driver';
 
 const media = { kind: 'stream', url: 'demo:10000', mimeType: 'audio/x-demo' } as const;
 
@@ -40,10 +40,4 @@ describe('the silent driver of the demo', () => {
     await expect(driver.load({ ...media, url: '/api/music/tracks/1/audio' }, { positionMs: 0 })).rejects.toMatchObject({ code: 'unsupported' });
   });
 
-  it('the resolver knows the demo catalogue alone', async () => {
-    const resolver = createDemoResolver(new Map([['t1', 10_000]]));
-    const { signal } = new AbortController();
-    expect(await resolver.resolve('t1', { signal })).toMatchObject({ provider: 'demo', media });
-    await expect(resolver.resolve('t9', { signal })).rejects.toMatchObject({ code: 'unavailable' });
-  });
 });

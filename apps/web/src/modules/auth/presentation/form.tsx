@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { AuthLayout, Badge, Button, Field, FieldDescription, FieldLabel, Input, LoaderCircle, PasswordInput, cn } from '@riftroom/ui';
+import { AppBrand, AuthLayout, Badge, Button, Field, FieldDescription, FieldLabel, Input, LoaderCircle, PasswordInput, cn } from '@riftroom/ui';
 import type { FieldErrors, FieldName } from '../domain/forms';
 import { readLinkToken } from '../domain/link-token';
 import { sanitizeReturnTo } from '../domain/return-to';
@@ -43,7 +43,7 @@ export function AuthPage({ title, description, children, footer }: { title: stri
     <AuthLayout
       brand={
         <Link to="/" aria-label={copy.brand} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-          RIFTROOM
+          <AppBrand name="RiftRoom" />
         </Link>
       }
       badge={

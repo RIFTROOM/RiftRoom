@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, dock, openWorkspace, player, stage, visiblePlaybackControls, waitForWorkspace } from './helpers';
+import { axeViolations, openWorkspace, player, stage, startMusic, visiblePlaybackControls, waitForWorkspace } from './helpers';
 
 /*
- * Chat & Music integration (D-15, redesign 3/3): the Chat and Music pages, compact Now Playing and
- * the mobile mini player — by DOM geometry and roles, no screenshots.
+ * The Chat and Music pages and the player that is on both — by DOM geometry and roles, no screenshots.
  */
 
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -50,31 +49,28 @@ test.describe('Chat page (desktop)', () => {
   });
 });
 
-test.describe('Music page and Now Playing (desktop)', () => {
-  test('compact Now Playing: one row, play / like, opens the Music page with the same session', async ({ page }) => {
-    await openWorkspace(page, '/');
-    const nowPlaying = dock(page).getByRole('region', { name: 'Зараз грає' });
-    const box = await nowPlaying.boundingBox();
-    expect(box?.height ?? 999).toBeLessThan(200);
-    await expect(nowPlaying.getByRole('progressbar', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuetext', '2:48 з 6:21');
+test.describe('the player (desktop)', () => {
+  test('on Home it is the whole player: the transport, the volume, and the ways into the Music page', async ({ page }) => {
+    await startMusic(page, '/');
+    const engine = await page.locator('[data-playback-engine]').getAttribute('data-playback-engine');
     expect(await visiblePlaybackControls(page)).toBe(1);
-    await nowPlaying.getByRole('button', { name: 'Відтворити' }).click();
-    await nowPlaying.getByRole('button', { name: 'Додати до улюблених' }).click();
-    const engine = await page.locator('[data-playback-engine]').first().getAttribute('data-playback-engine');
-    await nowPlaying.getByRole('button', { name: 'Відкрити музику' }).click();
-    await expect(page).toHaveURL(/\/music$/);
-    await expect(stage(page).getByRole('heading', { level: 2, name: 'Музика' })).toBeFocused();
-    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await player(page).getByRole('button', { name: 'Додати до улюблених' }).click();
+    await player(page).getByRole('button', { name: 'Наступний трек' }).click();
+    await expect(player(page).getByText('Northern Lights')).toBeVisible();
+    await player(page).getByRole('button', { name: 'Попередній трек' }).click();
+    await player(page).getByRole('slider', { name: 'Гучність' }).press('ArrowLeft');
+    await expect(player(page).getByRole('slider', { name: 'Гучність' })).toHaveAttribute('aria-valuenow', '99');
+    for (const [name, path] of [['Черга', 'queue'], ['Звучання', 'sound'], ['Текст треку', 'lyrics'], ['Зараз грає', 'now']] as const) {
+      await player(page).getByRole('button', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/music/${path}$`));
+      await waitForWorkspace(page, `/music/${path}`);
+      await page.goBack();
+      await waitForWorkspace(page, '/');
+    }
     await expect(player(page).getByRole('button', { name: 'Додати до улюблених' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(player(page).getByRole('button', { name: 'Наступний трек' })).toBeEnabled();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(page.locator('[data-playback-engine]')).toHaveCount(1);
     await expect(page.locator('[data-playback-engine]')).toHaveAttribute('data-playback-engine', engine ?? '');
-    expect(await visiblePlaybackControls(page)).toBe(1);
-    // Collapsing puts Music back into the panel and focus on Now Playing.
-    await page.getByRole('button', { name: 'Згорнути музику' }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(dock(page).getByRole('heading', { name: 'Зараз грає' })).toBeFocused();
-    await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
   });
 
   test('no axe violations on the Chat and Music pages', async ({ page }) => {
@@ -88,7 +84,7 @@ test.describe('Music page and Now Playing (desktop)', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('Chat: list, then the conversation alone with "back"; focus follows; the composer sits above the mini player', async ({ page }) => {
+  test('Chat: list, then the conversation alone with "back"; focus follows; the composer sits above the player', async ({ page }) => {
     await openWorkspace(page, '/chat');
     const chat = stage(page).getByRole('region', { name: 'Чат' });
     await expect(chat.getByRole('region', { name: 'Розмови' })).toBeVisible();
@@ -98,7 +94,7 @@ test.describe('phone', () => {
     await expect(chat.getByRole('region', { name: 'Розмови' })).toBeHidden();
     await expect(chat.getByRole('heading', { level: 3, name: 'Олексій Коваль' })).toBeFocused();
     const composer = await chat.getByRole('textbox', { name: 'Повідомлення' }).boundingBox();
-    const mini = await page.getByRole('region', { name: 'Міні-плеєр' }).boundingBox();
+    const mini = await player(page).boundingBox();
     expect((composer?.y ?? 0) + (composer?.height ?? 0)).toBeLessThanOrEqual(mini?.y ?? 0);
     await chat.getByRole('button', { name: 'До розмов' }).tap();
     await expect(page).toHaveURL(/\/chat$/);
@@ -106,20 +102,27 @@ test.describe('phone', () => {
     expect(await noOverflow(page)).toBe(true);
   });
 
-  test('mini player: above the bottom navigation, 44 px targets, the same session; it opens Music', async ({ page }) => {
-    await openWorkspace(page, '/');
-    const mini = page.getByRole('region', { name: 'Міні-плеєр' });
-    const bar = page.getByRole('navigation', { name: 'Основна навігація' });
-    const miniBox = await mini.boundingBox();
-    const barBox = await bar.boundingBox();
-    expect((miniBox?.y ?? 0) + (miniBox?.height ?? 0)).toBeLessThanOrEqual((barBox?.y ?? 0) + 1);
-    for (const button of await mini.getByRole('button').all()) expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  test('the player: above the tabs, 44 px targets, the same session in Music', async ({ page }) => {
+    await startMusic(page, '/');
+    const bar = (await player(page).boundingBox())!;
+    const tabs = (await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox())!;
+    expect(tabs.y - bar.y - bar.height).toBeCloseTo(10, 0);
+    // The whole area that takes a press, the invisible margin around small buttons included.
+    const targets = await player(page)
+      .getByRole('button')
+      .filter({ visible: true })
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          const hit = (dy: number) => button.contains(document.elementFromPoint(x + width / 2, y + height / 2 + dy));
+          return hit(-21) && hit(21);
+        }),
+      );
+    expect(targets).toEqual([true, true, true, true]);
     expect(await visiblePlaybackControls(page)).toBe(1);
-    await mini.getByRole('button', { name: 'Відтворити' }).tap();
-    await mini.getByRole('button', { name: /^Відкрити музику:/ }).tap();
-    await expect(page).toHaveURL(/\/music$/);
+    await player(page).getByRole('button', { name: /^Зараз грає:/ }).tap();
+    await expect(page).toHaveURL(/\/music\/now$/);
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toHaveCount(0);
     expect(await visiblePlaybackControls(page)).toBe(1);
   });
 });

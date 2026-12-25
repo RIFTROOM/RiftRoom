@@ -19,10 +19,7 @@ export interface AppAdapters extends AppContentAdapters {
   readonly music: MusicAdapters;
 }
 
-/**
- * `createApp` builds the tab's one PlaybackEngine from these — also in the demo, where only the driver differs: it counts
- * the time and makes no sound.
- */
+/** `createApp` builds the tab's one PlaybackEngine from these — also in the demo, where only the library differs. */
 export interface MusicAdapters {
   readonly library: MusicLibraryPort;
   readonly playlists: PlaylistLibraryPort;
@@ -32,7 +29,7 @@ export interface MusicAdapters {
   readonly soundProcessor?: SoundProcessor;
   /**
    * The library belongs to this tab and not to an account (the demo): it is open from the start, for guests too, with
-   * this queue — in place and silent.
+   * this queue — in place and silent, or empty.
    */
   readonly open?: { readonly trackIds: readonly string[]; readonly positionMs: number };
 }

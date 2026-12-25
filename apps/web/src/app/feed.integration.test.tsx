@@ -5,7 +5,7 @@ import type { MusicModuleApi } from '../modules/music';
 import { createMemoryStorage } from '../platform/storage/key-value-storage';
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createTestAdapters } from '../test/demo/adapters';
 import { createApp } from './composition/create-app';
 
 /*
@@ -20,7 +20,7 @@ const feed = () => within(stage()).getByRole('feed', { name: 'Стрічка' })
 const posts = () => within(feed()).getAllByRole('article');
 
 async function renderApp(path = '/') {
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createTestAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
   const view = render(<AppRoot app={app} />);
   await screen.findByRole('navigation', { name: 'Основна навігація' });
   return { app, view, path: () => app.router.state.location.pathname };
@@ -29,7 +29,7 @@ async function renderApp(path = '/') {
 describe('Home — the social Feed', () => {
   it('/ shows a page header, the composer and the Feed: text, track, image, recommendation and room posts, newest first', async () => {
     await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(within(stage()).getByRole('heading', { level: 2, name: 'Головна' })).toBeTruthy();
     expect(within(stage()).getByRole('region', { name: 'Нова публікація' })).toBeTruthy();
     expect(await within(stage()).findByRole('feed', { name: 'Стрічка' })).toBeTruthy();
@@ -66,17 +66,17 @@ describe('Home — the social Feed', () => {
 
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     await waitFor(() => expect(path()).toBe('/chat'));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     expect(within(stage()).queryByRole('feed')).toBeNull();
 
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(within(posts()[0] as HTMLElement).getByRole('button', { name: /^Подобається/ }).getAttribute('aria-pressed')).toBe('true');
     // Focus lands on the page that is open again (the Chat has no place in the context panel).
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { level: 2, name: 'Головна' })));
     await act(() => app.router.navigate(-1));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
   });
 
   it('the post menu: hide → "undo" gets focus; undo → focus back on the menu; "soon" items are disabled', async () => {
@@ -98,10 +98,10 @@ describe('Home — the social Feed', () => {
 
   it('composer: empty is refused with a tied error; a text post appears on top, marked local; nothing is sent', async () => {
     const user = userEvent.setup();
-    const adapters = createDemoAdapters();
+    const adapters = createTestAdapters();
     const app = createApp({ apiBaseUrl: '' }, { adapters, history: { kind: 'memory', initialEntries: ['/'] }, overrides: { storage: createMemoryStorage() } });
     render(<AppRoot app={app} />);
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     await within(stage()).findByRole('feed', { name: 'Стрічка' });
     const field = within(stage()).getByRole('textbox', { name: 'Що у вас нового?' });
 
@@ -135,7 +135,7 @@ describe('Home — the social Feed', () => {
   it('composer: attach the current Music track (playback untouched) or a demo image; cancel resets', async () => {
     const user = userEvent.setup();
     const { app } = await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     const music: MusicModuleApi = app.dependencies.music;
     await waitFor(() => expect(music.store.getState().queue.items).toHaveLength(4));
     const before = music.store.getState().queue;
@@ -154,9 +154,9 @@ describe('Home — the social Feed', () => {
     expect(document.activeElement).toBe(within(composer).getByRole('textbox'));
   });
 
-  it('Friends Activity: in the context panel next to Now Playing, labelled demo, with presence and the room indicator', async () => {
+  it('Friends Activity: in the context panel, labelled demo, with presence and the room indicator', async () => {
     await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     const panel = screen.getByRole('complementary', { name: 'Віджети' });
     const friends = within(panel).getByRole('region', { name: 'Друзі зараз' });
     expect(within(friends).getByText('Демо-статуси, не в реальному часі')).toBeTruthy();
@@ -166,9 +166,6 @@ describe('Home — the social Feed', () => {
     expect(items[0]?.textContent).toContain('У кімнаті «Нічна кімната» · 6 учасників');
     expect(within(items[0] as HTMLElement).getByText('У кімнаті прослуховування')).toBeTruthy();
     expect(within(friends).queryAllByRole('button')).toHaveLength(0);
-    // Now Playing comes first in the panel, Friends Activity under it.
-    const nowPlaying = within(panel).getByRole('heading', { name: 'Зараз грає' });
-    expect(nowPlaying.compareDocumentPosition(friends) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('state survives Chat and Music taking the main area: draft, local posts, hidden posts; Music keeps its queue', async () => {
@@ -184,13 +181,13 @@ describe('Home — the social Feed', () => {
     const queue = app.dependencies.music.store.getState().queue;
 
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     await user.click(within(nav()).getByRole('link', { name: 'Музика' }));
     await waitFor(() => expect(path()).toBe('/music'));
     await waitForWorkspace({ stage: ['Музика'] });
     await user.click(within(nav()).getByRole('link', { name: 'Головна' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
 
     expect(field().value).toBe('Чернетка');
     expect(within(posts()[0] as HTMLElement).getByText('Опублікований')).toBeTruthy();

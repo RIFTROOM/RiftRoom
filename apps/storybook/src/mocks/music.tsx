@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import {
+  AppBackdrop,
   Equalizer,
   Heart,
   History,
@@ -41,7 +42,7 @@ import {
   type PlayerLabels,
   type TrackListLabels,
 } from '@riftroom/ui';
-import { musicLabels, navItems, tracks as plainTracks } from './shared';
+import { navItems, tracks as plainTracks } from './shared';
 
 /** A picture without a file: two colours of the same light. */
 const cover = ([from, to]: readonly [string, string]) =>
@@ -57,8 +58,17 @@ const COLOURS = [
 export const musicTracks: MusicTrackItem[] = plainTracks.map((track, index) => ({ ...track, coverUrl: cover(COLOURS[index % COLOURS.length]!), genre: index % 2 === 0 ? 'Ембієнт' : 'Електроніка' }));
 
 export const playerLabels: PlayerLabels = {
-  ...musicLabels,
   player: 'Плеєр',
+  nothingPlaying: 'Нічого не грає',
+  play: 'Відтворити',
+  pause: 'Пауза',
+  previous: 'Попередній трек',
+  next: 'Наступний трек',
+  like: 'Додати до улюблених',
+  shuffle: 'Випадковий порядок',
+  repeat: 'Повтор треку',
+  position: 'Позиція відтворення',
+  positionValue: (position, duration) => `${position} з ${duration}`,
   volume: 'Гучність',
   mute: 'Вимкнути звук',
   unmute: 'Увімкнути звук',
@@ -230,91 +240,93 @@ export function MusicPageDemo({ view: initial = 'home', notice, onCollapse, onNa
   };
 
   return (
-    <MusicShell
-      label="Головна область"
-      title="Музика"
-      coverUrl={track.coverUrl ?? null}
-      immersive={view === 'now' || view === 'lyrics'}
-      sidebar={
-        <MusicSidebar
-          label="Розділи музики"
-          brand="RiftRoom"
-          homeView="home"
-          sections={SECTIONS}
-          footerSections={[QUEUE, SOUND]}
-          current={view}
-          links={links}
-          playlistsLabel="Плейлисти"
-          playlists={[{ id: 'p1', title: 'Пізній вечір', view: 'library', ...(rows[1]!.coverUrl && { coverUrl: rows[1]!.coverUrl }) }]}
-          createLabel="Створити плейлист"
-          onCreate={nothing}
-        />
-      }
-      search={
-        <MusicSearch
-          label="Пошук треків"
-          placeholder="Пошук треків і виконавців"
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            setView(value === '' ? 'home' : 'search');
-          }}
-        />
-      }
-      appNavigation={
-        <NavigationStrip
-          label="Основна навігація"
-          items={navItems.filter(({ id }) => id === 'home' || id === 'music' || id === 'chat')}
-          activeId="music"
-          renderLink={({ item, children, ...link }) => (
-            <a
-              key={item.id}
-              {...link}
-              href={`#${item.id}`}
-              onClick={(event) => {
-                event.preventDefault();
-                onNavigate?.(item.id);
-              }}
-            >
-              {children}
-            </a>
-          )}
-        />
-      }
-      account={
-        onCollapse && (
-          <MusicIconButton label="Згорнути музику" onClick={onCollapse}>
-            <Minimize2 aria-hidden="true" strokeWidth={1.8} />
-          </MusicIconButton>
-        )
-      }
-      player={
-        <PlayerBar
-          labels={playerLabels}
-          track={track}
-          isPlaying={isPlaying}
-          liked={track.liked}
-          shuffled={false}
-          repeat={false}
-          volume={volume}
-          hasNext
-          scrubber={<PlayerScrubber labels={playerLabels} progress={progress} positionLabel="2:48" durationLabel="6:21" onSeek={setProgress} />}
-          notice={notice}
-          openPanel={view === 'lyrics' || view === 'queue' || view === 'sound' || view === 'now' ? view : null}
-          onTogglePlay={() => setPlaying((value) => !value)}
-          onPrevious={() => step(-1)}
-          onNext={() => step(1)}
-          onToggleLike={() => like(current)}
-          onToggleShuffle={nothing}
-          onToggleRepeat={nothing}
-          onVolume={setVolume}
-          onToggleMute={() => setVolume((value) => (value === 0 ? 70 : 0))}
-          onPanel={(panel) => setView(panel === view ? 'home' : panel)}
-        />
-      }
-      tabs={<MusicTabs label="Розділи музики" sections={[HOME, LIBRARY, QUEUE, SOUND]} current={view} links={links} more={{ label: 'Ще', icon: Menu, onOpen: nothing }} />}
-    >
-      {content()}
-    </MusicShell>
+    <>
+      <AppBackdrop coverUrl={track.coverUrl ?? null} />
+      <MusicShell
+        label="Головна область"
+        title="Музика"
+        immersive={view === 'now' || view === 'lyrics'}
+        sidebar={
+          <MusicSidebar
+            label="Розділи музики"
+            brand="RiftRoom"
+            homeView="home"
+            sections={SECTIONS}
+            footerSections={[QUEUE, SOUND]}
+            current={view}
+            links={links}
+            playlistsLabel="Плейлисти"
+            playlists={[{ id: 'p1', title: 'Пізній вечір', view: 'library', ...(rows[1]!.coverUrl && { coverUrl: rows[1]!.coverUrl }) }]}
+            createLabel="Створити плейлист"
+            onCreate={nothing}
+          />
+        }
+        search={
+          <MusicSearch
+            label="Пошук треків"
+            placeholder="Пошук треків і виконавців"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setView(value === '' ? 'home' : 'search');
+            }}
+          />
+        }
+        appNavigation={
+          <NavigationStrip
+            label="Основна навігація"
+            items={navItems.filter(({ id }) => id === 'home' || id === 'music' || id === 'chat')}
+            activeId="music"
+            renderLink={({ item, children, ...link }) => (
+              <a
+                key={item.id}
+                {...link}
+                href={`#${item.id}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate?.(item.id);
+                }}
+              >
+                {children}
+              </a>
+            )}
+          />
+        }
+        account={
+          onCollapse && (
+            <MusicIconButton label="Згорнути музику" onClick={onCollapse}>
+              <Minimize2 aria-hidden="true" strokeWidth={1.8} />
+            </MusicIconButton>
+          )
+        }
+        player={
+          <PlayerBar
+            labels={playerLabels}
+            track={track}
+            isPlaying={isPlaying}
+            liked={track.liked}
+            shuffled={false}
+            repeat={false}
+            volume={volume}
+            hasNext
+            scrubber={<PlayerScrubber labels={playerLabels} progress={progress} positionLabel="2:48" durationLabel="6:21" onSeek={setProgress} />}
+            notice={notice}
+            openPanel={view === 'lyrics' || view === 'queue' || view === 'sound' || view === 'now' ? view : null}
+            onTogglePlay={() => setPlaying((value) => !value)}
+            onPrevious={() => step(-1)}
+            onNext={() => step(1)}
+            onToggleLike={() => like(current)}
+            onToggleShuffle={nothing}
+            onToggleRepeat={nothing}
+            onVolume={setVolume}
+            onToggleMute={() => setVolume((value) => (value === 0 ? 70 : 0))}
+            onPanel={(panel) => setView(panel === view ? 'home' : panel)}
+          />
+        }
+        tabs={<MusicTabs label="Розділи музики" sections={[HOME, LIBRARY, QUEUE, SOUND]} current={view} links={links} more={{ label: 'Ще', icon: Menu, onOpen: nothing }} />}
+      >
+        {content()}
+      </MusicShell>
+    </>
   );
 }

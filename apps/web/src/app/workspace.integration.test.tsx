@@ -2,57 +2,51 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/key-value-storage';
-import { PANEL_HEADING, waitForWorkspace } from '../test/workspace-ready';
+import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { createApp } from './composition/create-app';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createTestAdapters } from '../test/demo/adapters';
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 /** The context panel (the Dock's place in the D-15 app shell), when there is one. */
 const panel = () => screen.queryByRole('complementary', { name: 'Віджети' });
-const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const nav = () => screen.getByRole('navigation', { name: 'Основна навігація' });
 
 /** Renders the app at `path`; for Workspace routes, resolves once the lazy Workspace view is on screen. */
 async function renderApp(path = '/', storage: KeyValueStorage = createMemoryStorage(), { workspace = true } = {}) {
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createTestAdapters(), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
   const view = render(<AppRoot app={app} />);
   if (workspace) await screen.findByRole('navigation', { name: 'Основна навігація' });
   return { app, view, path: () => app.router.state.location.pathname };
 }
 
 /**
- * Where each module is shown — never in two places (WS-6). In the D-15 app shell the context panel
- * shows Music (Now Playing) and Friends Activity (not a module); Chat outside the main area lives
- * behind its sidebar link.
+ * Where each module is shown — never in two places (WS-6): the page in the main area; Music outside it is the player,
+ * Chat outside it lives behind its sidebar link.
  */
 function placements() {
   const inStage = ['Чат', 'Музика'].filter((name) => within(stage()).queryAllByRole('heading', { name }).length > 0);
-  const region = panel();
-  // In the panel Music is the compact Now Playing (redesign 3/3): its heading is "Зараз грає".
-  const inPanel = region ? (['Чат', 'Музика'] as const).filter((name) => within(region).queryAllByRole('heading', { name: PANEL_HEADING[name] }).length > 0) : [];
-  for (const name of ['Чат', 'Музика', 'Зараз грає']) expect(screen.queryAllByRole('heading', { name }).length).toBeLessThanOrEqual(1);
-  // Never the page and Now Playing at once.
-  expect(screen.queryAllByRole('heading', { name: 'Музика' }).length + screen.queryAllByRole('heading', { name: 'Зараз грає' }).length).toBeLessThanOrEqual(1);
-  return { stage: inStage, panel: inPanel };
+  for (const name of ['Чат', 'Музика']) expect(screen.queryAllByRole('heading', { name }).length).toBeLessThanOrEqual(1);
+  expect(screen.getAllByRole('region', { name: 'Плеєр' })).toHaveLength(1);
+  return { stage: inStage, panel: panel() !== null };
 }
 
 describe('Workspace routes', () => {
-  it('/ — WS-1: Home (the Feed) in the main area, Now Playing in the context panel, "Головна" current; no canvas', async () => {
+  it('/ — WS-1: Home (the Feed) in the main area, friends in the context panel, the player, "Головна" current; no canvas', async () => {
     await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(stage().dataset.mode).toBe('home');
     expect(within(stage()).getByRole('feed', { name: 'Стрічка' })).toBeTruthy();
-    expect(placements()).toEqual({ stage: [], panel: ['Музика'] });
+    expect(placements()).toEqual({ stage: [], panel: true });
     expect(document.querySelector('canvas')).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Головна' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('/chat/c1 deep link — WS-2: Chat with the conversation in the Stage, Music alone in the Dock', async () => {
+  it('/chat/c1 deep link — WS-2: Chat with the conversation in the Stage, Music in the player', async () => {
     await renderApp('/chat/c1');
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     expect(await within(stage()).findByText('Друга сторона просто космос. Зберемося ввечері в кімнаті?')).toBeTruthy();
-    expect(placements()).toEqual({ stage: ['Чат'], panel: ['Музика'] });
+    expect(placements()).toEqual({ stage: ['Чат'], panel: true });
     expect(within(stage()).queryByRole('feed')).toBeNull();
     const chatLink = within(nav()).getByRole('link', { name: 'Чат' });
     expect(chatLink.getAttribute('aria-current')).toBe('page');
@@ -60,12 +54,10 @@ describe('Workspace routes', () => {
     await waitFor(() => expect(document.title).toBe('Чат · RIFTROOM'));
   });
 
-  it('/music — WS-3: Music is the open page with a frame of its own (D-17): no context panel, no mini player', async () => {
+  it('/music — WS-3: Music is the open page with a frame of its own (D-17): no context panel', async () => {
     await renderApp('/music');
     await waitForWorkspace({ stage: ['Музика'] });
-    expect(placements()).toEqual({ stage: ['Музика'], panel: [] });
-    expect(panel()).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
+    expect(placements()).toEqual({ stage: ['Музика'], panel: false });
     expect(within(nav()).getByRole('link', { name: 'Музика' }).getAttribute('aria-current')).toBe('page');
   });
 
@@ -93,15 +85,15 @@ describe('moving modules', () => {
     expect(screen.getByTestId('workspace-announcer').textContent).toBe('Чат відкрито');
     expect(screen.getByTestId('route-announcer').textContent).toBe('');
 
-    await user.click(await within(dock()).findByRole('button', { name: 'Відкрити музику' }));
+    await user.click(await within(nav()).findByRole('link', { name: 'Музика' }));
     await waitForWorkspace({ stage: ['Музика'] });
     expect(path()).toBe('/music');
-    expect(placements()).toEqual({ stage: ['Музика'], panel: [] });
+    expect(placements()).toEqual({ stage: ['Музика'], panel: false });
 
     await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await waitForWorkspace({ dock: ['Музика'] });
-    expect(placements()).toEqual({ stage: [], panel: ['Музика'] });
+    await waitForWorkspace();
+    expect(placements()).toEqual({ stage: [], panel: true });
     expect(app.dependencies.workspace.store.getState().layout.stage.kind).toBe('empty');
   });
 
@@ -121,7 +113,7 @@ describe('moving modules', () => {
   it('Back / Forward restore the previous layouts', async () => {
     const user = userEvent.setup();
     const { app } = await renderApp('/');
-    await user.click(await within(dock()).findByRole('button', { name: 'Відкрити музику' }));
+    await user.click(await within(nav()).findByRole('link', { name: 'Музика' }));
     await within(stage()).findByRole('heading', { name: 'Музика' });
     await act(() => app.router.navigate(-1));
     await waitFor(() => expect(stage().dataset.mode).toBe('home'));
@@ -149,7 +141,7 @@ describe('preferences across reloads (WS-8)', () => {
     first.app.dispose();
 
     const second = await renderApp('/', storage);
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(second.path()).toBe('/');
     expect(stage().dataset.mode).toBe('home');
     expect(within(nav()).getByRole('link', { name: 'Чат' }).getAttribute('href')).toBe('/chat/c3');
@@ -158,7 +150,7 @@ describe('preferences across reloads (WS-8)', () => {
   it('corrupted stored preferences do not break the Workspace', async () => {
     const storage = createMemoryStorage({ 'workspace.layout': '{not json' });
     const { app } = await renderApp('/', storage);
-    expect(await within(dock()).findByRole('heading', { name: 'Зараз грає' })).toBeTruthy();
+    await waitForWorkspace();
     expect(app.dependencies.workspace.store.getState().preferencesStatus).toBe('corrupted');
     expect(storage.get('workspace.layout')).toBeNull();
   });

@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseOklch, type Oklch } from './contrast';
+import { COVER_BRIGHTNESS_LIMIT } from '../components/shell/backdrop';
+import { blend, contrastOn, contrastRatio, parseColor, parseOklch, type Rgba } from './contrast';
 import { durations, easings } from '../motion/tokens';
-import { contrastRequirements, semanticColorTokens } from './index';
+import { contrastRequirements, semanticColorTokens, type Ground } from './index';
 
 const tokensCss = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 const themeCss = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
+const glassCss = readFileSync(new URL('./glass.css', import.meta.url), 'utf8');
 const globalsCss = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8');
 
 const declarations = new Map(
@@ -23,8 +25,14 @@ function resolveToken(name: string, seen = new Set<string>()): string {
   return ref ? resolveToken(ref[1] as string, seen) : value;
 }
 
-const colour = (name: string): Oklch => parseOklch(resolveToken(name));
-const ratio = (fg: string, bg: string) => contrastRatio(colour(fg), colour(bg));
+const colour = (name: string): Rgba => parseColor(resolveToken(name));
+
+const grey = (level: number, a = 1): Rgba => ({ r: level, g: level, b: level, a });
+/** The brightest cover AppBackdrop lets through, under its two dark layers (28 % and 24 % of almost black). */
+const PAGE = blend(grey(0.045, 0.24), blend(grey(0.048, 0.28), grey(COVER_BRIGHTNESS_LIMIT)));
+const ground = (name: Ground): Rgba => (name === 'page' ? PAGE : colour(name));
+/** How light a neutral colour looks on the page. */
+const lightness = (layers: readonly Ground[]) => layers.map(ground).reduce((under, layer) => blend(layer, under)).g;
 
 describe('contrast helper', () => {
   it('matches the WCAG reference values for white and black', () => {
@@ -34,41 +42,14 @@ describe('contrast helper', () => {
 });
 
 describe('semantic colour tokens (DESIGN §2.1–2.2, WCAG 2.2 AA)', () => {
-  it.each([
-    ['--foreground', '--background'],
-    ['--foreground', '--surface-1'],
-    ['--muted-foreground', '--surface-1'],
-    ['--muted-foreground', '--background'],
-    ['--primary', '--background'],
-    ['--primary', '--surface-1'],
-    ['--primary-foreground', '--primary'],
-    ['--destructive-foreground', '--destructive'],
-    ['--signal', '--background'],
-    ['--signal', '--surface-1'],
-    ['--signal-foreground', '--signal'],
-    ['--signal-muted-foreground', '--signal-muted'],
-    ['--secondary-foreground', '--secondary'],
-    ['--accent-foreground', '--accent'],
-    ['--popover-foreground', '--popover'],
-    ['--muted-foreground', '--popover'],
-  ])('text %s on %s is at least 4.5:1', (fg, bg) => {
-    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  it.each(contrastRequirements.map(({ fg, on, min }) => [fg, on.join(' < '), min, on] as const))('%s on %s is at least %s:1', (fg, _name, min, on) => {
+    expect(contrastOn(colour(fg), on.map(ground))).toBeGreaterThanOrEqual(min);
   });
 
-  it.each([
-    ['--border-strong', '--background'],
-    ['--border-strong', '--surface-1'],
-    ['--border-strong', '--surface-2'],
-    ['--ring', '--background'],
-    ['--ring', '--surface-1'],
-    ['--ring', '--surface-2'],
-  ])('non-text UI %s on %s is at least 3:1 (WCAG 1.4.11)', (fg, bg) => {
-    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
-  });
-
-  it('keeps surfaces ordered from darkest to lightest', () => {
-    const lightness = ['--background', '--surface-1', '--surface-2', '--surface-3'].map((t) => colour(t).l);
-    expect(lightness.toSorted((a, b) => a - b)).toEqual(lightness);
+  it('a panel is darker than the page; every block inside is lighter than what it lies on', () => {
+    expect(lightness(['page', '--surface-1'])).toBeLessThan(lightness(['page']));
+    expect(lightness(['page', '--surface-1', '--surface-2'])).toBeGreaterThan(lightness(['page', '--surface-1']));
+    expect(lightness(['page', '--surface-1', '--surface-3'])).toBeGreaterThan(lightness(['page', '--surface-1', '--surface-2']));
   });
 });
 
@@ -77,52 +58,43 @@ describe('token metadata ("@riftroom/ui/tokens")', () => {
     for (const { name } of semanticColorTokens) expect(() => resolveToken(name), name).not.toThrow();
   });
 
-  it('documents contrast requirements that actually hold', () => {
-    for (const { fg, bg, min } of contrastRequirements) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(min);
-  });
 });
 
 describe('owner decisions (DESIGN §9)', () => {
-  it('D-15: every UI colour token is a neutral grey (chroma ≤ 0.01) — no cyan, blue or purple accents', () => {
+  it('D-15: every UI colour token is a neutral grey — no cyan, blue or purple accents: the colour comes from the cover', () => {
     const status = new Set(['--danger', '--success', '--warning']);
     for (const { name } of semanticColorTokens) {
       if (status.has(name)) continue;
-      expect(colour(name).c, name).toBeLessThanOrEqual(0.01);
+      const { r, g, b } = colour(name);
+      expect(Math.max(r, g, b) - Math.min(r, g, b), name).toBeLessThanOrEqual(0.02);
     }
   });
 
-  it('D-15: graphite scale — background #0B0B0D, sidebar a step above, surfaces above that', () => {
-    expect(resolveToken('--background')).toBe('oklch(0.151 0.004 286)');
-    expect(resolveToken('--stage')).toBe(resolveToken('--background'));
-    const order = ['--background', '--sidebar', '--surface-1', '--surface-2', '--surface-3'].map((t) => colour(t).l);
-    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+  it('D-18: pages have no background of their own; the surfaces on them are translucent, menus are not', () => {
+    for (const name of ['--surface-1', '--surface-2', '--surface-3', '--border']) expect(colour(name).a, name).toBeLessThan(1);
+    expect(colour('--popover').a).toBe(1);
+    expect(globalsCss).toMatch(/@apply bg-\(--app-base\)/);
   });
 
   it('D-13 B: the main action is the white accent with ink text; focus and active states are white, not colour', () => {
     expect(resolveToken('--primary')).toBe('oklch(1 0 0)');
-    expect(colour('--primary-foreground').l).toBeLessThan(0.2);
-    expect(colour('--signal').l).toBeGreaterThan(0.9);
+    expect(colour('--primary-foreground').g).toBeLessThan(0.2);
+    expect(colour('--signal').g).toBeGreaterThan(0.9);
     expect(resolveToken('--ring')).toBe(resolveToken('--signal'));
   });
 
-  it('no glass, no glow: the Stage 4 PR D2.5 panel tokens are gone', () => {
-    expect(declarations.has('--glass')).toBe(false);
-    expect(globalsCss).not.toContain('glass-surface');
-    expect(globalsCss).not.toContain('backdrop-filter');
-  });
 });
 
-describe('D-17: the floating widgets of the Music page', () => {
-  const musicCss = readFileSync(new URL('./music.css', import.meta.url), 'utf8');
-  const own = new Set([...musicCss.matchAll(/^\s*(--music-[\w-]+):/gm)].map((match) => match[1]));
+describe('D-18: the glass of the floating widgets', () => {
+  const own = new Set([...glassCss.matchAll(/^\s*(--glass-[\w-]+):/gm)].map((match) => match[1]));
 
-  it('are the only translucent surfaces, with tokens of their own: neither the scale nor the shared theme knows them', () => {
-    expect([...declarations.keys()].filter((name) => name.startsWith('--music'))).toEqual([]);
-    expect(themeCss).not.toContain('--music');
+  it('has tokens of its own, next to the semantic ones', () => {
+    expect([...declarations.keys()].filter((name) => name.startsWith('--glass'))).toEqual([]);
+    expect(themeCss).not.toContain('--glass');
   });
 
   it('every colour the utilities use is defined', () => {
-    const refs = [...musicCss.matchAll(/--color-music-[\w-]+:\s*var\((--[\w-]+)\)/g)].map((match) => match[1]);
+    const refs = [...glassCss.matchAll(/--color-glass-[\w-]+:\s*var\((--[\w-]+)\)/g)].map((match) => match[1]);
     expect(refs.length).toBeGreaterThan(10);
     for (const ref of refs) expect(own.has(ref), ref).toBe(true);
   });

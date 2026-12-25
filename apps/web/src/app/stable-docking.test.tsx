@@ -7,18 +7,17 @@ import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
 import { probePlayer } from '../test/player-probe';
 import { createApp, type RiftroomApp } from './composition/create-app';
-import { createDemoAdapters, silentDriverLifecycle } from './composition/adapters.demo';
+import { createTestAdapters, silentDriverLifecycle } from '../test/demo/adapters';
 
 const nav = () => screen.getByRole('navigation', { name: 'Основна навігація' });
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
-const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const announcer = () => screen.getByTestId('workspace-announcer');
 
 const player = () => within(screen.getByRole('region', { name: 'Плеєр' }));
 
 /** The demo player's time stands still, so positions can be compared. */
 const createTestApp = (path = '/') =>
-  createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters({ ticking: false }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
+  createApp({ apiBaseUrl: '' }, { adapters: createTestAdapters({ ticking: false }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
 
 async function renderApp(app: RiftroomApp = createTestApp()) {
   const view = render(<AppRoot app={app} />);
@@ -58,7 +57,7 @@ describe('Chat keeps its state across moves (it remounts — ADR-0006)', () => {
     await renderApp(createTestApp('/chat'));
     await user.type(await within(stage()).findByRole('searchbox', { name: 'Пошук розмов' }), 'Марія');
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     expect(((await within(stage()).findByRole('searchbox', { name: 'Пошук розмов' })) as HTMLInputElement).value).toBe('Марія');
   });
@@ -73,12 +72,13 @@ describe('Music keeps its state; the player lives outside React', () => {
     const { engineId } = music.player;
     const { path } = await renderApp(app);
 
-    await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
-    await user.click(within(dock()).getByRole('button', { name: 'Додати до улюблених' }));
+    await waitForWorkspace();
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
+    await user.click(player().getByRole('button', { name: 'Додати до улюблених' }));
     await waitFor(() => expect(music.player.getState().phase).toBe('playing'));
     expect(music.store.getState().liked).toMatchObject({ t1: true });
 
-    await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
+    await user.click(within(nav()).getByRole('link', { name: 'Музика' }));
     await waitFor(() => expect(path()).toBe('/music'));
     await waitForWorkspace({ stage: ['Музика'] });
     expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
@@ -87,7 +87,7 @@ describe('Music keeps its state; the player lives outside React', () => {
 
     await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(path()).toBe('/'));
-    expect(await within(dock()).findByRole('button', { name: 'Пауза' })).toBeTruthy();
+    expect(await player().findByRole('button', { name: 'Пауза' })).toBeTruthy();
 
     // Several more moves, including Back / Forward.
     for (const target of ['/music', '/chat/c2', '/music/queue', '/']) await act(() => app.router.navigate(target));
@@ -112,12 +112,11 @@ describe('lifecycle', () => {
     const app = createTestApp('/');
     const probe = probePlayer(app);
     const first = await renderApp(app);
-    // Both Music consumers (Dock widget + mobile mini player) must be mounted before counting.
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     const mounted = probe.subscribers();
     expect(mounted).toBeGreaterThan(0);
 
-    await user.click(within(dock()).getByRole('button', { name: 'Відтворити' }));
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
     for (let i = 0; i < 5; i++) {
       await act(() => app.router.navigate('/music'));
       await act(() => app.router.navigate('/'));
@@ -130,8 +129,8 @@ describe('lifecycle', () => {
 
     // The same app (services outside React) mounted again: state is still there.
     await renderApp(app);
-    await waitForWorkspace({ dock: ['Музика'] });
-    expect(within(dock()).getByRole('button', { name: 'Пауза' })).toBeTruthy();
+    await waitForWorkspace();
+    expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
     expect(probe.subscribers()).toBe(mounted);
     app.dispose();
   });
@@ -147,7 +146,7 @@ describe('lifecycle', () => {
     });
     await waitFor(() => expect(within(stage()).getByRole('heading', { name: 'Музика' })).toBeTruthy());
     expect(app.dependencies.workspace.store.getState().layout.stage).toEqual({ kind: 'dockable', id: 'music', param: null });
-    // Music is the open page — once; the Chat (not in the context panel) is nowhere on screen.
+    // Music is the open page — once; the Chat is nowhere on screen.
     expect(screen.getAllByRole('heading', { name: 'Музика' })).toHaveLength(1);
     expect(screen.queryAllByRole('heading', { name: 'Чат' })).toHaveLength(0);
   });
@@ -161,7 +160,7 @@ describe('lifecycle', () => {
       </Profiler>,
     );
     // Everything lazy must have settled, or its late commits would be counted as part of the move.
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     commits = 0;
     await act(() => app.router.navigate('/music'));
     await waitForWorkspace({ stage: ['Музика'] });
@@ -175,25 +174,25 @@ describe('focus and announcements', () => {
   it('opening moves focus to the module heading in the main area; closing moves it to the page that is open again', async () => {
     const user = userEvent.setup();
     await renderApp();
-    await user.click(await within(dock()).findByRole('button', { name: 'Відкрити музику' }));
+    await user.click(await within(nav()).findByRole('link', { name: 'Музика' }));
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Музика' })));
     expect(announcer().textContent).toBe('Музику відкрито');
 
     await user.click(await within(nav()).findByRole('link', { name: 'Чат' }));
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Чат' })));
-    expect(announcer().textContent).toBe('Чат відкрито. Музику згорнуто в панель «Зараз грає»');
+    expect(announcer().textContent).toBe('Чат відкрито. Музику згорнуто в плеєр');
 
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
     // The Chat has no place in the context panel: focus goes to Home, the page that is open now.
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { level: 2, name: 'Головна' })));
     expect(announcer().textContent).toBe('Чат закрито');
 
-    // Music, collapsed, goes back to the context panel: focus follows it there.
-    await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
+    // Music, collapsed, is the player again: focus goes to the page that is open now.
+    await user.click(within(nav()).getByRole('link', { name: 'Музика' }));
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Музика' })));
     await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
-    await waitFor(() => expect(document.activeElement).toBe(within(dock()).getByRole('heading', { name: 'Зараз грає' })));
-    expect(announcer().textContent).toBe('Музику згорнуто в панель «Зараз грає»');
+    await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { level: 2, name: 'Головна' })));
+    expect(announcer().textContent).toBe('Музику згорнуто в плеєр');
   });
 
   it('first load and switching conversations do not move focus', async () => {

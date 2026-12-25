@@ -1,12 +1,10 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
-import { MusicMiniPlayer, NowPlaying } from '@riftroom/ui';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { MusicPageDemo } from '../../mocks/music';
-import { ChatPageDemo, musicLabels, tracks, useMusicDemo } from '../../mocks/workspace';
+import { ChatPageDemo } from '../../mocks/workspace';
 
 /**
- * The Chat and Music sections and the compact player (D-15, redesign 3/3) on the real components,
- * with story-local state. Sizes exercise the pages' own container queries.
+ * The Chat and Music sections (D-17, D-18) on the real components, with story-local state. Sizes exercise the pages' own container queries.
  */
 const meta = {
   title: 'Workspace/Pages',
@@ -48,7 +46,7 @@ export const ChatShort: Story = {
   },
 };
 
-/** Wide: conversations and the open conversation side by side, split by a hairline. */
+/** Wide: conversations and the open conversation side by side, a panel each. */
 export const ChatDesktop: Story = {
   name: 'Chat · desktop',
   decorators: [box(1040, 720)],
@@ -153,40 +151,5 @@ export const MusicPhone: Story = {
     await expect(canvas.getByRole('alert')).toBeVisible();
     await expect(within(canvas.getByRole('navigation', { name: 'Розділи музики' })).getByRole('button', { name: 'Ще' })).toBeVisible();
     await noOverflow(canvasElement);
-  },
-};
-
-function NowPlayingStory() {
-  const music = useMusicDemo();
-  return <NowPlaying {...music} onOpen={() => {}} />;
-}
-
-/** Compact Now Playing as in the context panel. */
-export const CompactNowPlaying: Story = {
-  name: 'Now Playing · compact',
-  decorators: [box(340, 260)],
-  render: () => <NowPlayingStory />,
-  play: async ({ canvas }) => {
-    const region = canvas.getByRole('region', { name: 'Зараз грає' });
-    await userEvent.click(within(region).getByRole('button', { name: 'Пауза' }));
-    await expect(within(region).getByRole('button', { name: 'Відтворити' })).toBeInTheDocument();
-    await expect(within(region).getByRole('progressbar', { name: 'Позиція відтворення' })).toHaveProperty('value', 44);
-  },
-};
-
-export const CompactNowPlayingEmpty: Story = {
-  name: 'Now Playing · nothing playing',
-  decorators: [box(340, 200)],
-  render: () => <NowPlaying labels={musicLabels} track={null} onPlayPause={() => {}} onOpen={() => {}} />,
-};
-
-/** Mobile mini player: track (opens Music) and play / pause on 44 px targets. */
-export const MiniPlayer: Story = {
-  name: 'Mini player · mobile',
-  decorators: [box(375, 80)],
-  render: () => <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={tracks[0] ?? null} isPlaying progress={44} onPlayPause={() => {}} onOpen={() => {}} />,
-  play: async ({ canvas }) => {
-    const region = canvas.getByRole('region', { name: 'Міні-плеєр' });
-    for (const button of within(region).getAllByRole('button')) await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   },
 };

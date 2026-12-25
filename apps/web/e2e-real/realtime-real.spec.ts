@@ -17,7 +17,6 @@ const SESSION_COOKIE = 'rr_session';
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Основна навігація' });
 const stage = (page: Page) => page.getByRole('main', { name: 'Головна область' });
-const dock = (page: Page) => page.getByRole('complementary', { name: 'Віджети' });
 
 /**
  * Every realtime WebSocket the page opens (Socket.IO at /ws), with what it carried. A full page load starts a new
@@ -160,9 +159,9 @@ test.describe('Realtime with the real API (Stage 7)', () => {
       await expect(stage(page)).toBeVisible();
     }
     await rail(page).getByRole('link', { name: 'Головна', exact: true }).click();
-    // Moving the Music widget from the dock to the Stage and back (Workspace docking).
+    // Music from the player to its page and back (Workspace docking).
     for (let round = 0; round < 2; round += 1) {
-      await dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
+      await rail(page).getByRole('link', { name: 'Музика', exact: true }).click();
       await expect(page).toHaveURL(/\/music$/);
       await page.getByRole('button', { name: 'Згорнути музику' }).click();
       await expect(page).toHaveURL(/\/$/);

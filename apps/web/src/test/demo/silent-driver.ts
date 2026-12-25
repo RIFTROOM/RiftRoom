@@ -1,5 +1,5 @@
-import type { DriverEvent, PlaybackDriver } from '../../application/ports/playback-driver.port';
-import { PlaybackError } from '../../domain/playback-error';
+import type { DriverEvent, PlaybackDriver } from '../../modules/playback/application/ports/playback-driver.port';
+import { PlaybackError } from '../../modules/playback/domain/playback-error';
 
 /** Process-wide counters: tests read deltas to prove that no move or route re-creates the player. */
 export const silentDriverLifecycle = { created: 0, disposed: 0 };

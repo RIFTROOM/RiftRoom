@@ -1,18 +1,17 @@
 import { createContext, use, type ComponentType, type ReactNode } from 'react';
-import type { NavigationItem, WorkspacePlacement } from '@riftroom/ui';
+import type { NavigationItem } from '@riftroom/ui';
 import type { WorkspaceApi } from '../application/workspace-api';
 import type { DockableId } from '../domain/dockable';
 
-/** Props the Workspace passes to a module's surface: only where it is and how to move it (ADR-0003). */
+/** Props the Workspace passes to a module's surface in the Stage: what it shows and how to move it (ADR-0003). */
 export interface DockableSurfaceProps {
-  readonly placement: WorkspacePlacement;
-  /** Route parameter of the module when it is in the Stage (e.g. a conversation id). */
+  /** Route parameter of the module (e.g. a conversation id). */
   readonly param: string | null;
   /** Open this module in the Stage (optionally at a parameter). */
   readonly onOpenInStage: (param?: string | null) => void;
-  /** Return this module to the Dock — only given while it is in the Stage. */
+  /** Return this module to the Dock. */
   readonly onReturnToDock?: () => void;
-  /** Only for a module whose page brings its own frame (`ownsPage`), while it is in the Stage. */
+  /** Only for a module whose page brings its own frame (`ownsPage`). */
   readonly page?: SurfacePage;
 }
 
@@ -37,20 +36,15 @@ export interface DockableSurface {
   /** Sidebar label and accessible name. */
   readonly label: string;
   readonly icon: NavigationItem['icon'];
-  /** Height next to another widget (DESIGN D-5 proposal): Chat flexible, Music natural. */
-  readonly dockSize: 'flexible' | 'natural';
+
   readonly Surface: ComponentType<DockableSurfaceProps>;
   /** Polite announcements after a move, e.g. "Чат відкрито в головній області". */
   readonly announcements: { readonly opened: string; readonly returned: string };
-  /** Optional compact control while the context panel is not shown (< 64rem) and the module is not in the Stage (mini player). */
-  readonly Mini?: ComponentType<{ readonly onOpenInStage: () => void }>;
   /**
-   * Shown in the context panel (the Dock's place in the D-15 app shell) while the module is not in
-   * the main area. Without it the module lives only behind its navigation item — the layout model is
-   * unchanged (it is still "in the Dock"), the panel simply does not render it (e.g. Chat: the home
-   * page is not taken by a messenger).
+   * What the module shows at the bottom of every page while it is docked: Music — the player (DESIGN D-18). Without it a
+   * docked module lives only behind its navigation item (Chat: the home page is not taken by a messenger).
    */
-  readonly inContextPanel?: boolean;
+  readonly Docked?: ComponentType<{ readonly onOpenInStage: (param?: string | null) => void }>;
   /**
    * In the Stage the module covers the whole Workspace with a page of its own (Music, DESIGN D-17): no sidebar, header or
    * context panel around it. It gets them as `page` and places them itself.
@@ -85,9 +79,8 @@ export interface WorkspaceContextValue {
    */
   readonly home?: ComponentType;
   /**
-   * The context panel's own section under the Dock modules (Friends Activity — D-15). A presentation
-   * slot like `home`: registered by the composition root, never imported by the Workspace (F7), not
-   * part of the layout model. With it the panel is shown even when no Dock module opts in.
+   * The content of the context panel (Friends Activity — D-15). A presentation slot like `home`: registered by the
+   * composition root, never imported by the Workspace (F7), not part of the layout model. Without it there is no panel.
    */
   readonly panel?: ComponentType;
   /** Who is using the app (sidebar profile); without it the sidebar offers sign-in. */

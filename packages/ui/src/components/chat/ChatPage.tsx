@@ -3,11 +3,12 @@ import { ChevronLeft, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../../primitives/button';
 import { ScrollArea } from '../../primitives/scroll-area';
-import { Composer, ConversationList, PersonAvatar, SearchField, type ChatConversationItem, type ChatMessageItem, type ChatWidgetLabels } from './ChatWidget';
+import { glassPanel, pageTitle } from '../shell/glass';
+import { Composer, ConversationList, PersonAvatar, SearchField, type ChatConversationItem, type ChatMessageItem, type ChatLabels } from './ChatParts';
 
 export type ChatLoadStatus = 'loading' | 'ready' | 'error';
 
-export interface ChatPageLabels extends ChatWidgetLabels {
+export interface ChatPageLabels extends ChatLabels {
   /** Back from a conversation to the list on a narrow page, e.g. "До розмов". */
   back: string;
   loadingConversations: string;
@@ -68,9 +69,8 @@ function Retry({ label, onClick }: { label: string; onClick?: () => void }) {
 }
 
 /**
- * The Chat section (D-15, redesign 3/3): a page, not a floating card. Wide (≥ 48rem of the page): two
- * columns split by a hairline — conversations (title, search, list) and the open conversation
- * (header, messages, composer), each scrolling on its own. Narrow: one at a time — the list, or the
+ * The Chat section (D-18). Wide (≥ 48rem of the page): two panels side by side — conversations (title, search, list) and
+ * the open conversation (header, messages, composer), each scrolling on its own. Narrow: one at a time — the list, or the
  * conversation with a "back" control; never both squeezed side by side.
  *
  * Presentational: data and callbacks only. Scroll areas are named ("Розмови", "Повідомлення") so the
@@ -172,7 +172,7 @@ export function ChatPage({
           <div role="log" aria-label={labels.messages}>
             {/* relative: the sr-only author names are absolutely positioned — their containing block must be
                 inside the scroll viewport, or they escape it and stretch the page (Stage 4.7). */}
-            <ol className="relative mx-auto flex max-w-[52rem] flex-col gap-4 px-4 py-6 @3xl/chat:px-8">
+            <ol className="relative mx-auto flex max-w-[52rem] flex-col gap-4 px-4 py-6 @3xl/chat:px-6">
               {messages.map((message) => (
                 <li key={message.id} className={cn('flex min-w-0 items-end gap-3', message.own && 'flex-row-reverse')}>
                   {!message.own && <PersonAvatar name={message.author} initials={message.initials} url={message.avatarUrl} className="size-8" />}
@@ -192,7 +192,7 @@ export function ChatPage({
     thread = (
       <>
         {log}
-        <div className="border-t px-4 pt-3 pb-1 @3xl/chat:px-8">
+        <div className="px-3 pt-2 pb-3 @3xl/chat:px-4">
           <div className="mx-auto max-w-[52rem]">
             <Composer
               labels={labels}
@@ -219,8 +219,8 @@ export function ChatPage({
       // focus rings at the edges without changing the content (and container) width.
       className={cn('@container/chat -mx-2 flex h-full min-h-0 min-w-0 flex-col overflow-y-auto px-2', className)}
     >
-      <div data-slot="page-header" className="flex min-w-0 items-center justify-between gap-3 pt-2 pb-4">
-        <h2 id={titleId} className="min-w-0 truncate text-display font-semibold">
+      <div data-slot="page-header" className="flex min-w-0 items-center justify-between gap-3 pt-1 pb-4">
+        <h2 id={titleId} className={cn('min-w-0 truncate outline-none', pageTitle)}>
           {labels.title}
         </h2>
         {onClose && (
@@ -230,13 +230,13 @@ export function ChatPage({
         )}
       </div>
 
-      <div className="flex min-h-80 flex-1 border-t">
+      <div className="flex min-h-80 flex-1 gap-3.5 pb-px">
         {/* Conversations: the whole width when narrow and nothing is open; a 20rem column when wide. */}
         <section
           ref={listRef}
           aria-labelledby={listTitleId}
           data-slot="chat-conversations"
-          className={cn('min-h-0 w-full min-w-0 flex-col gap-3 pt-4 @3xl/chat:flex @3xl/chat:w-80 @3xl/chat:shrink-0 @3xl/chat:border-r @3xl/chat:pr-4', showsThread ? 'hidden' : 'flex')}
+          className={cn(glassPanel, 'min-h-0 w-full min-w-0 flex-col gap-3 p-4 pb-0 @3xl/chat:flex @3xl/chat:w-76 @3xl/chat:shrink-0', showsThread ? 'hidden' : 'flex')}
         >
           <h3 id={listTitleId} className="text-caption font-medium tracking-eyebrow text-muted-foreground uppercase">
             {labels.conversations}
@@ -250,10 +250,10 @@ export function ChatPage({
           aria-labelledby={active ? threadTitleId : undefined}
           aria-label={active ? undefined : labels.messages}
           data-slot="chat-thread"
-          className={cn('min-h-0 min-w-0 flex-1 flex-col @3xl/chat:flex', showsThread ? 'flex' : 'hidden')}
+          className={cn(glassPanel, 'min-h-0 min-w-0 flex-1 flex-col overflow-hidden @3xl/chat:flex', showsThread ? 'flex' : 'hidden')}
         >
           {(active || showsThread) && (
-            <div className="flex min-h-16 min-w-0 items-center gap-3 border-b px-2 py-3 @3xl/chat:px-8">
+            <div className="flex min-h-16 min-w-0 items-center gap-3 border-b px-4 py-3 @3xl/chat:px-6">
               {onBack && (
                 <Button variant="ghost" size="icon-lg" aria-label={labels.back} onClick={back} className="-ml-2 shrink-0 @3xl/chat:hidden">
                   <ChevronLeft aria-hidden="true" strokeWidth={1.5} />

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ChatWidget, type ChatWidgetLabels } from '@riftroom/ui';
 import { expect } from 'storybook/test';
 
 /**
@@ -12,7 +11,7 @@ import { expect } from 'storybook/test';
  *   A1  createPortal() into the Dock, then into the Stage (the container changes)
  *   A2  reverse portal: one stable host node, rendered once, moved with appendChild()
  *   A3  reverse portal moved with Element.moveBefore() (state-preserving DOM move, where supported)
- *   A4  a stable instance of the real ChatWidget whose `placement` changes (Dock ↔ Stage)
+ *   A4  a stable instance of a widget whose `placement` changes (Dock ↔ Stage), as the ChatWidget of that time did
  *   B   plain re-render into the other slot (remount) + state kept outside React and restored
  */
 const meta = { title: 'Spikes/Stable docking (ADR-0006)', parameters: { layout: 'fullscreen' } } satisfies Meta;
@@ -82,28 +81,18 @@ function ReversePortal({ slot, life, move }: { slot: Slot; life: Lifecycle; move
   return <Slots onSlots={setSlots}>{createPortal(<Probe life={life} />, host)}</Slots>;
 }
 
-const chatLabels: ChatWidgetLabels = {
-  title: 'Чат',
-  expand: 'Відкрити чат у головній області',
-  collapse: 'Повернути чат на бічну панель',
-  searchPlaceholder: 'Пошук розмов',
-  conversations: 'Розмови',
-  noConversations: 'Розмов немає',
-  selectConversation: 'Оберіть розмову',
-  noMessages: 'Повідомлень немає',
-  messages: 'Повідомлення',
-  composer: 'Повідомлення',
-  composerPlaceholder: 'Напишіть повідомлення…',
-  send: 'Надіслати',
-  unread: (count) => `${count} непрочитаних`,
-};
-const conversations = [{ id: 'c1', title: 'Олексій Коваль', initials: 'ОК', preview: 'Привіт', timeLabel: '14:27' }];
+function Composer({ draft, onDraftChange }: { draft?: string; onDraftChange?: (v: string) => void }) {
+  const [local, setLocal] = useState('');
+  return <textarea aria-label="Повідомлення" value={draft ?? local} onChange={({ target }) => (onDraftChange ?? setLocal)(target.value)} />;
+}
+/** What the docked ChatWidget was (removed with D-18): the composer, with a draft of its own, exists only in the Stage. */
+function Widget({ placement, ...composer }: { placement: 'stage' | 'dock-full'; draft?: string; onDraftChange?: (v: string) => void }) {
+  return placement === 'stage' ? <Composer {...composer} /> : <p>Розмови</p>;
+}
 
-/** A4 — one stable ChatWidget instance; only `placement` changes (what a portal host would keep). */
+/** A4 — one stable instance; only `placement` changes (what a portal host would keep). */
 function StableChat({ placement, draft, onDraftChange }: { placement: 'stage' | 'dock-full'; draft?: string; onDraftChange?: (v: string) => void }) {
-  return (
-    <ChatWidget placement={placement} labels={chatLabels} conversations={conversations} activeConversationId="c1" draft={draft} onDraftChange={onDraftChange} />
-  );
+  return <Widget placement={placement} {...(draft !== undefined && { draft })} {...(onDraftChange && { onDraftChange })} />;
 }
 
 /** B — the module is rendered into whichever slot is active (remount) and restores from outside state. */
@@ -246,7 +235,7 @@ export const Measurements: Story = {
       renderControlled('dock-full');
       renderControlled('stage');
       const controlledKept = scenario.container.querySelector('textarea')?.value === 'зовнішня';
-      results['A4 stable ChatWidget, placement changes'] = {
+      results['A4 stable widget, placement changes'] = {
         composerExistsInDock: composerInDock,
         uncontrolledDraftKept: uncontrolledKept,
         externalDraftKept: controlledKept,
@@ -265,7 +254,7 @@ export const Measurements: Story = {
     const a1 = results['A1 portal, container changes'] as Measurement;
     const a2 = results['A2 reverse portal + append'] as Measurement;
     const b = results['B remount + state outside React'] as Measurement;
-    const a4 = results['A4 stable ChatWidget, placement changes'] as Record<string, boolean>;
+    const a4 = results['A4 stable widget, placement changes'] as Record<string, boolean>;
     // Facts the decision relies on (stable across browsers and headless runs):
     await expect(a1.instanceKept).toBe(false); // changing the portal container remounts the subtree
     await expect(a2.instanceKept).toBe(true); // a stable host keeps the instance…

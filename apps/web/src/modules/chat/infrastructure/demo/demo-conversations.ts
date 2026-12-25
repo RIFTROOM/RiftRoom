@@ -11,13 +11,13 @@ export const DEMO_CONVERSATIONS = [
 export const DEMO_MESSAGES: Readonly<Record<string, readonly { id: string; authorName: string; own?: boolean; text: string; sentAtLabel: string }[]>> = {
   c1: [
     { id: 'm1', authorName: 'Олексій Коваль', text: 'Привіт! Слухаєш цей альбом?', sentAtLabel: '14:21' },
-    { id: 'm2', authorName: 'Ви', own: true, text: 'Так, другий раз поспіль. Midnight Echo — найкращий трек.', sentAtLabel: '14:23' },
+    { id: 'm2', authorName: 'Ви', own: true, text: 'Так, другий раз поспіль. Перший трек — найкращий.', sentAtLabel: '14:23' },
     { id: 'm3', authorName: 'Олексій Коваль', text: 'Друга сторона просто космос. Зберемося ввечері в кімнаті?', sentAtLabel: '14:26' },
     { id: 'm3a', authorName: 'Ви', own: true, text: 'Так, о дев’ятій. Візьми свою чергу.', sentAtLabel: '14:27' },
-    { id: 'm3b', authorName: 'Олексій Коваль', text: 'Маю кілька треків від Glasshouse, Northern Lights точно додам.', sentAtLabel: '14:29' },
+    { id: 'm3b', authorName: 'Олексій Коваль', text: 'Маю кілька нових треків, один точно додам.', sentAtLabel: '14:29' },
     { id: 'm3c', authorName: 'Ви', own: true, text: 'Чудово. І щось спокійне на початок, щоб розігнатися.', sentAtLabel: '14:30' },
-    { id: 'm3d', authorName: 'Олексій Коваль', text: 'Тоді Low Tide від Mareva — ідеально для старту.', sentAtLabel: '14:31' },
-    { id: 'm3e', authorName: 'Ви', own: true, text: 'Беру. А закриємо «Тиша над Дніпром».', sentAtLabel: '14:33' },
+    { id: 'm3d', authorName: 'Олексій Коваль', text: 'Тоді почнемо з повільного — ідеально для старту.', sentAtLabel: '14:31' },
+    { id: 'm3e', authorName: 'Ви', own: true, text: 'Беру. А закриємо чимось гучним.', sentAtLabel: '14:33' },
     { id: 'm3f', authorName: 'Олексій Коваль', text: 'Домовились. Покличу ще Марію й Данила.', sentAtLabel: '14:35' },
     { id: 'm3g', authorName: 'Ви', own: true, text: 'До зустрічі в кімнаті!', sentAtLabel: '14:36' },
   ],

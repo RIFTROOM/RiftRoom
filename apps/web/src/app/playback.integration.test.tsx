@@ -21,7 +21,6 @@ const capabilities = { play: true, pause: true, seek: true, positionReadable: tr
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
-const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const player = () => within(screen.getByRole('region', { name: 'Плеєр' }));
 const audio = () => document.querySelector('audio')!;
 const fire = (type: string) => act(() => void audio().dispatchEvent(new Event(type)));
@@ -42,7 +41,7 @@ async function setup(path = '/music/library') {
   });
   const app = createApp({ apiBaseUrl: '' }, { adapters: createLocalApiAdapters({ fetch, realtimeSocket: createFakeRealtimeSocket }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
   const view = render(<AppRoot app={app} />);
-  await waitForWorkspace(path.startsWith('/music') ? { stage: ['Музика'] } : { dock: ['Музика'] });
+  await waitForWorkspace(path.startsWith('/music') ? { stage: ['Музика'] } : {});
   return { app, server, user: userEvent.setup(), view };
 }
 const start = async (user: ReturnType<typeof userEvent.setup>, title: string) => {
@@ -108,8 +107,8 @@ describe('real playback in the app', () => {
       expect(audio()).toBe(element);
     }
     await act(() => app.router.navigate('/'));
-    expect(await within(dock()).findByText('Дрон')).toBeTruthy();
-    expect(within(dock()).getByRole('button', { name: 'Пауза' })).toBeTruthy();
+    expect(await player().findByText('Дрон')).toBeTruthy();
+    expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
     expect(document.querySelectorAll('audio')).toHaveLength(1);
     expect(play).toHaveBeenCalledTimes(1);
     expect(paused).toBe(false);

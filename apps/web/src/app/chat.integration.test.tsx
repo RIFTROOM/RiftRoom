@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/key-value-storage';
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createTestAdapters } from '../test/demo/adapters';
 import { createApp, type AppAdapters } from './composition/create-app';
 
 /*
@@ -20,7 +20,7 @@ const conversationList = (root: HTMLElement) => within(within(root).getByRole('l
 
 /** The demo adapter, observed: counts the port calls without changing the answers. */
 function spiedAdapters(): AppAdapters & { calls: { conversations: number; messages: string[] } } {
-  const demo = createDemoAdapters();
+  const demo = createTestAdapters();
   const { chatApi } = demo;
   const calls = { conversations: 0, messages: [] as string[] };
   return {
@@ -39,7 +39,7 @@ function spiedAdapters(): AppAdapters & { calls: { conversations: number; messag
   };
 }
 
-async function renderApp(path: string, { storage = createMemoryStorage(), adapters = createDemoAdapters() }: { storage?: KeyValueStorage; adapters?: AppAdapters } = {}) {
+async function renderApp(path: string, { storage = createMemoryStorage(), adapters = createTestAdapters() }: { storage?: KeyValueStorage; adapters?: AppAdapters } = {}) {
   const app = createApp({ apiBaseUrl: '' }, { adapters, history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
   const view = render(<AppRoot app={app} />);
   await screen.findByRole('navigation', { name: 'Основна навігація' });
@@ -52,19 +52,19 @@ describe('Chat module in the Workspace', () => {
     const adapters = spiedAdapters();
     const { app, path } = await renderApp('/', { adapters });
     const chat = app.dependencies.chat;
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     // D-15: Home is not taken by a messenger — the Chat is not in the context panel.
     expect(within(dock()).queryByRole('heading', { name: 'Чат' })).toBeNull();
 
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     expect(path()).toBe('/chat');
     expect(await within(stage()).findByText('Оберіть розмову, щоб побачити повідомлення.')).toBeTruthy();
     expect(conversationList(stage())).toHaveLength(4);
 
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
     await waitFor(() => expect(path()).toBe('/'));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(screen.queryAllByRole('heading', { name: 'Чат' })).toHaveLength(0);
     expect(app.dependencies.chat).toBe(chat);
     expect(adapters.calls.conversations).toBe(1);
@@ -110,7 +110,7 @@ describe('Chat module in the Workspace', () => {
   it('an unknown conversation (/chat/zzz) opens the Chat without a selection and without a fetch, saying it is not found', async () => {
     const adapters = spiedAdapters();
     const { app } = await renderApp('/chat/zzz', { adapters });
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     // The page says the conversation does not exist (not a silent empty pane).
     expect(await within(stage()).findByText('Такої розмови немає. Оберіть іншу зі списку.')).toBeTruthy();
     for (const button of within(within(stage()).getByRole('list', { name: 'Розмови' })).getAllByRole('button')) {
@@ -128,9 +128,9 @@ describe('Chat module in the Workspace', () => {
     expect(conversationList(stage())[0]).toContain('Марія Шевчук');
 
     await user.click(within(stage()).getByRole('button', { name: 'Закрити чат' }));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     expect(conversationList(stage())).toHaveLength(1);
     await user.clear(within(stage()).getByRole('searchbox', { name: 'Пошук розмов' }));
     expect(conversationList(stage())).toHaveLength(4);
@@ -155,9 +155,9 @@ describe('Chat module in the Workspace', () => {
 
   it('is isolated from Music: Chat actions leave the playback engine alone, Music moves leave the Chat state alone', async () => {
     const user = userEvent.setup();
-    const { app } = await renderApp('/chat', { adapters: createDemoAdapters({ ticking: false }) });
+    const { app } = await renderApp('/chat', { adapters: createTestAdapters({ ticking: false }) });
     const { player } = app.dependencies.music;
-    await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
+    await user.click(within(screen.getByRole('region', { name: 'Плеєр' })).getByRole('button', { name: 'Відтворити' }));
     await waitFor(() => expect(player.getState().phase).toBe('playing'));
     const playback = player.getState();
     const notify = vi.fn();
@@ -183,7 +183,7 @@ describe('Chat module in the Workspace', () => {
   it('the Chat page: list and conversation side by side; sending is honestly unavailable, drafts stay per conversation', async () => {
     const user = userEvent.setup();
     await renderApp('/chat/c1');
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     const page = within(stage()).getByRole('region', { name: 'Чат' });
     expect(within(page).getByRole('region', { name: 'Розмови' })).toBeTruthy();
     expect(within(page).getByRole('heading', { level: 3, name: 'Олексій Коваль' })).toBeTruthy();

@@ -27,6 +27,39 @@ export function oklchToLinearSrgb({ l, c, h }: Oklch): [number, number, number] 
   ];
 }
 
+/** Gamma-encoded sRGB, 0…1, with an alpha: what the browser blends. */
+export interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+const encode = (channel: number) => (channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055);
+const decode = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+
+/** `oklch(l c h)`, `rgb(r g b / a)`. */
+export function parseColor(value: string): Rgba {
+  const rgb = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/.exec(value.trim());
+  if (rgb) return { r: Number(rgb[1]) / 255, g: Number(rgb[2]) / 255, b: Number(rgb[3]) / 255, a: Number(rgb[4]) };
+  const [r, g, b] = oklchToLinearSrgb(parseOklch(value)).map(encode) as [number, number, number];
+  return { r, g, b, a: 1 };
+}
+
+/** One colour laid on another, opaque one. */
+export function blend(top: Rgba, under: Rgba): Rgba {
+  const mix = (a: number, b: number) => a * top.a + b * (1 - top.a);
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+}
+
+/** WCAG contrast of a colour on what lies under it, from the bottom (opaque) up. */
+export function contrastOn(text: Rgba, layers: readonly Rgba[]): number {
+  const ground = layers.reduce((under, layer) => blend(layer, under));
+  const luminance = ({ r, g, b }: Rgba) => 0.2126 * decode(r) + 0.7152 * decode(g) + 0.0722 * decode(b);
+  const [hi, lo] = [luminance(blend(text, ground)), luminance(ground)].toSorted((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 export function relativeLuminance(colour: Oklch): number {
   const [r, g, b] = oklchToLinearSrgb(colour);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;

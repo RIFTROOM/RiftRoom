@@ -5,12 +5,12 @@ import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/k
 import { probePlayer } from '../test/player-probe';
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
-import { createDemoAdapters, silentDriverLifecycle } from './composition/adapters.demo';
+import { createTestAdapters, silentDriverLifecycle } from '../test/demo/adapters';
 import { createApp } from './composition/create-app';
 
 /*
  * The Music module inside the app: wired by the composition root, shown through the Workspace's DockableSurface (and the
- * mobile mini player), driven by the URL. The demo: a real engine and queue, a driver that makes no sound.
+ * player at the bottom of every page), driven by the URL. The demo: a real engine and queue, a driver that makes no sound.
  */
 
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
@@ -23,7 +23,7 @@ const view = () => within(stage()).getAllByRole('heading', { level: 3 })[0]!;
 const rows = () => within(within(stage()).getByRole('list', { name: 'Треки' })).getAllByRole('listitem').map((row) => row.querySelector('b')!.textContent);
 
 async function renderApp(path: string, { storage = createMemoryStorage(), signedOut = false }: { storage?: KeyValueStorage; signedOut?: boolean } = {}) {
-  const adapters = createDemoAdapters({ sessionStorage: createMemoryStorage(), authLatencyMs: 0, ticking: false });
+  const adapters = createTestAdapters({ sessionStorage: createMemoryStorage(), authLatencyMs: 0, ticking: false });
   const { open: _open, ...closed } = adapters.music;
   const app = createApp({ apiBaseUrl: '' }, { adapters: signedOut ? { ...adapters, music: closed } : adapters, history: { kind: 'memory', initialEntries: [path] }, overrides: { storage } });
   const probe = probePlayer(app);
@@ -33,22 +33,21 @@ async function renderApp(path: string, { storage = createMemoryStorage(), signed
 }
 
 describe('Music module in the Workspace', () => {
-  it('/ — Music in the Dock with the demo track, plus the mobile mini player; exactly one surface', async () => {
+  it('/ — Music docked is the player with its track; exactly one surface', async () => {
     await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
-    expect(within(dock()).getByText('Midnight Echo')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Міні-плеєр' })).toBeTruthy();
-    expect(screen.getAllByRole('heading', { name: 'Зараз грає' })).toHaveLength(1);
+    await waitForWorkspace();
+    expect(player().getByText('Midnight Echo')).toBeTruthy();
+    expect(within(dock()).queryByText('Midnight Echo')).toBeNull();
     expect(screen.queryAllByRole('heading', { name: 'Музика' })).toHaveLength(0);
     expect(surfaces()).toHaveLength(1);
   });
 
-  it('/music — a page of its own: no Dock and no mini player beside it, the global navigation and the account stay', async () => {
+  it('/music — a page of its own: no Dock and no second player beside it, the global navigation and the account stay', async () => {
     const { music } = await renderApp('/music');
     await waitForWorkspace({ stage: ['Музика'] });
     expect(player().getByRole('slider', { name: 'Позиція відтворення' }).getAttribute('aria-valuetext')).toBe('2:48 з 6:21');
     expect(screen.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
+    expect(screen.getAllByRole('region', { name: 'Плеєр' })).toHaveLength(1);
     expect(within(nav()).getByRole('link', { name: 'Музика' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav()).getByRole('link', { name: 'Чат' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Увійти/ })).toBeTruthy();
@@ -64,8 +63,8 @@ describe('Music module in the Workspace', () => {
     await user.click(player().getByRole('button', { name: 'Додати до улюблених' }));
     await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(path()).toBe('/'));
-    expect(await within(dock()).findByRole('button', { name: 'Пауза' })).toBeTruthy();
-    expect(within(dock()).getByRole('button', { name: 'Додати до улюблених' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await player().findByRole('button', { name: 'Пауза' })).toBeTruthy();
+    expect(player().getByRole('button', { name: 'Додати до улюблених' }).getAttribute('aria-pressed')).toBe('true');
     expect(music.player.getState().phase).toBe('playing');
     expect(music.store.getState().liked).toMatchObject({ t1: true });
   });
@@ -73,9 +72,9 @@ describe('Music module in the Workspace', () => {
   it('Chat → Music → Chat: the Chat draft and the playback both survive', async () => {
     const { app, music, user, path } = await renderApp('/chat/c1');
     await user.type(await within(stage()).findByRole('textbox', { name: 'Повідомлення' }), 'о дев’ятій');
-    await user.click(within(dock()).getByRole('button', { name: 'Відтворити' }));
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
 
-    await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
+    await user.click(within(nav()).getByRole('link', { name: 'Музика' }));
     await waitFor(() => expect(path()).toBe('/music'));
     await waitForWorkspace({ stage: ['Музика'] });
     expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
@@ -83,7 +82,7 @@ describe('Music module in the Workspace', () => {
     await user.click(within(nav()).getByRole('link', { name: 'Чат' }));
     await waitFor(() => expect(path()).toBe('/chat/c1'));
     expect(((await within(stage()).findByRole('textbox', { name: 'Повідомлення' })) as HTMLTextAreaElement).value).toBe('о дев’ятій');
-    expect(within(dock()).getByRole('button', { name: 'Пауза' })).toBeTruthy();
+    expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
     expect(music.player.getState().phase).toBe('playing');
     app.dispose();
   });
@@ -91,11 +90,11 @@ describe('Music module in the Workspace', () => {
   it('Back / Forward between Music and Chat restore the layouts; Music stays one surface', async () => {
     const { app } = await renderApp('/music');
     await act(() => app.router.navigate('/chat/c2'));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     await act(() => app.router.navigate(-1));
     await waitForWorkspace({ stage: ['Музика'] });
     await act(() => app.router.navigate(1));
-    await waitForWorkspace({ stage: ['Чат'], dock: ['Музика'] });
+    await waitForWorkspace({ stage: ['Чат'] });
     expect(surfaces()).toHaveLength(1);
     app.dispose();
   });
@@ -103,8 +102,8 @@ describe('Music module in the Workspace', () => {
   it('rapid moves: one player that is never stopped, listeners match what is mounted', async () => {
     const { created, disposed } = silentDriverLifecycle;
     const { app, probe, user } = await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
-    await user.click(within(dock()).getByRole('button', { name: 'Відтворити' }));
+    await waitForWorkspace();
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
     const mounted = probe.subscribers();
     expect(mounted).toBeGreaterThan(0);
     await act(async () => {
@@ -114,7 +113,7 @@ describe('Music module in the Workspace', () => {
     await waitForWorkspace({ stage: ['Музика'] });
     expect(surfaces()).toHaveLength(1);
     await act(() => app.router.navigate('/'));
-    await waitForWorkspace({ dock: ['Музика'] });
+    await waitForWorkspace();
     expect(probe.subscribers()).toBe(mounted);
     expect(silentDriverLifecycle.created - created).toBe(1);
     expect(silentDriverLifecycle.disposed - disposed).toBe(0);
@@ -137,26 +136,39 @@ describe('Music module in the Workspace', () => {
     second.app.dispose();
   });
 
-  it('one player drives every view: Now Playing, the mini player and the Music page agree', async () => {
+  it('the player is the same on every page: its buttons open the views of Music from anywhere', async () => {
     const { created } = silentDriverLifecycle;
-    const { user, path } = await renderApp('/');
-    await waitForWorkspace({ dock: ['Музика'] });
-    const nowPlaying = within(dock()).getByRole('region', { name: 'Зараз грає' });
-    const mini = screen.getByRole('region', { name: 'Міні-плеєр' });
-    await user.click(within(nowPlaying).getByRole('button', { name: 'Відтворити' }));
-    // jsdom renders both (CSS decides which one shows): both follow the one player.
-    expect(within(mini).getByRole('button', { name: 'Пауза' })).toBeTruthy();
-    await user.click(within(mini).getByRole('button', { name: 'Пауза' }));
-    expect(within(nowPlaying).getByRole('button', { name: 'Відтворити' })).toBeTruthy();
-    await user.click(within(nowPlaying).getByRole('button', { name: 'Додати до улюблених' }));
-
-    await user.click(within(nowPlaying).getByRole('button', { name: 'Відкрити музику' }));
-    await waitFor(() => expect(path()).toBe('/music'));
+    const { user, path } = await renderApp('/chat/c1');
+    await waitForWorkspace({ stage: ['Чат'] });
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
+    await user.click(player().getByRole('button', { name: 'Додати до улюблених' }));
+    await user.click(player().getByRole('button', { name: 'Черга' }));
+    await waitFor(() => expect(path()).toBe('/music/queue'));
     await waitForWorkspace({ stage: ['Музика'] });
+    expect(view().textContent).toBe('Черга');
+    expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
     expect(player().getByRole('button', { name: 'Додати до улюблених' }).getAttribute('aria-pressed')).toBe('true');
     await user.click(sections().getByRole('link', { name: 'Улюблені' }));
     expect(rows()).toContain('Midnight Echo');
     expect(silentDriverLifecycle.created - created).toBe(1);
+  });
+
+  it('the cover behind the app is one and stays while the pages change', async () => {
+    const { app, user } = await renderApp('/');
+    await waitForWorkspace();
+    const backdrop = document.querySelector('[data-slot="app-backdrop"]')!;
+    expect(backdrop.querySelector('img')).toBeNull(); // nothing has been played yet
+    await user.click(player().getByRole('button', { name: 'Відтворити' }));
+    const cover = await waitFor(() => {
+      const image = backdrop.querySelector('img');
+      expect(image).not.toBeNull();
+      return image;
+    });
+    for (const path of ['/music', '/chat/c1', '/login', '/']) {
+      await act(() => app.router.navigate(path));
+      expect(document.querySelector('[data-slot="app-backdrop"]')).toBe(backdrop);
+      expect(backdrop.querySelector('img')).toBe(cover);
+    }
   });
 });
 
@@ -270,8 +282,12 @@ describe('the Music page', () => {
   });
 
   it('a playlist is marked in the actions of a track and takes it in and out', async () => {
-    const { user } = await renderApp('/music/library');
+    const { app, user } = await renderApp('/music/library');
     await waitForWorkspace({ stage: ['Музика'] });
+    await user.click(sections().getByRole('button', { name: 'Створити плейлист' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Назва плейлиста' }), 'Пізній вечір{Enter}');
+    await sections().findByRole('link', { name: 'Пізній вечір' });
+    await act(() => app.router.navigate('/music/library'));
     await user.click(await within(stage()).findByRole('button', { name: 'Дії з треком: Night Bus Home' }));
     const playlist = await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Пізній вечір' });
     const before = playlist.getAttribute('aria-pressed');

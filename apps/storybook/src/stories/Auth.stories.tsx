@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type FormEvent } from 'react';
-import { AuthLayout, AuthMessages, Badge, Button, DemoCode, Field, FieldDescription, FieldLabel, Input, LoaderCircle, PasswordInput, Separator } from '@riftroom/ui';
+import { AppBrand, AuthLayout, AuthMessages, Badge, Button, DemoCode, Field, FieldDescription, FieldLabel, Input, LoaderCircle, PasswordInput, Separator } from '@riftroom/ui';
 import { expect, userEvent } from 'storybook/test';
 
 /*
- * The Auth screens of Stage 4.6 (DESIGN §4, D-15 Apple-inspired Dark Minimalism) built from the
+ * The Auth screens of Stage 4.6 (DESIGN §4, D-18) built from the
  * @riftroom/ui pieces the app uses: AuthLayout, PasswordInput, AuthMessages, DemoCode. The app's
  * forms (modules/auth/presentation) add behaviour; here — every visual state, with axe on each story.
  */
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 const passwordLabels = { toggle: 'Показати пароль', capsLock: 'Увімкнено Caps Lock.' };
 const brand = (
   <a href="#home" aria-label="RIFTROOM — на головну" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    RIFTROOM
+    <AppBrand name="RiftRoom" />
   </a>
 );
 const badge = (

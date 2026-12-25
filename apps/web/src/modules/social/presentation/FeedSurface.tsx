@@ -10,15 +10,17 @@ import { initialsOf } from './initials';
 
 function toAttachment(attachment: PostAttachment): FeedAttachmentItem {
   switch (attachment.kind) {
-    case 'track':
-      return { kind: 'track', title: attachment.title, artist: attachment.artist, durationLabel: durationLabel(attachment.durationMs) };
+    case 'track': {
+      const { durationMs, ...track } = attachment;
+      return { ...track, durationLabel: durationLabel(durationMs) };
+    }
     case 'listening-session':
       return {
         kind: 'listening-session',
         roomName: attachment.roomName,
         hostName: attachment.hostName,
         participantsLabel: participantsLabel(attachment.participants),
-        ...(attachment.track ? { track: { title: attachment.track.title, artist: attachment.track.artist } } : {}),
+        ...(attachment.track ? { track: attachment.track } : {}),
       };
     default:
       return attachment;
@@ -26,8 +28,9 @@ function toAttachment(attachment: PostAttachment): FeedAttachmentItem {
 }
 
 function toComposerAttachment(attachment: ComposerAttachment | null): ComposerAttachmentItem | null {
-  if (!attachment) return null;
-  return attachment.kind === 'track' ? { kind: 'track', title: attachment.title, artist: attachment.artist, durationLabel: durationLabel(attachment.durationMs) } : attachment;
+  if (attachment?.kind !== 'track') return attachment;
+  const { durationMs, ...track } = attachment;
+  return { ...track, durationLabel: durationLabel(durationMs) };
 }
 
 /** The composer of Home: every change goes through the Social use cases (the store keeps the draft). */
@@ -108,9 +111,9 @@ export function FeedSurface() {
       posts={items}
       status={status === 'idle' ? 'loading' : status}
       composer={<Composer />}
-      // Below 64rem the context panel is not shown: Friends Activity moves above the feed as a strip.
+      // Below 70rem the context panel is not shown: Friends Activity moves above the feed as a strip.
       aside={
-        <div className="@5xl/workspace:hidden">
+        <div className="@app-tight/app:hidden">
           <FriendsActivitySurface variant="strip" headingLevel={3} />
         </div>
       }

@@ -19,7 +19,7 @@ export function MusicDialog({ title, description, closeLabel, onClose, children 
       <DialogContent
         showCloseButton={false}
         {...(description === undefined && { 'aria-describedby': undefined })}
-        className="flex max-h-[85dvh] w-[min(400px,90vw)] max-w-none flex-col gap-0 overflow-y-auto rounded-[18px] border-[#ffffff24] bg-music-dialog p-[26px] tracking-[-0.02em] text-music-foreground sm:max-w-none"
+        className="flex max-h-[85dvh] w-[min(400px,90vw)] max-w-none flex-col gap-0 overflow-y-auto rounded-[18px] border-[#ffffff24] bg-glass-dialog p-[26px] tracking-[-0.02em] text-glass-foreground sm:max-w-none"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <DialogTitle className="min-w-0 text-base leading-tight font-semibold [overflow-wrap:anywhere]">{title}</DialogTitle>
@@ -29,7 +29,7 @@ export function MusicDialog({ title, description, closeLabel, onClose, children 
             </MusicIconButton>
           </DialogClose>
         </div>
-        {description !== undefined && <DialogDescription className="mb-4 text-sm text-music-dim">{description}</DialogDescription>}
+        {description !== undefined && <DialogDescription className="mb-4 text-sm text-glass-dim">{description}</DialogDescription>}
         {children}
       </DialogContent>
     </Dialog>
@@ -44,7 +44,7 @@ export function MusicDialogAction({ icon: Icon, pressed, disabled, onClick, chil
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-[9px] text-left text-[15px] transition-colors duration-160 hover:bg-music-soft disabled:pointer-events-none disabled:opacity-50', musicFocus)}
+      className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-[9px] text-left text-[15px] transition-colors duration-160 hover:bg-glass-soft disabled:pointer-events-none disabled:opacity-50', musicFocus)}
     >
       <Icon aria-hidden="true" strokeWidth={1.8} className="size-[21px] shrink-0" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
@@ -82,7 +82,7 @@ export function MusicNameForm({ label, submitLabel, initial = '', maxLength, onS
         void submit();
       }}
     >
-      <label htmlFor={fieldId} className="text-sm text-music-dim">
+      <label htmlFor={fieldId} className="text-sm text-glass-dim">
         {label}
       </label>
       <input
@@ -103,7 +103,7 @@ export function MusicNameForm({ label, submitLabel, initial = '', maxLength, onS
 /** What has just happened, in a few words over the player. Always there, so that a screen reader hears every change. */
 export function MusicToast({ children }: { children: string | null }) {
   return (
-    <output data-slot="music-toast" className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--music-dock)+10px)] z-20 flex justify-center">
+    <output data-slot="music-toast" className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--app-dock)+10px)] z-20 flex justify-center">
       {children !== null && <span className="w-max max-w-[90%] rounded-3xl bg-[#eeeeee] px-5 py-2.5 text-center text-sm text-[#111111]">{children}</span>}
     </output>
   );

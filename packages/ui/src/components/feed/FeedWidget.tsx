@@ -5,19 +5,21 @@ import { Avatar, AvatarFallback } from '../../primitives/avatar';
 import { Button } from '../../primitives/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../primitives/dropdown-menu';
 import { ScrollArea } from '../../primitives/scroll-area';
+import { TrackCover } from '../music/TrackCover';
+import { glassPanel, pageTitle } from '../shell/glass';
 
 /** Presentation DTOs (not transport contracts): everything is already formatted for display. */
 export type FeedAttachmentItem =
-  | { kind: 'track'; title: string; artist: string; /** "" when unknown. */ durationLabel: string }
+  | { kind: 'track'; title: string; artist: string; coverUrl?: string; /** "" when unknown. */ durationLabel: string }
   | { kind: 'image'; alt: string; /** Seed of the monochrome demo illustration (no image files). */ seed: number }
-  | { kind: 'recommendation'; title: string; artist: string; note: string }
+  | { kind: 'recommendation'; title: string; artist: string; coverUrl?: string; note: string }
   | {
       kind: 'listening-session';
       roomName: string;
       hostName: string;
       /** Already formatted: "6 учасників". */
       participantsLabel: string;
-      track?: { title: string; artist: string };
+      track?: { title: string; artist: string; coverUrl?: string };
     };
 
 export interface FeedPostItem {
@@ -107,7 +109,7 @@ function DemoImage({ alt, seed }: { alt: string; seed: number }) {
   const cx = 0.18 + ((seed * 37) % 64) / 100;
   const cy = 0.12 + ((seed * 53) % 70) / 100;
   return (
-    <svg role="img" aria-label={alt} viewBox="0 0 160 90" preserveAspectRatio="none" className="aspect-[16/9] w-full overflow-hidden rounded-xl bg-surface-2">
+    <svg role="img" aria-label={alt} viewBox="0 0 160 90" preserveAspectRatio="none" className="aspect-[16/9] w-full overflow-hidden rounded-lg bg-surface-2">
       <defs>
         <radialGradient id={gradient} cx={cx} cy={cy} r="0.7">
           <stop offset="0" className="[stop-color:var(--foreground)]" stopOpacity={0.26} />
@@ -143,11 +145,15 @@ function Attachment({ attachment, labels }: { attachment: FeedAttachmentItem; la
   if (attachment.kind === 'image') return <DemoImage alt={attachment.alt} seed={attachment.seed} />;
   if (attachment.kind === 'listening-session') {
     return (
-      <div data-slot="listening-session" className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4">
+      <div data-slot="listening-session" className="flex flex-col gap-3 rounded-lg bg-surface-2 p-3">
         <div className="flex items-center gap-4">
-          <div aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-foreground">
-            <Headphones className="size-5" strokeWidth={1.5} />
-          </div>
+          {attachment.track?.coverUrl ? (
+            <TrackCover track={{ id: attachment.track.title, coverUrl: attachment.track.coverUrl }} className="size-16 rounded-md" />
+          ) : (
+            <div aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-md bg-surface-3 text-foreground">
+              <Headphones className="size-5" strokeWidth={1.5} />
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-caption text-muted-foreground">{labels.listeningSession}</p>
             <p className="truncate text-body font-medium text-foreground">{attachment.roomName}</p>
@@ -176,10 +182,14 @@ function Attachment({ attachment, labels }: { attachment: FeedAttachmentItem; la
   const recommended = attachment.kind === 'recommendation';
   const Icon = recommended ? Sparkles : Music;
   return (
-    <div className="flex items-center gap-4 rounded-xl bg-surface-2 p-3">
-      <div aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted-foreground">
-        <Icon className="size-5" strokeWidth={1.5} />
-      </div>
+    <div className="flex items-center gap-4 rounded-lg bg-surface-2 p-3">
+      {attachment.coverUrl ? (
+        <TrackCover track={{ id: attachment.title, coverUrl: attachment.coverUrl }} className="size-16 rounded-md" />
+      ) : (
+        <div aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-md bg-surface-3 text-muted-foreground">
+          <Icon className="size-5" strokeWidth={1.5} />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-caption text-muted-foreground">{recommended ? labels.recommendation : labels.track}</p>
         <p className="truncate text-body font-medium text-foreground">{attachment.title}</p>
@@ -270,7 +280,7 @@ function PostCard({ post, index, total, labels, focus, onFocused, onToggleLike, 
 
   if (post.hidden) {
     return (
-      <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-hidden="" className="flex items-center gap-3 rounded-2xl bg-surface-1 px-5 py-3">
+      <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-hidden="" className={cn(glassPanel, 'flex items-center gap-3 px-5 py-3')}>
         <h3 id={titleId} className="min-w-0 flex-1 truncate text-meta font-normal text-muted-foreground">
           {labels.hiddenNotice}
           <span className="sr-only"> · {post.authorName}</span>
@@ -284,7 +294,7 @@ function PostCard({ post, index, total, labels, focus, onFocused, onToggleLike, 
 
   const action = 'gap-1.5 px-2 text-muted-foreground hover:text-foreground aria-pressed:text-foreground';
   return (
-    <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-local={post.local ? '' : undefined} className="flex flex-col gap-4 rounded-2xl bg-surface-1 p-5">
+    <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-local={post.local ? '' : undefined} className={cn(glassPanel, 'flex flex-col gap-4 p-5 @max-app-phone/app:p-4')}>
       <div className="flex items-center gap-3">
         <Avatar className="size-11">
           <AvatarFallback className="bg-surface-3 text-meta text-foreground">{post.initials}</AvatarFallback>
@@ -329,8 +339,8 @@ function PostCard({ post, index, total, labels, focus, onFocused, onToggleLike, 
 }
 
 /**
- * The Home page (D-15, Apple-inspired): a page header, the composer and the social feed — posts as
- * ARIA feed articles on soft cards. The whole page scrolls as one. Presentational: posts and actions
+ * The Home page (D-18): a page header, the composer and the social feed — posts as ARIA feed articles on translucent
+ * panels. The whole page scrolls as one. Presentational: posts and actions
  * come through props; an action without a handler renders disabled, unavailable ones say so in their
  * accessible name. After hide / undo / delete the feed puts focus somewhere sensible and announces it.
  */
@@ -360,13 +370,14 @@ export function FeedWidget({ labels, posts, status = 'ready', onRetry, onToggleL
 
   return (
     <section aria-labelledby={titleId} data-slot="feed" className={cn('flex h-full min-h-0 w-full min-w-0 flex-col', className)}>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-4 pt-2 pb-6">
-          <div data-slot="page-header" className="mb-4 flex flex-col gap-1">
-            <h2 id={titleId} className="text-display font-semibold">
+      {/* The posts fade out above the player instead of being cut off; the scrollbar is beside them, in the gutter. */}
+      <ScrollArea className="-mr-3.5 min-h-0 flex-1 mask-b-from-[calc(100%-28px)]">
+        <div className="mx-auto flex w-full max-w-[calc(52rem+0.875rem)] pr-3.5 flex-col gap-3.5 pt-1 pb-6">
+          <div data-slot="page-header" className="mb-2.5 flex flex-col gap-1.5">
+            <h2 id={titleId} className={cn(pageTitle, 'outline-none')}>
               {labels.title}
             </h2>
-            <p className="text-lead text-muted-foreground">{labels.subtitle}</p>
+            <p className="text-chat text-muted-foreground">{labels.subtitle}</p>
           </div>
           {composer}
           {aside}
@@ -383,7 +394,7 @@ export function FeedWidget({ labels, posts, status = 'ready', onRetry, onToggleL
           )}
           {status === 'ready' && posts.length === 0 && <p className="py-10 text-center text-body text-muted-foreground">{labels.empty}</p>}
           {posts.length > 0 && (
-            <div ref={feedRef} tabIndex={-1} role="feed" aria-label={labels.posts} aria-busy={status === 'loading' || undefined} className="flex flex-col gap-4 rounded-2xl outline-none">
+            <div ref={feedRef} tabIndex={-1} role="feed" aria-label={labels.posts} aria-busy={status === 'loading' || undefined} className="flex flex-col gap-3.5 rounded-(--glass-radius) outline-none">
               {posts.map((post, index) => (
                 <PostCard
                   key={post.id}

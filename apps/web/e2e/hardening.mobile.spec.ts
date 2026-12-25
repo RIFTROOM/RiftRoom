@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openWorkspace, stage } from './helpers';
+import { openWorkspace, player, stage } from './helpers';
 
 /*
  * Stage 4.7 — phone hardening on a touch device (project `mobile`: 390×844, isMobile, hasTouch, so
@@ -8,7 +8,6 @@ import { openWorkspace, stage } from './helpers';
  * viewport gets shorter while the field has focus.
  */
 
-const miniPlayer = (page: Page) => page.getByRole('region', { name: 'Міні-плеєр' });
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Основна навігація' });
 
 test('touch: every text field is at least 16px, so iOS does not zoom the page on focus', async ({ page }) => {
@@ -29,12 +28,12 @@ test('touch: every text field is at least 16px, so iOS does not zoom the page on
   }
 });
 
-test('typing in the Chat: the mini player and the bottom bar step aside, the composer stays above the keyboard', async ({ page }) => {
+test('typing in the Chat: the player and the tabs step aside, the composer stays above the keyboard', async ({ page }) => {
   await openWorkspace(page, '/chat/c1');
   const composer = stage(page).getByRole('textbox', { name: 'Повідомлення', exact: true });
   await composer.tap();
   await expect(composer).toBeFocused();
-  await expect(miniPlayer(page)).toBeHidden();
+  await expect(player(page)).toBeHidden();
   await expect(navigation(page)).toBeHidden();
   // The keyboard takes ~45% of the screen.
   await page.setViewportSize({ width: 390, height: 450 });
@@ -45,7 +44,7 @@ test('typing in the Chat: the mini player and the bottom bar step aside, the com
   // Keyboard down, focus elsewhere: everything is back, the draft too.
   await page.setViewportSize({ width: 390, height: 844 });
   await stage(page).getByRole('heading', { level: 3, name: 'Олексій Коваль' }).focus();
-  await expect(miniPlayer(page)).toBeVisible();
+  await expect(player(page)).toBeVisible();
   await expect(navigation(page)).toBeVisible();
   await expect(composer).toHaveValue('Чернетка');
 });
@@ -56,7 +55,7 @@ test('typing in the Feed composer also frees the space; nothing else hides the b
   await expect(navigation(page)).toBeHidden();
   await stage(page).getByRole('button', { name: /^Подобається/ }).first().tap();
   await expect(navigation(page)).toBeVisible();
-  await expect(miniPlayer(page)).toBeVisible();
+  await expect(player(page)).toBeVisible();
 });
 
 test('the bottom bar shows no tooltips (its labels are visible)', async ({ page }) => {
@@ -74,17 +73,13 @@ test.describe('safe areas (notch and home indicator, emulated through the DevToo
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
   }
 
-  test('the app shell: header below the notch, bottom bar items above the home indicator, the bar reaching the edge', async ({ page }) => {
+  test('the app shell: header below the notch, the floating tabs above the home indicator', async ({ page }) => {
     await withInsets(page);
     await openWorkspace(page, '/');
     const header = await page.locator('[data-slot="workspace-header"]').boundingBox();
     expect(header?.y).toBe(insets.top);
     const bar = await navigation(page).boundingBox();
-    expect(Math.round((bar?.y ?? 0) + (bar?.height ?? 0))).toBe(844);
-    for (const item of await navigation(page).getByRole('link').filter({ visible: true }).all()) {
-      const box = await item.boundingBox();
-      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844 - insets.bottom);
-    }
+    expect(Math.round((bar?.y ?? 0) + (bar?.height ?? 0))).toBe(844 - insets.bottom - 10);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 
@@ -93,9 +88,10 @@ test.describe('safe areas (notch and home indicator, emulated through the DevToo
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
     await openWorkspace(page, '/');
-    const navigationCell = await page.locator('[data-slot="workspace-navigation"]').boundingBox();
-    expect(navigationCell?.x).toBe(47);
-    expect(Math.round((navigationCell?.x ?? 0) + (navigationCell?.width ?? 0))).toBe(844 - 47);
+    const bar = (await player(page).boundingBox())!;
+    expect(bar.x).toBeGreaterThanOrEqual(47);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(844 - 47);
+    expect((await navigation(page).boundingBox())!.x).toBeGreaterThanOrEqual(47);
   });
 
   test('Auth screens: the form starts below the notch and ends above the home indicator', async ({ page }) => {

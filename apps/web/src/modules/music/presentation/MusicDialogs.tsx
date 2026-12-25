@@ -31,7 +31,7 @@ export type MusicDialogState =
   | { readonly kind: 'rename' }
   | { readonly kind: 'remove' };
 
-const label = 'mt-3.5 mb-1.5 px-2.5 text-sm text-music-dim';
+const label = 'mt-3.5 mb-1.5 px-2.5 text-sm text-glass-dim';
 
 /** The phone's "more": the sections without a tab, and the playlists. */
 export function MoreDialog({ sections, onClose }: { sections: readonly MusicSection[]; onClose: () => void }) {
@@ -102,8 +102,8 @@ export function TrackDialog({ trackId, onClose, onNewPlaylist }: { trackId: stri
         <TrackCover track={{ id: track.id, coverUrl: track.coverUrl }} eager className="size-12 rounded-[9px]" />
         <div className="min-w-0">
           <p className="text-[15px] font-semibold [overflow-wrap:anywhere]">{track.title}</p>
-          <p className="text-sm text-music-dim">{track.artists.join(', ')}</p>
-          {track.attribution && <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-music-dim">{track.attribution}</p>}
+          <p className="text-sm text-glass-dim">{track.artists.join(', ')}</p>
+          {track.attribution && <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-glass-dim">{track.attribution}</p>}
         </div>
       </div>
       {!isCurrent && (
@@ -137,9 +137,9 @@ export function TrackDialog({ trackId, onClose, onNewPlaylist }: { trackId: stri
         </>
       )}
       <h3 className={label}>{playlistCopy.title}</h3>
-      {marked === 'loading' && <p className="px-2.5 py-2 text-sm text-music-dim">{pageCopy.loading}</p>}
+      {marked === 'loading' && <p className="px-2.5 py-2 text-sm text-glass-dim">{pageCopy.loading}</p>}
       {marked === null && (
-        <p role="alert" className="px-2.5 py-2 text-sm text-music-dim">
+        <p role="alert" className="px-2.5 py-2 text-sm text-glass-dim">
           {playlistCopy.failed}
         </p>
       )}

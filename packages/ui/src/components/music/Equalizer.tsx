@@ -49,8 +49,8 @@ export interface EqualizerProps {
   onReset: () => void;
 }
 
-export const musicPanel = 'rounded-[20px] border border-music-line bg-music-panel p-[25px] @max-music-rail/music:p-[18px] @max-music-phone/music:p-[15px]';
-const heading = 'text-xl leading-[1.12] font-bold tracking-[-0.04em] @max-music-phone/music:text-lg';
+export const musicPanel = 'rounded-[20px] border border-glass-line bg-glass-panel p-[25px] @max-app-rail/app:p-[18px] @max-app-phone/app:p-[15px]';
+const heading = 'text-xl leading-[1.12] font-bold tracking-[-0.04em] @max-app-phone/app:text-lg';
 
 /** One handle of the graph: a vertical slider. The arrows change it by a step, Home and a double press put it back to 0. */
 function BandHandle({ band, index, count, step, labels, onBand }: { band: EqualizerBand; index: number; count: number; step: number; labels: EqualizerLabels; onBand: EqualizerProps['onBand'] }) {
@@ -132,7 +132,7 @@ export function Equalizer({ labels, enabled, bands, step, presets, preset, compe
 
   return (
     <section aria-labelledby={titleId} className={musicPanel}>
-      <div className="flex items-center justify-between gap-3 @max-music-phone/music:flex-wrap">
+      <div className="flex items-center justify-between gap-3 @max-app-phone/app:flex-wrap">
         <div className="flex items-center gap-3">
           <h4 id={titleId} className={heading}>
             {labels.title}
@@ -143,7 +143,7 @@ export function Equalizer({ labels, enabled, bands, step, presets, preset, compe
             onCheckedChange={onEnabled}
             className={cn(
               'h-[25px]! w-[43px]! cursor-pointer border-0 px-[3px] data-[state=checked]:bg-primary data-[state=unchecked]:bg-[#ffffff29]! focus-visible:ring-0 focus-visible:ring-offset-0',
-              '[&_[data-slot=switch-thumb]]:size-[19px]! [&_[data-slot=switch-thumb]]:bg-primary! [&_[data-slot=switch-thumb]]:data-[state=checked]:translate-x-[18px]! [&_[data-slot=switch-thumb]]:data-[state=checked]:bg-music-ink!',
+              '[&_[data-slot=switch-thumb]]:size-[19px]! [&_[data-slot=switch-thumb]]:bg-primary! [&_[data-slot=switch-thumb]]:data-[state=checked]:translate-x-[18px]! [&_[data-slot=switch-thumb]]:data-[state=checked]:bg-glass-ink!',
               musicFocus,
             )}
           />
@@ -173,7 +173,7 @@ export function Equalizer({ labels, enabled, bands, step, presets, preset, compe
         </div>
       </div>
 
-      <div data-slot="equalizer-graph" className="relative mt-4 h-[clamp(190px,28vh,330px)] text-xs text-[#bcc6d3] select-none @max-music-phone/music:-mx-2 @max-music-phone/music:mt-[13px] @max-music-phone/music:h-[210px]">
+      <div data-slot="equalizer-graph" className="relative mt-4 h-[clamp(190px,28vh,330px)] text-xs text-[#bcc6d3] select-none @max-app-phone/app:-mx-2 @max-app-phone/app:mt-[13px] @max-app-phone/app:h-[210px]">
         <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
         <div aria-hidden="true">
           {[12, 6, 0, -6, -12].map((db) => (
@@ -192,11 +192,11 @@ export function Equalizer({ labels, enabled, bands, step, presets, preset, compe
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-[13px] font-medium text-music-dim @max-music-phone/music:text-xs">
+      <div className="flex items-center justify-between gap-3 text-[13px] font-medium text-glass-dim @max-app-phone/app:text-xs">
         <span>{enabled ? labels.spectrum : labels.processingOff}</span>
         <span>{labels.compensation(compensationDb)}</span>
       </div>
-      {note && <p className="mt-3 text-[13px] text-music-dim">{note}</p>}
+      {note && <p className="mt-3 text-[13px] text-glass-dim">{note}</p>}
     </section>
   );
 }
@@ -216,18 +216,18 @@ export function SoundEffects({ labels, effects, effect, amount, onEffect, onAmou
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className={cn(musicPanel, 'mt-5')}>
-      <div className="flex items-center justify-between gap-3 @max-music-phone/music:flex-wrap">
+      <div className="flex items-center justify-between gap-3 @max-app-phone/app:flex-wrap">
         <h4 id={titleId} className={heading}>
           {labels.title}
         </h4>
-        <div className="flex items-center gap-3 text-[13px] font-medium text-music-dim">
-          <MusicSlider aria-label={labels.amount} aria-valuetext={`${amount}%`} value={[amount]} max={100} step={1} onValueChange={([value]) => value !== undefined && onAmount(value)} className="w-[140px] @max-music-phone/music:w-[104px]" />
+        <div className="flex items-center gap-3 text-[13px] font-medium text-glass-dim">
+          <MusicSlider aria-label={labels.amount} aria-valuetext={`${amount}%`} value={[amount]} max={100} step={1} onValueChange={([value]) => value !== undefined && onAmount(value)} className="w-[140px] @max-app-phone/app:w-[104px]" />
           <span aria-hidden="true" className="w-9 text-right tabular-nums">
             {amount}%
           </span>
         </div>
       </div>
-      <div className="mt-[18px] flex flex-wrap gap-2.5 @max-music-phone/music:gap-[7px]">
+      <div className="mt-[18px] flex flex-wrap gap-2.5 @max-app-phone/app:gap-[7px]">
         {effects.map(({ id, label }) => (
           <MusicPill key={id} aria-pressed={id === effect} onClick={() => onEffect(id)}>
             {label}

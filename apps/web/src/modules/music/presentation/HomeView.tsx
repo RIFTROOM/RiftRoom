@@ -48,8 +48,8 @@ export function HomeView() {
       </TrackListStatus>
     );
   }
-  const heading = 'mt-[30px] mb-[17px] flex items-center justify-between gap-3 @max-music-phone/music:mt-6 @max-music-phone/music:mb-[15px]';
-  const title = 'text-2xl leading-[1.12] font-bold tracking-[-0.04em] @max-music-phone/music:text-[21px]';
+  const heading = 'mt-[30px] mb-[17px] flex items-center justify-between gap-3 @max-app-phone/app:mt-6 @max-app-phone/app:mb-[15px]';
+  const title = 'text-2xl leading-[1.12] font-bold tracking-[-0.04em] @max-app-phone/app:text-[21px]';
   return (
     <>
       <MusicHero
@@ -67,7 +67,7 @@ export function HomeView() {
             <h3 id="music-for-you" className={title}>
               {pageCopy.forYou}
             </h3>
-            <MusicViewLink view="library" links={links} className="rounded-md py-1 text-sm text-[#dedee5] outline-none hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-music-focus">
+            <MusicViewLink view="library" links={links} className="rounded-md py-1 text-sm text-[#dedee5] outline-none hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glass-focus">
               {pageCopy.allTracks}
             </MusicViewLink>
           </div>

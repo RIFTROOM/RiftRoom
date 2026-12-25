@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dock, openWorkspace, stage, waitForWorkspace } from './helpers';
+import { dock, openWorkspace, stage, startMusic, waitForWorkspace } from './helpers';
 
 /*
  * Social Feed UI (D-15, part 2/3) in the built app: the composer, post actions and Friends Activity —
@@ -38,7 +38,7 @@ test.describe('Composer', () => {
   });
 
   test('attach the current track and a demo image; remove and cancel return focus to the field', async ({ page }) => {
-    await openWorkspace(page, '/');
+    await startMusic(page, '/');
     const composer = stage(page).getByRole('region', { name: 'Нова публікація' });
     await composer.getByRole('button', { name: 'Додати поточний трек' }).click();
     await expect(composer).toContainText('Midnight Echo');
@@ -86,7 +86,7 @@ test.describe('Post actions', () => {
 });
 
 test.describe('Friends Activity', () => {
-  test('desktop: in the context panel under Now Playing, labelled demo; stays there on /chat', async ({ page }) => {
+  test('desktop: in the context panel, labelled demo; stays there on /chat', async ({ page }) => {
     await openWorkspace(page, '/');
     const friends = dock(page).getByRole('region', { name: 'Друзі зараз' });
     await expect(friends).toContainText('Демо-статуси, не в реальному часі');
@@ -101,13 +101,14 @@ test.describe('Friends Activity', () => {
   for (const viewport of [
     { width: 768, height: 1024 },
     { width: 1024, height: 768 },
+    { width: 1280, height: 720 },
   ]) {
     test(`${viewport.width}×${viewport.height}: shown once (panel or strip), the strip scrolls by itself, no page overflow`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await openWorkspace(page, '/');
       const visible = page.getByRole('heading', { name: 'Друзі зараз' }).filter({ visible: true });
       await expect(visible).toHaveCount(1);
-      if (viewport.width < 1024) {
+      if (viewport.width < 1120) {
         const strip = stage(page).getByRole('list', { name: 'Друзі зараз' });
         await strip.focus();
         await page.keyboard.press('ArrowRight');

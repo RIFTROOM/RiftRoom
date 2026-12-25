@@ -7,7 +7,7 @@ import type { TrackId } from '../domain/track';
 import type { MusicState } from '../application/state/music-store';
 import { useMusicModule } from './context';
 import { playbackErrorCopy, playerCopy } from './copy';
-import { formatTime, toItem } from './items';
+import { formatTime } from './items';
 
 export function useMusic<T>(select: (state: MusicState) => T): T {
   return useStore(useMusicModule().store, select);
@@ -59,26 +59,6 @@ export function usePosition() {
     durationLabel: formatTime(durationMs),
     step: durationMs === null ? 1 : Math.min(100, (SEEK_STEP_MS / durationMs) * 100),
     seek: ready && durationMs !== null ? seek : undefined,
-  };
-}
-
-/** What the small views outside the Music page show: Now Playing in the context panel and the mini player. */
-export function useNowPlaying() {
-  const { useCases, player } = useMusicModule();
-  const track = useMusic((state) => currentItem(state.queue)?.track ?? null);
-  const liked = useMusic((state) => track !== null && state.liked[track.id] === true);
-  const { progress, positionLabel, durationLabel } = usePosition();
-  return {
-    engineId: player.engineId,
-    track: useMemo(() => track && toItem(track), [track]),
-    isPlaying: useIsPlaying(),
-    progress,
-    positionLabel,
-    durationLabel: track ? durationLabel : undefined,
-    liked,
-    onPlayPause: useCases.togglePlay,
-    onToggleLike: () => track && useCases.toggleLike(track.id),
-    notice: usePlayerNotice(),
   };
 }
 
