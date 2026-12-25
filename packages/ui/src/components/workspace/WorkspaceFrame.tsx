@@ -1,75 +1,57 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
+import { glassWidget } from '../shell/glass';
 
 export interface WorkspaceFrameProps {
-  /** Top bar above the main content and the context panel: search, notifications. */
+  /** WorkspaceHeader: search, notifications — above the main content. */
   header?: ReactNode;
-  /** Global navigation (NavigationSidebar): sidebar, icon rail or bottom bar by width. */
+  /** NavigationSidebar: floating sidebar, icon rail or tabs by width. */
   navigation: ReactNode;
-  /** The context panel (WorkspaceDock): Now Playing etc. Shown from 64rem; omit it for none. */
+  /** The context panel (WorkspaceDock): Friends Activity. Shown from 70rem; omit it for none. */
   dock?: ReactNode;
   /** WorkspaceStage: the main content — the Feed (home) or a module page. */
   stage: ReactNode;
-  /** Compact control while the context panel is not shown (< 64rem), e.g. MusicMiniPlayer. */
-  miniPlayer?: ReactNode;
+  /** PlayerBar: the tab's one player, at the bottom of every page. */
+  player?: ReactNode;
   className?: string;
 }
 
 /**
- * The app shell (DESIGN §5, D-15 — Apple-inspired; ADR-0003 §4): Sidebar · main content · context
- * panel. It decides HOW the areas look, never WHAT is in them — the Workspace module chooses the
- * slots (the Stage is the main content, the Dock is the context panel).
+ * The app's frame (DESIGN §5, D-18; ADR-0003 §4): floating widgets — the sidebar, the context panel, the player — over the
+ * AppBackdrop, with the page between them. It decides HOW the areas look, never WHAT is in them — the Workspace module
+ * chooses the slots (the Stage is the main content, the Dock is the context panel).
  *
- * Responsive behaviour uses container queries on the frame itself, so it adapts to the space it is
- * given (and can be reviewed in Storybook at any size):
- *   < 48rem   mobile: top bar · main · mini player · bottom navigation
- *   ≥ 48rem   72px icon rail · main (top bar above it) · mini player under it; no context panel
- *   ≥ 64rem   72px rail · main · 300px context panel
- *   ≥ 80rem   248px sidebar with labels · main · 320–360px context panel
- * Without `dock` the context panel column is not there at all (the main area takes the width).
- * On a touch phone the mini player and the bottom navigation step aside while a text field has focus
- * (the software keyboard is up) — see `globals.css`.
+ * The widgets are placed by the geometry tokens (tokens/glass.css), the same as on the Music page: going from one to the
+ * other moves nothing. They follow the width of the frame itself, so it can be reviewed in Storybook at any size:
+ *   < 45rem      phone: page · player · tabs
+ *   ≥ 45rem      72px icon rail · page · player under both
+ *   ≥ 60.625rem  sidebar with labels · page
+ *   ≥ 70rem      sidebar · page · context panel
+ * On a touch phone the player and the tabs step aside while a text field has focus (the software keyboard is up).
  */
-export function WorkspaceFrame({ header, navigation, dock, stage, miniPlayer, className }: WorkspaceFrameProps) {
+export function WorkspaceFrame({ header, navigation, dock, stage, player, className }: WorkspaceFrameProps) {
   const hasDock = dock !== undefined && dock !== null && dock !== false;
   return (
     <div
       data-slot="workspace-frame"
-      // Safe areas (Stage 4.7; index.html has viewport-fit=cover): the frame keeps clear of the notch
-      // and rounded corners; at the bottom only from 48rem — below, the bottom navigation pads itself so
-      // its surface still reaches the screen edge under the home indicator.
-      className={cn(
-        '@container/workspace relative isolate h-dvh w-full overflow-hidden bg-background text-foreground',
-        'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] @3xl/workspace:pb-[env(safe-area-inset-bottom)]',
-        className,
-      )}
+      className={cn('@container/app relative h-dvh w-full overflow-hidden pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-foreground', className)}
     >
-      <div
-        data-dock={hasDock ? 'true' : 'false'}
-        className={cn(
-          'group/frame relative z-10 grid h-full',
-          // Mobile: one column.
-          "grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] [grid-template-areas:'header'_'stage'_'mini'_'nav']",
-          // Tablet: icon rail · main; the mini player under the main area.
-          "@3xl/workspace:grid-cols-[72px_minmax(0,1fr)] @3xl/workspace:grid-rows-[auto_minmax(0,1fr)_auto] @3xl/workspace:[grid-template-areas:'nav_header'_'nav_stage'_'nav_mini']",
-          // Laptop / desktop: rail or sidebar · main · context panel (when there is one).
-          "@5xl/workspace:grid-rows-[auto_minmax(0,1fr)] @5xl/workspace:data-[dock=true]:grid-cols-[72px_minmax(0,1fr)_300px] @5xl/workspace:data-[dock=true]:[grid-template-areas:'nav_header_header'_'nav_stage_dock'] @5xl/workspace:data-[dock=false]:[grid-template-areas:'nav_header'_'nav_stage']",
-          '@7xl/workspace:data-[dock=true]:grid-cols-[248px_minmax(0,1fr)_clamp(320px,22cqw,360px)] @7xl/workspace:data-[dock=false]:grid-cols-[248px_minmax(0,1fr)]',
-        )}
-      >
-        {header && <div className="min-w-0 [grid-area:header]">{header}</div>}
-        <div data-slot="workspace-navigation" className="min-h-0 min-w-0 [grid-area:nav]">
-          {navigation}
+      <div data-app-frame="" data-dock={hasDock ? 'true' : 'false'} className="group/app relative isolate h-full">
+        {navigation}
+        <div
+          className={cn(
+            'absolute top-0 right-0 bottom-(--app-dock) left-[calc(var(--app-side)+var(--app-edge))] flex min-w-0 flex-col px-(--app-gutter)',
+            '@app-tight/app:group-data-[dock=true]/app:right-[calc(var(--app-panel)+var(--app-edge))]',
+            '@max-app-phone/app:left-0 @max-app-phone/app:pt-[env(safe-area-inset-top,0px)]',
+          )}
+        >
+          {header}
+          <div className="min-h-0 flex-1">{stage}</div>
         </div>
         {hasDock && (
-          <div className="hidden min-h-0 min-w-0 border-l [grid-area:dock] @5xl/workspace:flex">{dock}</div>
+          <div className={cn(glassWidget, 'absolute top-(--app-edge) right-(--app-edge) bottom-(--app-dock) hidden w-(--app-panel) overflow-hidden @app-tight/app:flex')}>{dock}</div>
         )}
-        <div className="min-h-0 min-w-0 px-4 pb-4 [grid-area:stage] @3xl/workspace:px-6 @3xl/workspace:pb-6 @7xl/workspace:px-10">{stage}</div>
-        {miniPlayer && (
-          <div data-slot="workspace-mini-player" className="min-w-0 [grid-area:mini] @5xl/workspace:hidden">
-            {miniPlayer}
-          </div>
-        )}
+        {player}
       </div>
     </div>
   );

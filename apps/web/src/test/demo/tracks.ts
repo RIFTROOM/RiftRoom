@@ -1,5 +1,8 @@
-// Demonstration catalogue of Music (MVP.md §4: labelled as demo in the UI, nothing is fetched and nothing sounds). Raw
-// data — the adapter validates it through the domain. `cover` — the three colours of a picture drawn by demo-cover.ts.
+import type { DemoTrack } from '../../app/composition/adapters.demo';
+import { demoCover } from './cover';
+
+// Fixture tracks of the unit and integration tests: names and lengths, no recordings. The app itself names no music —
+// it plays the songs of the local folder. `cover` — the three colours of a picture drawn by cover.ts.
 
 export const DEMO_TRACKS = [
   { id: 't1', title: 'Midnight Echo', artists: ['Ambient Session'], genre: 'Ембієнт', durationMs: 381_000, cover: ['#0d1330', '#4b3f8f', '#d08a9b'] },
@@ -16,7 +19,7 @@ export const DEMO_TRACKS = [
 export const DEMO_LIKED = ['t3', 't5'] as const;
 export const DEMO_RECENT = ['t1', 't6', 't2'] as const;
 
-/** Where the demo player was left: the first four tracks, "Midnight Echo" (6:21) paused at 2:48. */
+/** Where the player was left: the first four tracks, "Midnight Echo" (6:21) paused at 2:48. */
 export const DEMO_START = { trackIds: ['t1', 't2', 't3', 't4'], positionMs: 168_000 } as const;
 
 /** Texts written for the demo; times in seconds. */
@@ -45,3 +48,15 @@ export const DEMO_LYRICS: Readonly<Record<string, readonly (readonly [number, st
     [168, 'А ми слухаємо до ранку'],
   ],
 };
+
+const stamp = (seconds: number) => `[${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}.00]`;
+
+/** The fixtures as the demo library loads them; `demo:<ms>` is what the silent driver "plays". */
+export const demoTracks = (): readonly DemoTrack[] =>
+  DEMO_TRACKS.map(({ cover, ...track }, index) => ({
+    ...track,
+    coverUrl: demoCover(cover, index + 1),
+    audioUrl: `demo:${track.durationMs}`,
+    mimeType: 'audio/x-demo',
+    lyrics: DEMO_LYRICS[track.id]?.map(([seconds, text]) => `${stamp(seconds)}${text}`).join('\n') ?? null,
+  }));

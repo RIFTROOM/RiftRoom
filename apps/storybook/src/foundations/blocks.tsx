@@ -1,6 +1,6 @@
 // Visual building blocks for the MDX foundations. Values are read from the live CSS custom properties,
 // so the documentation always shows what the components actually render.
-import { contrastRatio, contrastRequirements, parseOklch, semanticColorTokens } from '@riftroom/ui/tokens';
+import { contrastOn, contrastRequirements, parseColor, semanticColorTokens, type Ground } from '@riftroom/ui/tokens';
 import { durations, easings } from '@riftroom/ui/motion';
 
 /** Reads resolved custom properties synchronously; the stylesheet is loaded by preview before rendering. */
@@ -9,13 +9,23 @@ function useCssVars(names: readonly string[]): Record<string, string> {
   return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name).trim()]));
 }
 
-const ratioOf = (fg?: string, bg?: string) => {
+/** The brightest the backdrop can be under text: what tokens.test.ts checks (AppBackdrop darkens anything lighter). */
+const PAGE = 'rgb(72 72 72 / 1)';
+
+const ratioOf = (values: Record<string, string>, fg: string, on: readonly Ground[]) => {
   try {
-    return fg && bg ? contrastRatio(parseOklch(fg), parseOklch(bg)) : undefined;
+    return contrastOn(parseColor(values[fg] ?? ''), on.map((name) => parseColor(name === 'page' ? PAGE : (values[name] ?? ''))));
   } catch {
     return undefined;
   }
 };
+/** The same layers as a CSS background: the last one on top. */
+const layers = (on: readonly Ground[]) =>
+  on
+    .map((name) => (name === 'page' ? PAGE : `var(${name})`))
+    .toReversed()
+    .map((color) => `linear-gradient(${color}, ${color})`)
+    .join(', ');
 
 export function ColorSwatches() {
   const values = useCssVars(semanticColorTokens.map((t) => t.name));
@@ -36,7 +46,7 @@ export function ColorSwatches() {
 }
 
 export function ContrastTable() {
-  const names = [...new Set(contrastRequirements.flatMap((r) => [r.fg, r.bg]))];
+  const names = [...new Set(contrastRequirements.flatMap(({ fg, on }) => [fg, ...on.filter((name) => name !== 'page')]))];
   const values = useCssVars(names);
   return (
     <table className="sb-unstyled w-full border-collapse text-body">
@@ -49,15 +59,15 @@ export function ContrastTable() {
         </tr>
       </thead>
       <tbody>
-        {contrastRequirements.map(({ fg, bg, min }) => {
-          const ratio = ratioOf(values[fg], values[bg]);
+        {contrastRequirements.map(({ fg, on, min }) => {
+          const ratio = ratioOf(values, fg, on);
           return (
-            <tr key={`${fg}-${bg}`} className="border-t">
+            <tr key={`${fg}-${on.join('-')}`} className="border-t">
               <td className="py-2">
-                <code>{fg}</code> на <code>{bg}</code>
+                <code>{fg}</code> на <code>{on.map((name) => (name === 'page' ? 'фон' : name)).join(' › ')}</code>
               </td>
               <td className="py-2">
-                <span className="rounded-md px-3 py-1" style={{ color: `var(${fg})`, background: `var(${bg})` }}>
+                <span className="rounded-md px-3 py-1" style={{ color: `var(${fg})`, background: layers(on) }}>
                   Ґє Аа 123
                 </span>
               </td>

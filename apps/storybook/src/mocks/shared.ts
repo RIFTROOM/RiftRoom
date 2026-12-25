@@ -1,24 +1,5 @@
 // Storybook-only mock data that both the Workspace and the Music page show.
-import { House, MessageCircle, Music, Search, Bookmark, Users, type MusicTrackItem, type MusicWidgetLabels, type NavigationItem } from '@riftroom/ui';
-
-export const musicLabels: MusicWidgetLabels = {
-  title: 'Музика',
-  expand: 'Відкрити музику в головній області',
-  collapse: 'Повернути музику на бічну панель',
-  nowPlaying: 'Зараз грає',
-  nothingPlaying: 'Нічого не грає',
-  nothingPlayingHint: 'Оберіть трек у бібліотеці або приєднайтеся до кімнати.',
-  play: 'Відтворити',
-  pause: 'Пауза',
-  previous: 'Попередній трек',
-  next: 'Наступний трек',
-  like: 'Додати до улюблених',
-  shuffle: 'Перемішати',
-  repeat: 'Повтор',
-  position: 'Позиція відтворення',
-  positionValue: (position, duration) => `${position} з ${duration}`,
-  upNext: 'Далі в черзі',
-};
+import { House, MessageCircle, Music, Search, Bookmark, Users, type MusicTrackItem, type NavigationItem } from '@riftroom/ui';
 
 export const tracks: MusicTrackItem[] = [
   { id: 't1', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21' },

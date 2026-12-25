@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
+import { AppBrand, cn, glassWidget } from '@riftroom/ui';
 
-/** Full-screen message on black (Not Found, errors): the wordmark, a heading, a short text, actions. */
+/** Full-screen message (Not Found, errors) on a floating widget: the brand, a heading, a short text, actions. */
 export function StatusScreen({ title, description, actions }: { title: string; description: ReactNode; actions?: ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-content-center justify-items-center gap-6 bg-background px-4 py-10 text-center">
-      <p aria-hidden="true" className="text-lead font-semibold tracking-[0.18em] text-foreground">
-        RIFTROOM
-      </p>
-      <div className="grid max-w-md gap-3">
-        <h1 className="text-title font-semibold text-foreground">{title}</h1>
-        <p className="text-body text-muted-foreground">{description}</p>
+    <main className="grid min-h-dvh place-content-center px-2.5 py-10 text-center">
+      <div className={cn(glassWidget, 'grid justify-items-center gap-6 bg-glass-widget-strong p-8')}>
+        <div aria-hidden="true">
+          <AppBrand name="RiftRoom" />
+        </div>
+        <div className="grid max-w-md gap-3">
+          <h1 className="text-title font-bold tracking-[-0.03em] text-foreground">{title}</h1>
+          <p className="text-body text-muted-foreground">{description}</p>
+        </div>
+        {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
     </main>
   );
 }

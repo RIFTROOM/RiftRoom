@@ -5,7 +5,7 @@ import { ColorSwatches, ContrastTable } from './blocks';
 
 # Кольори
 
-**Apple-inspired Dark Minimalism (D-15).** Чорний і графітовий фон, білий текст, монохромна палітра без неону. Білий `signal` — лише фокус і активні стани. Infinite Rift (розлом) знято повністю (Stage 4.6).
+**Скло над обкладинкою (D-18).** Колір дає розмита обкладинка поточного треку; інтерфейс лишається нейтральним (D-15): білий текст, напівпрозорі чорні й білі поверхні, без неону. Білий `signal` — лише фокус і активні стани. Infinite Rift (розлом) знято повністю (Stage 4.6).
 
 - **Примітиви** (`--rr-color-*`) — сирі значення; компоненти їх не використовують.
 - **Семантичні токени** — єдине, що потрапляє в Tailwind (`bg-surface-1`, `text-muted-foreground`, `ring-ring`).
@@ -35,6 +35,6 @@ import { ColorSwatches, ContrastTable } from './blocks';
 
 ## Контраст (WCAG 2.2 AA)
 
-Ті самі пари перевіряє `packages/ui/src/tokens/tokens.test.ts` — порушення ламає CI.
+Ті самі пари перевіряє `packages/ui/src/tokens/tokens.test.ts` — порушення ламає CI. «Фон» — найсвітліший, який пропускає `AppBackdrop`.
 
 <ContrastTable />

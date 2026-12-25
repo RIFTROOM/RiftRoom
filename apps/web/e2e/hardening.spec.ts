@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, dock, openWorkspace, stage, visiblePlaybackControls } from './helpers';
+import { axeViolations, openWorkspace, player, stage, startMusic, visiblePlaybackControls } from './helpers';
 
 /*
  * Stage 4.7 — responsive, accessibility and UX hardening (docs/implementation/RESPONSIVE_A11Y_HARDENING.md).
@@ -97,8 +97,8 @@ test.describe('Navigation tooltips (portalled into the frame)', () => {
 
   for (const { width, height, tooltip } of [
     { width: 1440, height: 900, tooltip: false }, // wide sidebar: the label is visible
-    { width: 1024, height: 768, tooltip: true }, // compact rail: icons only — the tooltip names them
-    { width: 768, height: 1024, tooltip: true },
+    { width: 1024, height: 768, tooltip: false },
+    { width: 768, height: 1024, tooltip: true }, // compact rail: icons only — the tooltip names them
   ]) {
     test(`${width}: a focused item ${tooltip ? 'shows' : 'shows no'} tooltip`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -121,7 +121,7 @@ test.describe('Focus indicators', () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, forcedColors: 'active' });
     const page = await context.newPage();
     await openWorkspace(page, '/');
-    // The first controls in order: navigation links, the profile, Now Playing, the composer, a post menu.
+    // The first controls in order: navigation links, the profile, the composer, a post menu.
     for (let index = 0; index < 12; index++) {
       await page.keyboard.press('Tab');
       const focused = await page.evaluate(() => {
@@ -140,8 +140,8 @@ test.describe('Focus indicators', () => {
     const composer = stage(page).locator('[data-slot="post-composer"]');
     const shadow = () => composer.evaluate((element) => getComputedStyle(element).boxShadow);
     expect(await shadow()).toBe('none');
-    await page.getByRole('button', { name: 'Відтворити' }).focus();
-    // From the context panel back into the page: Shift+Tab would go elsewhere — focus the field directly
+    await player(page).getByRole('button', { name: 'Черга' }).focus();
+    // From the player back into the page: Shift+Tab would go elsewhere — focus the field directly
     // the way the keyboard does (focus-visible applies to text fields whatever the input modality).
     await stage(page).getByRole('textbox', { name: 'Що у вас нового?' }).focus();
     await expect.poll(shadow).not.toBe('none');
@@ -166,12 +166,12 @@ test.describe('Chat reflow', () => {
     await expect(log.getByText('Привіт! Слухаєш цей альбом?')).toBeVisible();
     const logHeight = await stage(page).locator('[data-slot="chat-thread"] [data-slot="scroll-area"]').evaluate((element) => element.getBoundingClientRect().height);
     expect(logHeight).toBeGreaterThanOrEqual(120);
-    // The composer is reachable: scrolled into view, it sits inside the viewport and above the mini player.
+    // The composer is reachable: scrolled into view, it sits inside the viewport and above the player.
     const composer = stage(page).getByRole('textbox', { name: 'Повідомлення', exact: true });
     await composer.scrollIntoViewIfNeeded();
     await expect(composer).toBeInViewport();
     const composerBox = await composer.boundingBox();
-    const miniBox = await page.getByRole('region', { name: 'Міні-плеєр' }).boundingBox();
+    const miniBox = await player(page).boundingBox();
     expect((composerBox?.y ?? 0) + (composerBox?.height ?? 0)).toBeLessThanOrEqual(miniBox?.y ?? 0);
   });
 
@@ -243,10 +243,9 @@ test.describe('Feed at narrow widths', () => {
 
 test.describe('Resizing an open app (no reload)', () => {
   test('desktop → tablet → phone → desktop: the draft, the open conversation and one playback session survive', async ({ page }) => {
-    await openWorkspace(page, '/chat/c1');
+    await startMusic(page, '/chat/c1');
     const composer = () => stage(page).getByRole('textbox', { name: 'Повідомлення', exact: true });
     await composer().fill('Чернетка, що переживе зміну ширини');
-    await dock(page).getByRole('button', { name: 'Відтворити' }).click();
     for (const viewport of [
       { width: 1280, height: 800 },
       { width: 1023, height: 800 },

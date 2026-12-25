@@ -17,3 +17,6 @@ test-results/
 .vscode/
 *.tsbuildinfo
 out/
+
+# Local music library (docs/implementation/LOCAL_MUSIC.md): audio never enters the repository.
+.local/

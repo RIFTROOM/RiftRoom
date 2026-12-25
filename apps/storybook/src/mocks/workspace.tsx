@@ -5,12 +5,16 @@
  */
 import { useState } from 'react';
 import {
+  AppBackdrop,
+  AppBrand,
   Avatar,
   AvatarFallback,
   Bell,
   Button,
-  MusicMiniPlayer,
+  MusicSearch,
   NavigationSidebar,
+  PlayerBar,
+  PlayerScrubber,
   Search,
   FeedWidget,
   FriendsActivity,
@@ -23,45 +27,34 @@ import {
   type PostComposerLabels,
   Settings,
   WorkspaceDock,
-  WorkspaceDockItem,
   WorkspaceFrame,
   WorkspaceHeader,
   WorkspaceStage,
   ChatPage,
-  NowPlaying,
   type ChatConversationItem,
   type ChatMessageItem,
   type ChatPageLabels,
-  type ChatWidgetLabels,
   type NavigationItem,
 } from '@riftroom/ui';
 import { fn } from 'storybook/test';
-import { MusicPageDemo } from './music';
-import { musicLabels, navItems, tracks } from './shared';
+import { MusicPageDemo, musicTracks, playerLabels } from './music';
+import { navItems } from './shared';
 
-export { musicLabels, navItems, tracks };
+export { navItems };
 
-export const chatLabels: ChatWidgetLabels = {
+export const chatPageLabels: ChatPageLabels = {
   title: 'Чат',
-  expand: 'Відкрити чат у головній області',
-  collapse: 'Повернути чат на бічну панель',
+  collapse: 'Закрити чат',
   searchPlaceholder: 'Пошук розмов',
   conversations: 'Розмови',
   noConversations: 'Розмов ще немає. Напишіть другові — розмова з’явиться тут.',
-  selectConversation: 'Оберіть розмову ліворуч',
+  selectConversation: 'Оберіть розмову, щоб побачити повідомлення.',
   noMessages: 'Повідомлень ще немає. Почніть розмову першим.',
   messages: 'Повідомлення',
   composer: 'Повідомлення',
   composerPlaceholder: 'Напишіть повідомлення…',
   send: 'Надіслати',
   unread: (count) => `${count} непрочитан${count === 1 ? 'е' : 'их'}`,
-};
-
-/** The Chat page (D-15, redesign 3/3) adds states, "back" and honest sending to the widget copy. */
-export const chatPageLabels: ChatPageLabels = {
-  ...chatLabels,
-  collapse: 'Закрити чат',
-  selectConversation: 'Оберіть розмову, щоб побачити повідомлення.',
   back: 'До розмов',
   loadingConversations: 'Завантаження розмов…',
   conversationsError: 'Не вдалося завантажити розмови.',
@@ -84,7 +77,7 @@ export const conversations: ChatConversationItem[] = [
 
 export const messages: ChatMessageItem[] = [
   { id: 'm1', author: 'Олексій Коваль', initials: 'ОК', text: 'Привіт! Слухаєш цей альбом?', timeLabel: '14:21' },
-  { id: 'm2', author: 'Ви', initials: 'ТК', text: 'Так, другий раз поспіль. Midnight Echo — найкращий трек.', timeLabel: '14:23', own: true },
+  { id: 'm2', author: 'Ви', initials: 'ТК', text: 'Так, другий раз поспіль. Перший трек — найкращий.', timeLabel: '14:23', own: true },
   { id: 'm3', author: 'Олексій Коваль', initials: 'ОК', text: 'Друга сторона просто космос. Зберемося ввечері в кімнаті?', timeLabel: '14:26' },
   { id: 'm4', author: 'Ви', initials: 'ТК', text: 'Давай о 21:00. Я покличу Марію.', timeLabel: '14:27', own: true },
 ];
@@ -99,15 +92,8 @@ export const notificationsItem: NavigationItem = {
 };
 export const profile = { name: 'Тарас Коваленко', initials: 'ТК', label: 'Профіль: Тарас Коваленко', onSelect: fn() };
 
-/** Wordmark (D-15: no Rift mark in the app shell). */
-export function Wordmark() {
-  return <span className="text-lead font-semibold tracking-[0.18em]">RIFTROOM</span>;
-}
-
-/** Kept for the Header / Navigation stories: a compact monogram. */
-export function BrandMark() {
-  return <span className="text-lead font-semibold">R</span>;
-}
+/** The name in the sidebar: on the rail only its mark is seen. */
+export const Brand = ({ rail = false }: { rail?: boolean }) => <AppBrand name="RiftRoom" rail={rail} />;
 
 export const feedLabels: FeedWidgetLabels = {
   title: 'Головна',
@@ -297,7 +283,7 @@ export function FeedDemo({ withFriendsStrip = true }: { withFriendsStrip?: boole
       }
       aside={
         withFriendsStrip ? (
-          <div className="@5xl/workspace:hidden">
+          <div className="@app-tight/app:hidden">
             <FriendsActivity labels={friendsLabels} friends={friends} variant="strip" headingLevel={3} />
           </div>
         ) : undefined
@@ -327,21 +313,33 @@ export function ChatPageDemo({ initial = 'c1', onClose }: { initial?: string | u
   );
 }
 
-/** Now Playing with story-local play / like (the app: the one playback session). */
-export function useMusicDemo() {
+/** The player at the bottom of every page, with story-local play / like (the app: the one playback session). */
+export function PlayerDemo({ onPanel = fn() }: { onPanel?: () => void }) {
   const [isPlaying, setPlaying] = useState(true);
   const [liked, setLiked] = useState(false);
-  return {
-    labels: musicLabels,
-    track: tracks[0] ?? null,
-    isPlaying,
-    progress: 44,
-    positionLabel: '2:48',
-    durationLabel: '6:21',
-    liked,
-    onPlayPause: () => setPlaying((value) => !value),
-    onToggleLike: () => setLiked((value) => !value),
-  };
+  return (
+    <PlayerBar
+      labels={playerLabels}
+      track={musicTracks[0]!}
+      isPlaying={isPlaying}
+      liked={liked}
+      shuffled={false}
+      repeat={false}
+      volume={70}
+      hasNext
+      scrubber={<PlayerScrubber labels={playerLabels} progress={44} positionLabel="2:48" durationLabel="6:21" onSeek={fn()} />}
+      openPanel={null}
+      onTogglePlay={() => setPlaying((value) => !value)}
+      onPrevious={fn()}
+      onNext={fn()}
+      onToggleLike={() => setLiked((value) => !value)}
+      onToggleShuffle={fn()}
+      onToggleRepeat={fn()}
+      onVolume={fn()}
+      onToggleMute={fn()}
+      onPanel={onPanel}
+    />
+  );
 }
 
 export type Surface = 'empty' | 'chat' | 'music';
@@ -360,7 +358,7 @@ export interface WorkspaceDemoProps {
 function HeaderActions({ compact }: { compact?: boolean }) {
   return (
     <>
-      <Button variant="ghost" size="icon-lg" aria-label="Пошук" className="text-muted-foreground">
+      <Button variant="ghost" size="icon-lg" aria-label="Пошук" className="text-muted-foreground @app-phone/app:hidden">
         <Search strokeWidth={1.5} />
       </Button>
       <Button variant="ghost" size="icon-lg" aria-label="Сповіщення, є нові" className="relative text-muted-foreground">
@@ -384,17 +382,11 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
   const go = (next: Surface) => (interactive ? () => setSurface(next) : fn());
   const activeNav = surface === 'empty' ? 'home' : surface;
 
-  const musicDemo = useMusicDemo();
   const chat = () => <ChatPageDemo onClose={go('empty')} />;
-  // The context panel (D-15): Now Playing, and Friends Activity under it; the Chat is a section of its own.
+  // The context panel (D-15): Friends Activity; the Chat is a section of its own.
   const dock = (
     <WorkspaceDock label="Віджети">
-      <WorkspaceDockItem size="natural">
-        <NowPlaying {...musicDemo} onOpen={go('music')} />
-      </WorkspaceDockItem>
-      <WorkspaceDockItem size="natural">
-        <FriendsActivity labels={friendsLabels} friends={friends} />
-      </WorkspaceDockItem>
+      <FriendsActivity labels={friendsLabels} friends={friends} />
     </WorkspaceDock>
   );
 
@@ -404,7 +396,15 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
   ) : (
     <WorkspaceFrame
       className={size ? 'h-full' : undefined}
-      header={header === 'A' ? <WorkspaceHeader brand={<Wordmark />} actions={<HeaderActions />} /> : undefined}
+      header={
+        header === 'A' ? (
+          <WorkspaceHeader brand={<Brand />} actions={<HeaderActions />}>
+            <div className="@max-app-phone/app:hidden">
+              <MusicSearch label="Пошук — незабаром" placeholder="Пошук — незабаром" value="" disabled onChange={fn()} />
+            </div>
+          </WorkspaceHeader>
+        ) : undefined
+      }
       navigation={
         <NavigationSidebar
           label="Основна навігація"
@@ -412,7 +412,7 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
           footerItems={header === 'B' ? [notificationsItem, settingsItem] : []}
           activeId={activeNav}
           onNavigate={(id) => interactive && (id === 'home' || id === 'chat' || id === 'music') && setSurface(id === 'home' ? 'empty' : id)}
-          brand={<Wordmark />}
+          brand={<Brand rail />}
           profile={profile}
         />
       }
@@ -422,16 +422,22 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
           {surface === 'chat' ? chat() : undefined}
         </WorkspaceStage>
       }
-      miniPlayer={
-        <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={musicDemo.track} isPlaying={musicDemo.isPlaying} progress={44} onPlayPause={musicDemo.onPlayPause} onOpen={go('music')} />
-      }
+      player={<PlayerDemo onPanel={go('music')} />}
     />
   );
 
-  if (!size) return frame;
+  const backdrop = surface !== 'music' && <AppBackdrop coverUrl={musicTracks[0]!.coverUrl ?? null} />;
+  if (!size)
+    return (
+      <>
+        {backdrop}
+        {frame}
+      </>
+    );
   return (
     // ring instead of border: a border would shrink the frame below the container breakpoints.
     <div className="overflow-hidden rounded-xl ring-1 ring-border" style={{ width: size.width, height: size.height }}>
+      {backdrop}
       {frame}
     </div>
   );

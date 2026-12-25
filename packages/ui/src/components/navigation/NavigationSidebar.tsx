@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '../../primitives/avatar';
 import { Button } from '../../primitives/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../primitives/tooltip';
+import { glassWidget } from '../shell/glass';
 
 export interface NavigationItem {
   id: string;
@@ -62,27 +63,25 @@ export interface NavigationSidebarProps {
   className?: string;
 }
 
-// Three forms, by the width of the WorkspaceFrame (container queries):
-//   ≥ 80rem  wide sidebar: icon + label in a row (D-15, Apple-inspired);
-//   48–80rem compact rail: icon only, label as tooltip;
-//   < 48rem  mobile bottom bar: icon + caption.
+// Three forms, by the width of the app's frame (container queries):
+//   ≥ 60.625rem  sidebar: icon + label in a row;
+//   45–60.625rem compact rail: icon only, label as tooltip;
+//   < 45rem      phone tabs: icon + caption.
 const itemClass =
-  'relative size-12 rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-surface-1 hover:text-foreground aria-[current=page]:bg-surface-2 aria-[current=page]:text-foreground disabled:text-subtle-foreground [&_svg:not([class*=size-])]:size-5 ' +
-  '@7xl/workspace:h-11 @7xl/workspace:w-full @7xl/workspace:justify-start @7xl/workspace:gap-3.5 @7xl/workspace:px-3.5 @7xl/workspace:text-body ' +
-  '@max-3xl/workspace:h-14 @max-3xl/workspace:w-16 @max-3xl/workspace:flex-col @max-3xl/workspace:gap-1';
+  'relative h-11 w-full justify-start gap-[13px] rounded-[11px] px-[13px] text-[15px] font-normal text-[#cdcdd3] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-glass-active aria-[current=page]:text-primary disabled:text-subtle-foreground disabled:opacity-100 [&_svg:not([class*=size-])]:size-[21px] ' +
+  '@max-app-tight/app:text-sm @max-app-rail/app:justify-center @max-app-rail/app:gap-0 @max-app-rail/app:px-0 ' +
+  '@max-app-phone/app:h-full @max-app-phone/app:min-w-16 @max-app-phone/app:flex-col @max-app-phone/app:gap-[3px] @max-app-phone/app:rounded-xl @max-app-phone/app:text-xs @max-app-phone/app:hover:bg-transparent @max-app-phone/app:aria-[current=page]:bg-transparent';
 
 function ItemContent({ item }: { item: NavigationItem }) {
   const Icon = item.icon;
   return (
     <>
-      <Icon aria-hidden="true" strokeWidth={1.5} />
-      <span className="sr-only @7xl/workspace:not-sr-only @max-3xl/workspace:not-sr-only @max-3xl/workspace:text-[11px] @max-3xl/workspace:leading-none">
-        {item.label}
-      </span>
-      {/* Part of the name everywhere (screen readers, tooltip), visible only in the wide sidebar. */}
-      {item.note && <span className="sr-only @7xl/workspace:not-sr-only @7xl/workspace:ml-auto @7xl/workspace:text-caption">{` ${item.note}`}</span>}
+      <Icon aria-hidden="true" strokeWidth={1.8} />
+      <span className="truncate @max-app-rail/app:sr-only @max-app-phone/app:not-sr-only">{item.label}</span>
+      {/* Part of the name everywhere (screen readers, tooltip), visible only where it fits. */}
+      {item.note && <span className="-mr-2 -ml-3 grow text-right text-[10.5px] tracking-tight @max-app-tight/app:sr-only">{` ${item.note}`}</span>}
       {item.indicator && (
-        <span aria-hidden="true" className="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-signal @7xl/workspace:static @7xl/workspace:ml-auto" />
+        <span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-signal @max-app-rail/app:absolute @max-app-rail/app:top-2.5 @max-app-rail/app:right-2.5" />
       )}
       {item.indicator && item.indicatorLabel && <span className="sr-only">{item.indicatorLabel}</span>}
     </>
@@ -91,20 +90,19 @@ function ItemContent({ item }: { item: NavigationItem }) {
 
 function Profile({ profile, renderLink, pinned }: { profile: NavigationProfile; renderLink?: NavigationSidebarProps['renderLink']; pinned: boolean }) {
   const className = cn(
-    'flex items-center gap-3 rounded-lg outline-none transition-colors duration-150 hover:bg-surface-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    '@7xl/workspace:w-full @7xl/workspace:px-2 @7xl/workspace:py-2',
-    '@max-3xl/workspace:hidden',
+    'flex w-full items-center gap-3 rounded-[11px] px-2 py-2 transition-colors duration-160 outline-none hover:bg-glass-soft focus-visible:ring-2 focus-visible:ring-ring',
+    '@max-app-rail/app:w-auto',
   );
   const content = (
     <>
       {/* Named by text, never aria-label, so the name always contains what is visible (WCAG 2.5.3):
           the label alone on the compact rail, name + caption in the wide sidebar. */}
-      <span className="sr-only @7xl/workspace:hidden">{profile.label}</span>
+      <span className="hidden @max-app-rail/app:sr-only @max-app-rail/app:block">{profile.label}</span>
       <Avatar aria-hidden="true" className="size-9">
         {profile.avatarUrl && <AvatarImage src={profile.avatarUrl} alt="" />}
-        <AvatarFallback className="bg-surface-2 text-caption text-foreground">{profile.initials}</AvatarFallback>
+        <AvatarFallback className="bg-surface-3 text-caption text-foreground">{profile.initials}</AvatarFallback>
       </Avatar>
-      <span className="hidden min-w-0 flex-col text-left @7xl/workspace:flex">
+      <span className="flex min-w-0 flex-col text-left @max-app-rail/app:hidden">
         <span className="truncate text-body text-foreground">{profile.name}</span>
         {profile.caption && <span className="truncate text-caption text-muted-foreground">{profile.caption}</span>}
       </span>
@@ -123,7 +121,7 @@ function Profile({ profile, renderLink, pinned }: { profile: NavigationProfile; 
         {content}
       </button>
     );
-  return <div className={cn('w-full border-t pt-4 @max-3xl/workspace:hidden', pinned && 'mt-auto', '@7xl/workspace:px-0 flex justify-center @7xl/workspace:block')}>{control}</div>;
+  return <div className={cn('flex w-full justify-center border-t border-glass-line pt-3 @max-app-phone/app:hidden', pinned && 'mt-auto')}>{control}</div>;
 }
 
 function NavItem({
@@ -149,7 +147,7 @@ function NavItem({
   let control: ReactNode;
   if (item.href && !item.disabled) {
     const className = cn(
-      'inline-flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+      'inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-ring',
       itemClass,
     );
     control = renderLink ? (
@@ -187,14 +185,14 @@ function NavItem({
 
   return (
     // Not-yet-available sections stay off the crowded mobile bar.
-    <li className={cn('flex @7xl/workspace:w-full', item.disabled && '@max-3xl/workspace:hidden')}>
+    <li className={cn('flex w-full @max-app-phone/app:h-full @max-app-phone/app:w-auto', item.disabled && '@max-app-phone/app:hidden')}>
       <Tooltip>
         <TooltipTrigger asChild>{control}</TooltipTrigger>
         {/* Only the compact rail needs it (the label is visible on the wide sidebar and the mobile bar).
             Portalled into the <nav>, not <body>: the container queries below match only inside the
-            WorkspaceFrame (Stage 4.7 — from <body> the tooltip duplicated visible labels and, on a
+            app's frame (Stage 4.7 — from <body> the tooltip duplicated visible labels and, on a
             phone, covered the neighbouring item). */}
-        <TooltipContent container={tooltipContainer} side="right" sideOffset={8} className="@max-3xl/workspace:hidden @7xl/workspace:hidden">
+        <TooltipContent container={tooltipContainer} side="right" sideOffset={8} className="hidden border-glass-widget-line bg-popover @max-app-rail/app:block @max-app-phone/app:hidden">
           {name}
         </TooltipContent>
       </Tooltip>
@@ -225,9 +223,9 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * Global navigation (DESIGN §5, §7; D-15 app shell). Presentational: what is active and what happens
- * on selection comes from props; no router, no store. A full sidebar with labels in a wide
- * WorkspaceFrame, an icon rail in a medium one, a bottom bar below 48rem (DESIGN D-9 proposal).
+ * Global navigation (DESIGN §5, §7, D-18): a floating widget placed by the frame's geometry tokens. Presentational: what is
+ * active and what happens on selection comes from props; no router, no store. A sidebar with labels in a wide frame, an
+ * icon rail in a medium one, tabs under the player on a phone.
  */
 export function NavigationSidebar({
   label,
@@ -248,22 +246,20 @@ export function NavigationSidebar({
         aria-label={label}
         data-slot="navigation-sidebar"
         className={cn(
-          'flex h-full w-full flex-col items-center gap-1 border-r bg-sidebar px-3 py-5',
-          '@7xl/workspace:items-stretch @7xl/workspace:px-4',
-          '@max-3xl/workspace:h-auto @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around @max-3xl/workspace:border-t @max-3xl/workspace:border-r-0 @max-3xl/workspace:px-2 @max-3xl/workspace:py-1',
-          // The mobile bar reaches the bottom edge; its items stay above the home indicator (Stage 4.7).
-          '@max-3xl/workspace:pb-[max(0.25rem,env(safe-area-inset-bottom))]',
+          glassWidget,
+          'absolute top-(--app-edge) bottom-(--app-dock) left-(--app-edge) z-10 flex w-(--app-side) flex-col px-[13px] pb-3 @max-app-tight/app:px-2.5',
+          '@max-app-phone/app:inset-x-(--app-edge) @max-app-phone/app:top-auto @max-app-phone/app:bottom-(--app-bottom) @max-app-phone/app:h-(--app-tabs) @max-app-phone/app:w-auto @max-app-phone/app:rounded-[18px] @max-app-phone/app:bg-[#121215a6] @max-app-phone/app:px-2 @max-app-phone/app:pb-0',
           className,
         )}
       >
-        {brand && <div className="mb-6 flex h-10 items-center justify-center @7xl/workspace:justify-start @7xl/workspace:px-3.5 @max-3xl/workspace:hidden">{brand}</div>}
-        <ul className="flex flex-col items-center gap-1 @7xl/workspace:items-stretch @max-3xl/workspace:flex-1 @max-3xl/workspace:flex-row @max-3xl/workspace:justify-around">
+        {brand && <div className="my-3 flex h-[50px] shrink-0 items-center px-3.5 @max-app-rail/app:justify-center @max-app-rail/app:px-0 @max-app-phone/app:hidden">{brand}</div>}
+        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-[3px] overflow-y-auto px-1 py-0.5 [scrollbar-width:none] @max-app-phone/app:h-full @max-app-phone/app:flex-row @max-app-phone/app:justify-evenly @max-app-phone/app:overflow-visible @max-app-phone/app:py-0">
           {items.map((item) => (
             <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
           ))}
         </ul>
         {footerItems.length > 0 && (
-          <ul className="mt-auto flex flex-col items-center gap-1 @7xl/workspace:items-stretch @max-3xl/workspace:hidden">
+          <ul className="mt-auto flex flex-col gap-[3px] @max-app-phone/app:hidden">
             {footerItems.map((item) => (
               <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
             ))}

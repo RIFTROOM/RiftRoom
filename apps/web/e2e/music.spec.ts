@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, openWorkspace, player, stage, visiblePlaybackControls, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, moveTo, openWorkspace, player, stage, startMusic, visiblePlaybackControls, waitForWorkspace } from './helpers';
 
 /*
  * The Music page (DESIGN D-17) in the demo: its frame by geometry and computed styles, its views by what the listener
- * does. Sound itself is checked by e2e-real (the demo player makes none).
+ * does. Sound itself is checked by e2e-real (the fixture tracks are silence).
  */
 
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Розділи музики' }).filter({ visible: true });
@@ -21,7 +21,7 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 
 /** Opacity of the cover behind the page: which one is shown and that it has faded in. */
 const backdrop = (page: Page) =>
-  page.locator('[data-slot="music-backdrop"]').evaluate((element) => ({
+  page.locator('[data-slot="app-backdrop"]').evaluate((element) => ({
     live: element.dataset['live'],
     shown: [...element.querySelectorAll('img')].filter((image) => getComputedStyle(image).opacity === '1').map((image) => image.src),
   }));
@@ -68,7 +68,8 @@ test.describe('the frame', () => {
   test('the background: grey until something plays, then the cover; the pause keeps it, the next track changes it', async ({ page }) => {
     await openWorkspace(page, '/music');
     expect(await backdrop(page)).toEqual({ live: 'false', shown: [] });
-    await player(page).getByRole('button', { name: 'Відтворити' }).click();
+    await sections(page).getByRole('link', { name: 'Медіатека' }).click();
+    await rows(page).first().getByRole('button', { name: /^Відтворити/ }).click();
     await expect.poll(async () => (await backdrop(page)).shown.length).toBe(1);
     const first = await backdrop(page);
     await player(page).getByRole('button', { name: 'Пауза' }).click();
@@ -80,9 +81,9 @@ test.describe('the frame', () => {
   });
 
   test('every view: no axe violations over a cover, nothing hidden but focusable, one play control', async ({ page }) => {
-    await openWorkspace(page, '/music');
+    await startMusic(page, '/music');
     for (const path of VIEWS) {
-      await openWorkspace(page, `/music${path}`);
+      await moveTo(page, `/music${path}`);
       expect(await axeViolations(page), path).toEqual([]);
       expect(await hiddenFocusables(page), path).toEqual([]);
       expect(await visiblePlaybackControls(page), path).toBe(1);
@@ -104,7 +105,7 @@ test.describe('listening', () => {
     }
     await appNavigation(page).getByRole('link', { name: 'Чат' }).click();
     await waitForWorkspace(page, '/chat');
-    await expect(page.getByRole('region', { name: 'Зараз грає' }).getByText('Скляне місто')).toBeVisible();
+    await expect(player(page).getByText('Скляне місто')).toBeVisible();
     await page.goBack();
     await waitForWorkspace(page, '/music');
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
@@ -126,10 +127,11 @@ test.describe('listening', () => {
   });
 
   test('synced text: the sung line is in the middle and moves on; a line can be pressed; Escape closes', async ({ page }) => {
-    await openWorkspace(page, '/music/library');
+    await startMusic(page, '/music/library');
     await player(page).getByRole('button', { name: 'Текст треку' }).click();
     const text = stage(page).getByRole('region', { name: 'Текст треку' });
     const sung = text.locator('[aria-current="true"]');
+    await text.getByRole('button').nth(6).click();
     await expect(sung).toHaveCount(1);
     await expect(sections(page)).toHaveCount(0);
     const offCentre = async () => {
@@ -140,7 +142,7 @@ test.describe('listening', () => {
     await text.getByRole('button').first().click();
     await expect(text.getByRole('button').first()).toHaveAttribute('aria-current', 'true');
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    // The demo player keeps time: from 0:32 the next line (0:34) comes by itself, into the middle.
+    // From 0:32 the next line (0:34) comes by itself, into the middle.
     const position = player(page).getByRole('slider', { name: 'Позиція відтворення' });
     for (let second = 12; second < 32; second += 1) await position.press('ArrowRight');
     await expect(text.getByRole('button').nth(1)).toHaveAttribute('aria-current', 'true');
@@ -195,8 +197,7 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('a cover changes at once and nothing keeps moving', async ({ page }) => {
-    await openWorkspace(page, '/music/sound');
-    await player(page).getByRole('button', { name: 'Відтворити' }).click();
+    await startMusic(page, '/music/library');
     await expect.poll(async () => (await backdrop(page)).shown.length).toBe(1);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });

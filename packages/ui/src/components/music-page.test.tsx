@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AppBackdrop,
   Equalizer,
   House,
   LyricsText,
@@ -25,7 +26,7 @@ import {
   type TrackListLabels,
   type TrackRowItem,
 } from '../index';
-import { COVER_BRIGHTNESS_LIMIT, coverDimming } from './music/backdrop';
+import { COVER_BRIGHTNESS_LIMIT, coverDimming } from './shell/backdrop';
 import { heightToLevel, levelToShare, PLOT } from './music/equalizer-graph';
 
 const labels: TrackListLabels = {
@@ -128,11 +129,10 @@ describe('the queue', () => {
   });
 });
 
-const shell = (coverUrl: string | null) => (
+const shell = () => (
   <MusicShell
     label="Головна область"
     title="Музика"
-    coverUrl={coverUrl}
     sidebar={<MusicSidebar label="Розділи музики" brand="RiftRoom" homeView="home" sections={sections} footerSections={[]} current="library" links={links()} playlistsLabel="Плейлисти" playlists={[{ id: 'p', title: 'Вечір', view: 'playlist-p' }]} createLabel="Створити плейлист" onCreate={vi.fn()} />}
     search={<MusicSearch label="Пошук треків" placeholder="Пошук" value="" onChange={vi.fn()} />}
     appNavigation={<NavigationStrip label="Основна навігація" items={[{ id: 'music', label: 'Музика', icon: House }]} activeId="music" renderLink={({ item: { id }, children, ...link }) => <a key={id} href="/music" {...link}>{children}</a>} />}
@@ -143,13 +143,13 @@ const shell = (coverUrl: string | null) => (
   </MusicShell>
 );
 
-const pictures = (container: HTMLElement) => [...container.querySelectorAll<HTMLImageElement>('[data-slot="music-backdrop"] img')];
+const pictures = (container: HTMLElement) => [...container.querySelectorAll<HTMLImageElement>('[data-slot="app-backdrop"] img')];
 
 const shown = (container: HTMLElement) => pictures(container).filter((image) => image.classList.contains('opacity-100')).map((image) => image.getAttribute('src'));
 
 describe('MusicShell', () => {
   it('has one main area with the name of the module, and each navigation under a name of its own', () => {
-    render(shell(null));
+    render(shell());
     const main = within(screen.getByRole('main', { name: 'Головна область' }));
     expect(main.getByRole('heading', { level: 2, name: 'Музика' })).toBeTruthy();
     expect(main.getByText('Вміст')).toBeTruthy();
@@ -158,26 +158,28 @@ describe('MusicShell', () => {
     expect(sidebar.getByRole('link', { name: 'Медіатека' }).getAttribute('aria-current')).toBe('page');
     expect(sidebar.getByRole('link', { name: 'Вечір' }).getAttribute('href')).toBe('/music/playlist-p');
   });
+});
 
+describe('AppBackdrop', () => {
   it('grey before the first cover; the next one replaces it only when it has loaded', () => {
-    const { container, rerender } = render(shell(null));
-    const backdrop = container.querySelector<HTMLElement>('[data-slot="music-backdrop"]')!;
+    const { container, rerender } = render(<AppBackdrop coverUrl={null} />);
+    const backdrop = container.querySelector<HTMLElement>('[data-slot="app-backdrop"]')!;
     expect(backdrop.dataset['live']).toBe('false');
-    rerender(shell('/a.webp'));
+    rerender(<AppBackdrop coverUrl="/a.webp" />);
     expect(shown(container)).toEqual([]);
     fireEvent.load(pictures(container)[0]!);
     expect(shown(container)).toEqual(['/a.webp']);
-    rerender(shell('/b.webp'));
+    rerender(<AppBackdrop coverUrl="/b.webp" />);
     expect(shown(container)).toEqual(['/a.webp']);
     fireEvent.load(pictures(container)[1]!);
     expect(shown(container)).toEqual(['/b.webp']);
     expect(backdrop.dataset['live']).toBe('true');
-    rerender(shell('/c.webp'));
+    rerender(<AppBackdrop coverUrl="/c.webp" />);
     expect(pictures(container)).toHaveLength(2);
   });
 });
 
-/** Relative luminance of a grey, and of the page's overlay on it (MusicBackdrop: 28 % and 24 % of almost black). */
+/** Relative luminance of a grey, and of the page's overlay on it (AppBackdrop: 28 % and 24 % of almost black). */
 const luminance = (grey: number) => (grey <= 0.04045 ? grey / 12.92 : ((grey + 0.055) / 1.055) ** 2.4);
 const contrast = (light: number, dark: number) => (luminance(light) + 0.05) / (luminance(dark) + 0.05);
 const over = (alpha: number, top: number, bottom: number) => alpha * top + (1 - alpha) * bottom;

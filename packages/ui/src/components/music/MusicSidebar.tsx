@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { AudioLines, Plus, type LucideIcon } from 'lucide-react';
+import { Plus, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { musicFocus, MusicIconButton, MusicViewLink, type MusicLinks } from './controls';
-import { musicWidget } from './MusicShell';
-import { TrackCover } from './MusicWidget';
+import { AppBrand } from '../shell/AppBrand';
+import { glassWidget } from '../shell/glass';
+import { TrackCover } from './TrackCover';
 
 export interface MusicSection {
   view: string;
@@ -19,9 +20,9 @@ export interface MusicPlaylistItem {
 }
 
 /** On the 72 px rail a name is for screen readers and the tooltip only. */
-const name = 'min-w-0 truncate @max-music-rail/music:sr-only';
+const name = 'min-w-0 truncate @max-app-rail/app:sr-only';
 const link = cn(
-  'flex shrink-0 items-center rounded-[11px] transition-colors duration-160 hover:bg-music-soft hover:text-primary aria-[current=page]:bg-music-active aria-[current=page]:text-primary @max-music-rail/music:justify-center @max-music-rail/music:gap-0 @max-music-rail/music:px-0',
+  'flex shrink-0 items-center rounded-[11px] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-glass-active aria-[current=page]:text-primary @max-app-rail/app:justify-center @max-app-rail/app:gap-0 @max-app-rail/app:px-0',
   musicFocus,
 );
 
@@ -32,7 +33,7 @@ export function MusicSectionLink({ section: { view, label, icon: Icon }, current
       links={links}
       title={label}
       aria-current={view === current ? 'page' : undefined}
-      className={cn(link, 'mb-[3px] h-11 w-full gap-[13px] px-[13px] text-[15px] text-[#cdcdd3] @max-music-tight/music:text-sm', className)}
+      className={cn(link, 'mb-[3px] h-11 w-full gap-[13px] px-[13px] text-[15px] text-[#cdcdd3] @max-app-tight/app:text-sm', className)}
     >
       <Icon aria-hidden="true" strokeWidth={1.8} className="size-[21px] shrink-0" />
       <span className={name}>{label}</span>
@@ -68,19 +69,18 @@ export function MusicSidebar({ label, brand, homeView, sections, footerSections,
       aria-label={label}
       data-slot="music-sidebar"
       className={cn(
-        musicWidget,
-        'absolute top-(--music-edge) bottom-(--music-dock) left-(--music-edge) z-10 flex w-(--music-side) flex-col px-[13px] pb-[62px] @max-music-tight/music:px-2.5 @max-music-rail/music:pb-[146px] @max-music-phone/music:hidden',
+        glassWidget,
+        'absolute top-(--app-edge) bottom-(--app-dock) left-(--app-edge) z-10 flex w-(--app-side) flex-col px-[13px] pb-[62px] @max-app-tight/app:px-2.5 @max-app-rail/app:pb-[146px] @max-app-phone/app:hidden',
       )}
     >
-      <MusicViewLink view={homeView} links={links} title={brand} className={cn(link, 'my-3 h-[50px] gap-2.5 px-3.5 text-[23px] font-bold tracking-[-1.2px] text-primary hover:bg-transparent @max-music-tight/music:text-[21px]')}>
-        <AudioLines aria-hidden="true" strokeWidth={2.6} className="size-[33px] shrink-0" />
-        <span className={name}>{brand}</span>
+      <MusicViewLink view={homeView} links={links} title={brand} className={cn(link, 'my-3 h-[50px] px-3.5 hover:bg-transparent')}>
+        <AppBrand name={brand} rail />
       </MusicViewLink>
       <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 [scrollbar-width:none]">
         {sections.map((section) => (
           <MusicSectionLink key={section.view} section={section} current={current} links={links} />
         ))}
-        <div className="flex items-center justify-between gap-3 pt-5 pr-1 pb-2 pl-[13px] text-sm font-medium @max-music-rail/music:justify-center @max-music-rail/music:px-0 @max-music-rail/music:pt-3">
+        <div className="flex items-center justify-between gap-3 pt-5 pr-1 pb-2 pl-[13px] text-sm font-medium @max-app-rail/app:justify-center @max-app-rail/app:px-0 @max-app-rail/app:pt-3">
           <h3 className={name}>{playlistsLabel}</h3>
           {onCreate && (
             <MusicIconButton label={createLabel} onClick={onCreate}>
@@ -132,7 +132,7 @@ export function MusicTabs({ label, sections, current, links, more }: MusicTabsPr
     <nav
       aria-label={label}
       data-slot="music-tabs"
-      className={cn(musicWidget, 'absolute inset-x-(--music-edge) bottom-(--music-bottom) z-10 hidden h-(--music-tabs) items-center justify-evenly rounded-[18px] bg-[#121215a6] @max-music-phone/music:flex')}
+      className={cn(glassWidget, 'absolute inset-x-(--app-edge) bottom-(--app-bottom) z-10 hidden h-(--app-tabs) items-center justify-evenly rounded-[18px] bg-[#121215a6] @max-app-phone/app:flex')}
     >
       {sections.map(({ view, label: text, icon: Icon }) => (
         <MusicViewLink key={view} view={view} links={links} aria-current={view === current ? 'page' : undefined} className={tab}>

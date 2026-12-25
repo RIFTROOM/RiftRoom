@@ -86,15 +86,13 @@ export {
   type NavigationSidebarProps,
 } from './components/navigation/NavigationSidebar';
 export { NavigationStrip, type NavigationStripProps } from './components/navigation/NavigationStrip';
+// The look of the app (DESIGN D-18): the blurred cover behind everything and the glass on it.
+export { AppBackdrop } from './components/shell/AppBackdrop';
+export { AppBrand } from './components/shell/AppBrand';
+export { glassPanel, glassWidget, pageTitle } from './components/shell/glass';
 export { WorkspaceFrame, type WorkspaceFrameProps } from './components/workspace/WorkspaceFrame';
 export { WorkspaceHeader, type WorkspaceHeaderProps } from './components/workspace/WorkspaceHeader';
-export {
-  WorkspaceDock,
-  WorkspaceDockItem,
-  type WorkspaceDockItemProps,
-  type WorkspaceDockProps,
-  type WorkspacePlacement,
-} from './components/workspace/WorkspaceDock';
+export { WorkspaceDock } from './components/workspace/WorkspaceDock';
 export { WorkspaceStage, type WorkspaceStageProps } from './components/workspace/WorkspaceStage';
 export {
   FeedWidget,
@@ -117,25 +115,10 @@ export {
   type FriendsActivityLabels,
   type FriendsActivityProps,
 } from './components/feed/FriendsActivity';
-export {
-  ChatWidget,
-  type ChatConversationItem,
-  type ChatMessageItem,
-  type ChatWidgetLabels,
-  type ChatWidgetProps,
-} from './components/chat/ChatWidget';
+export type { ChatConversationItem, ChatLabels, ChatMessageItem } from './components/chat/ChatParts';
 export { ChatPage, type ChatLoadStatus, type ChatPageLabels, type ChatPageProps } from './components/chat/ChatPage';
-export {
-  MusicMiniPlayer,
-  MusicWidget,
-  TrackCover,
-  type MusicMiniPlayerProps,
-  type MusicTrackItem,
-  type MusicWidgetLabels,
-  type MusicWidgetProps,
-} from './components/music/MusicWidget';
-export { NowPlaying, type NowPlayingProps } from './components/music/NowPlaying';
-// The Music page (DESIGN D-17): a frame of its own, floating widgets over the blurred cover.
+export { TrackCover, type MusicTrackItem } from './components/music/TrackCover';
+// The Music page (DESIGN D-17): the same floating widgets in a frame of its own.
 export { MusicShell, type MusicShellProps } from './components/music/MusicShell';
 export {
   MusicSectionLink,

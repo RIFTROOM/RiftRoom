@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { History, House, Heart, LibraryBig, ListMusic, Menu, MicVocal, Maximize2, Minimize2, MusicIconButton, MusicSearch, MusicShell, MusicSidebar, MusicTabs, MusicToast, SlidersHorizontal, type MusicSection } from '@riftroom/ui';
+import { History, House, Heart, LibraryBig, ListMusic, Menu, MicVocal, Maximize2, Minimize2, MusicIconButton, MusicSearch, MusicShell, MusicSidebar, MusicTabs, SlidersHorizontal, type MusicSection, type PlayerPanel } from '@riftroom/ui';
 import { useMusicModule } from './context';
-import { noteCopy, pageCopy, playlistCopy, viewTitles } from './copy';
+import { pageCopy, playlistCopy, viewTitles } from './copy';
 import { HomeView } from './HomeView';
 import { useMusic } from './hooks';
 import { LibraryView } from './LibraryView';
 import { MoreDialog, PlaylistDialog, TrackDialog, type MusicDialogState } from './MusicDialogs';
+import { Note } from './Note';
 import { MusicPageContext, type MusicPageActions, type MusicPageSlots } from './page-context';
 import { Player } from './Player';
 import { NowView, SoundView } from './panels';
@@ -21,19 +22,8 @@ const FOOTER = [QUEUE, SOUND];
 const TABS = [HOME, LIBRARY, QUEUE, SOUND];
 const MORE = [section('liked', Heart), section('recent', History), section('lyrics', MicVocal), section('now', Maximize2)];
 
-/** Long enough to read, as in the design; a failure stays longer. */
-const NOTE_MS = 2_500;
-
-function Note() {
-  const note = useMusic((state) => state.note);
-  const [seen, setSeen] = useState(note?.id ?? 0);
-  useEffect(() => {
-    if (!note || note.id <= seen) return;
-    const timer = setTimeout(() => setSeen(note.id), note.kind.endsWith('failed') || note.kind.endsWith('limit') ? 2 * NOTE_MS : NOTE_MS);
-    return () => clearTimeout(timer);
-  }, [note, seen]);
-  return <MusicToast>{note && note.id > seen ? noteCopy[note.kind] : null}</MusicToast>;
-}
+/** The views the player opens and closes. */
+const PANELS: readonly PlayerPanel[] = ['lyrics', 'queue', 'sound', 'now'];
 
 /** Keys of the player, when no control under the focus needs them itself. */
 const ownsKeys = 'input, select, textarea, button, a, [role="slider"], [role="dialog"], [contenteditable="true"]';
@@ -45,7 +35,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
   const key = viewKey(view);
   const signedIn = useMusic((state) => state.signedIn);
   const query = useMusic((state) => state.query);
-  const coverUrl = useMusic((state) => state.backdropUrl);
+
   const playlists = useMusic((state) => state.playlists);
   const [dialog, setDialog] = useState<MusicDialogState | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -135,7 +125,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
       <MusicShell
         label={slots.label}
         title={pageCopy.title}
-        coverUrl={coverUrl}
+
         immersive={signedIn && isImmersive(view.name)}
         scrollRef={scroll}
         sidebar={
@@ -151,7 +141,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
             playlists={playlists.items.map(({ id, title, coverUrl: cover }) => ({ id, title, view: playlistView(id), ...(cover !== null && { coverUrl: cover }) }))}
             createLabel={playlistCopy.create}
             onCreate={signedIn ? actions.createPlaylist : undefined}
-            note={playlists.status === 'error' && <p className="px-[13px] pb-2 text-[13px] text-music-dim">{playlistCopy.failed}</p>}
+            note={playlists.status === 'error' && <p className="px-[13px] pb-2 text-[13px] text-glass-dim">{playlistCopy.failed}</p>}
           />
         }
         search={<MusicSearch label={pageCopy.search} placeholder={pageCopy.searchPlaceholder} value={query} disabled={!signedIn} onChange={search} />}
@@ -159,7 +149,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
         account={
           <>
             {onCollapse && (
-              <MusicIconButton label={pageCopy.collapse} onClick={onCollapse} className="@max-music-phone/music:hidden">
+              <MusicIconButton label={pageCopy.collapse} onClick={onCollapse} className="@max-app-phone/app:hidden">
                 <Minimize2 aria-hidden="true" strokeWidth={1.8} />
               </MusicIconButton>
             )}
@@ -168,7 +158,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
         }
         player={
           <>
-            <Player view={view.name} onOpen={open} onClosePanel={closePanel} />
+            <Player openPanel={PANELS.find((panel) => panel === view.name) ?? null} onOpen={open} onClosePanel={closePanel} />
             <Note />
           </>
         }
@@ -177,7 +167,7 @@ export function MusicPage({ param, slots, onOpen, onCollapse }: { param: string 
         }
       >
         {!signedIn ? (
-          <p className="px-4 py-[75px] text-center text-music-dim">{pageCopy.locked}</p>
+          <p className="px-4 py-[75px] text-center text-glass-dim">{pageCopy.locked}</p>
         ) : view.name === 'home' ? (
           <HomeView />
         ) : view.name === 'sound' ? (

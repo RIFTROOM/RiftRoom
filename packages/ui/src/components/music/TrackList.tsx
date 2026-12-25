@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AudioLines, ArrowDown, ArrowUp, Ellipsis, Heart, Pause, Play, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { musicFocus, MusicIconButton, MusicPill } from './controls';
-import { TrackCover, type MusicTrackItem } from './MusicWidget';
+import { TrackCover, type MusicTrackItem } from './TrackCover';
 
 /** The ones about a track take its title, so each is unique for a screen reader. */
 export interface TrackListLabels {
@@ -56,41 +56,41 @@ const TrackRow = memo(function TrackRow({ track, number, state, canMoveUp = fals
     <li
       data-entry={track.id}
       className={cn(
-        'relative flex items-center gap-4 rounded-xl px-2.5 py-[9px] transition-colors duration-160 [contain-intrinsic-size:auto_66px] [content-visibility:auto] hover:bg-music-soft @max-music-phone/music:gap-1.5 @max-music-phone/music:px-0.5',
-        state !== 'idle' && 'bg-music-selected',
+        'relative flex items-center gap-4 rounded-xl px-2.5 py-[9px] transition-colors duration-160 [contain-intrinsic-size:auto_66px] [content-visibility:auto] hover:bg-glass-soft @max-app-phone/app:gap-1.5 @max-app-phone/app:px-0.5',
+        state !== 'idle' && 'bg-glass-selected',
       )}
     >
-      <span aria-hidden="true" className="w-[22px] shrink-0 text-sm text-[#b4b8c2] tabular-nums @max-music-phone/music:hidden">
+      <span aria-hidden="true" className="w-[22px] shrink-0 text-sm text-[#b4b8c2] tabular-nums @max-app-phone/app:hidden">
         {playing ? <AudioLines strokeWidth={2.4} className="size-[21px] text-primary" /> : number}
       </span>
       <button type="button" aria-current={state === 'idle' ? undefined : 'true'} onClick={() => onPlay(track.id)} className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] text-left', musicFocus)}>
-        <TrackCover track={track} className="size-12 rounded-[9px] @max-music-phone/music:size-[43px]" />
+        <TrackCover track={track} className="size-12 rounded-[9px] @max-app-phone/app:size-[43px]" />
         {/* The name is the action plus the visible text, so voice control matches what is seen (WCAG 2.5.3). */}
         <span className="sr-only">{playing ? labels.pause : labels.play}:</span>{' '}
         <span className="min-w-0">
-          <b className="block truncate text-[15px] font-semibold @max-music-phone/music:text-sm">{track.title}</b>{' '}
-          <span className="block truncate text-sm text-music-dim @max-music-phone/music:text-[13px]">{track.artist}</span>
+          <b className="block truncate text-[15px] font-semibold @max-app-phone/app:text-sm">{track.title}</b>{' '}
+          <span className="block truncate text-sm text-glass-dim @max-app-phone/app:text-[13px]">{track.artist}</span>
         </span>
       </button>
-      <span className="w-[24%] shrink-0 truncate text-sm text-music-dim @max-music-phone/music:hidden">{track.genre}</span>
+      <span className="w-[24%] shrink-0 truncate text-sm text-glass-dim @max-app-phone/app:hidden">{track.genre}</span>
       {onLike && (
         <MusicIconButton label={labels.likeTrack(track.title)} pressed={track.liked} onClick={() => onLike(trackId)}>
           <Heart aria-hidden="true" strokeWidth={1.8} fill={track.liked ? 'currentColor' : 'none'} />
         </MusicIconButton>
       )}
-      <span className="w-[45px] shrink-0 text-[13px] text-[#c5c6ce] tabular-nums @max-music-phone/music:w-[35px]">{track.durationLabel}</span>
+      <span className="w-[45px] shrink-0 text-[13px] text-[#c5c6ce] tabular-nums @max-app-phone/app:w-[35px]">{track.durationLabel}</span>
       {onMove && (
         <span className="flex shrink-0">
-          <MusicIconButton data-action="up" label={labels.moveUp(track.title)} disabled={!canMoveUp} onClick={() => onMove(track.id, -1)} className="@max-music-phone/music:w-8">
+          <MusicIconButton data-action="up" label={labels.moveUp(track.title)} disabled={!canMoveUp} onClick={() => onMove(track.id, -1)} className="@max-app-phone/app:w-8">
             <ArrowUp aria-hidden="true" strokeWidth={1.8} />
           </MusicIconButton>
-          <MusicIconButton data-action="down" label={labels.moveDown(track.title)} disabled={!canMoveDown} onClick={() => onMove(track.id, 1)} className="@max-music-phone/music:w-8">
+          <MusicIconButton data-action="down" label={labels.moveDown(track.title)} disabled={!canMoveDown} onClick={() => onMove(track.id, 1)} className="@max-app-phone/app:w-8">
             <ArrowDown aria-hidden="true" strokeWidth={1.8} />
           </MusicIconButton>
         </span>
       )}
       {onRemove && (
-        <MusicIconButton data-action="remove" label={labels.removeFromQueue(track.title)} disabled={!canRemove} onClick={() => onRemove(track.id)} className="@max-music-phone/music:w-8">
+        <MusicIconButton data-action="remove" label={labels.removeFromQueue(track.title)} disabled={!canRemove} onClick={() => onRemove(track.id)} className="@max-app-phone/app:w-8">
           <X aria-hidden="true" strokeWidth={1.8} />
         </MusicIconButton>
       )}
@@ -172,7 +172,7 @@ export function QueueList({ label, tracks, current, labels, onMove, onRemove, ..
 /** What stands in the place of a list, or after it: nothing yet, a failure, the way to the next page. */
 export function TrackListStatus({ children, action }: { children?: ReactNode; action?: { label: string; onPress: () => void; disabled?: boolean } }) {
   return (
-    <div className="flex flex-col items-center gap-4 px-4 py-6 text-center text-music-dim first:py-[75px]">
+    <div className="flex flex-col items-center gap-4 px-4 py-6 text-center text-glass-dim first:py-[75px]">
       {children}
       {action && (
         <MusicPill disabled={action.disabled} onClick={action.onPress}>
@@ -198,20 +198,20 @@ export function TrackGrid({ labelledBy, tracks, current, labels, onPlay }: Track
       aria-labelledby={labelledBy}
       className={cn(
         'grid grid-cols-5 gap-[clamp(14px,1.65cqw,28px)]',
-        '@max-music-phone/music:-mx-(--music-gutter) @max-music-phone/music:flex @max-music-phone/music:snap-x @max-music-phone/music:snap-mandatory @max-music-phone/music:scroll-pl-(--music-gutter) @max-music-phone/music:overflow-x-auto @max-music-phone/music:px-(--music-gutter) @max-music-phone/music:py-1 @max-music-phone/music:[scrollbar-width:none]',
+        '@max-app-phone/app:-mx-(--app-gutter) @max-app-phone/app:flex @max-app-phone/app:snap-x @max-app-phone/app:snap-mandatory @max-app-phone/app:scroll-pl-(--app-gutter) @max-app-phone/app:overflow-x-auto @max-app-phone/app:px-(--app-gutter) @max-app-phone/app:py-1 @max-app-phone/app:[scrollbar-width:none]',
       )}
     >
       {tracks.map((track) => {
         const playing = current?.id === track.id && current.isPlaying;
         return (
-          <li key={track.id} className="min-w-0 @max-music-phone/music:w-[clamp(128px,37cqw,182px)] @max-music-phone/music:shrink-0 @max-music-phone/music:snap-start">
+          <li key={track.id} className="min-w-0 @max-app-phone/app:w-[clamp(128px,37cqw,182px)] @max-app-phone/app:shrink-0 @max-app-phone/app:snap-start">
             <button type="button" aria-current={current?.id === track.id ? 'true' : undefined} onClick={() => onPlay(track.id)} className={cn('group/tile block w-full cursor-pointer rounded-[14px] text-left', musicFocus)}>
               <span className="relative block aspect-square overflow-hidden rounded-[14px]">
                 <TrackCover track={track} className="size-full rounded-none transition-transform duration-350 group-hover/tile:scale-[1.045]" />
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'absolute right-2.5 bottom-2.5 grid size-10 place-items-center rounded-full bg-primary text-music-ink transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 [&_svg]:size-[21px]',
+                    'absolute right-2.5 bottom-2.5 grid size-10 place-items-center rounded-full bg-primary text-glass-ink transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 [&_svg]:size-[21px]',
                     playing ? 'opacity-100' : 'opacity-0',
                   )}
                 >
@@ -220,7 +220,7 @@ export function TrackGrid({ labelledBy, tracks, current, labels, onPlay }: Track
               </span>
               <span className="sr-only">{playing ? labels.pause : labels.play}:</span>{' '}
               <b className="mt-[11px] mb-px block truncate font-semibold">{track.title}</b>{' '}
-              <span className="block truncate text-sm text-music-dim">{track.artist}</span>
+              <span className="block truncate text-sm text-glass-dim">{track.artist}</span>
             </button>
           </li>
         );

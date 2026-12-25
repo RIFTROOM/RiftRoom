@@ -6,28 +6,24 @@
  *           (theme.css) and the CSS variables shadcn/ui components expect.
  *
  * Owner decisions (DESIGN §9):
- *   D-15 (2026-12-02) Apple-inspired Dark Minimalism — neutral black / graphite system UI, white text,
- *        grey secondary text, no colour accents (no cyan, blue or purple), opaque surfaces, no glass,
- *        no glow, no texture. Supersedes D-1 Cyan Ion and D-2 C pure #000.
+ *   D-15 (2026-12-02) neutral black / graphite system UI, white text, grey secondary text, no colour accents (no cyan,
+ *        blue or purple). Supersedes D-1 Cyan Ion and D-2 C pure #000.
+ *   D-18 (2026-12-25) the whole app looks like the Music page (D-17): the colour comes from the blurred cover behind it,
+ *        the surfaces are translucent (glass.css). Supersedes the opaque surfaces of D-15; its neutral greys stay.
  *   D-13 B — the main action is a light (white) fill; the accent marks active actions only.
  * Contrast requirements are enforced by src/tokens/tokens.test.ts: a retune that breaks WCAG AA fails CI.
  */
 :root {
   /* Graphite scale (D-15): near-neutral greys with the faintest cool cast (chroma ≤ 0.008). */
-  --rr-color-neutral-0: oklch(0.151 0.004 286); /* #0B0B0D — app background */
-  --rr-color-neutral-50: oklch(0.192 0.004 286); /* #141416 — sidebar */
-  --rr-color-neutral-100: oklch(0.227 0.004 286); /* #1C1C1E — surfaces (cards, panels) */
-  --rr-color-neutral-200: oklch(0.261 0.004 286); /* #242426 — secondary surfaces, fields */
-  --rr-color-neutral-300: oklch(0.31 0.005 286); /* #303033 — hover, selected */
-  --rr-color-neutral-400: oklch(0.327 0.007 286); /* #343438 — hairlines */
-  --rr-color-neutral-500: oklch(0.547 0.008 286); /* #707075 — field borders, tertiary (≥ 3:1) */
-  --rr-color-neutral-700: oklch(0.711 0.007 286); /* #A1A1A6 — secondary text */
+  --rr-color-neutral-0: oklch(0.151 0.004 286); /* #0B0B0D */
+  --rr-color-neutral-100: oklch(0.227 0.004 286); /* #1C1C1E — menus */
+  --rr-color-neutral-800: oklch(0.86 0.006 286); /* #D0D0D5 — secondary text, also on a bright cover */
   --rr-color-neutral-900: oklch(0.971 0.003 286); /* #F5F5F7 — text */
   --rr-color-white: oklch(1 0 0); /* #FFFFFF — the accent */
   --rr-color-ink: oklch(0.178 0 0); /* #111111 — text on the accent */
 
   /* Status colours (errors and confirmations only — never accents): muted, never neon. */
-  --rr-color-red-500: oklch(0.7 0.15 35);
+  --rr-color-red-500: oklch(0.75 0.13 35);
   --rr-color-green-500: oklch(0.75 0.12 160);
   --rr-color-amber-500: oklch(0.82 0.13 85);
 
@@ -38,10 +34,10 @@
   --rr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --rr-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Radii (DESIGN §2.4): controls 6px, cards / messages 10px, widgets 16px. */
-  --rr-radius-control: 6px;
-  --rr-radius-card: 10px;
-  --rr-radius-widget: 16px;
+  /* Radii (DESIGN §2.4): controls 11px, blocks inside a panel 14px, panels and widgets 21px. */
+  --rr-radius-control: 11px;
+  --rr-radius-card: 14px;
+  --rr-radius-widget: 21px;
 
   /* Typography (DESIGN §2.3): 12 / 13 / 14 / 15 / 16 / 18 / 22 / 28 / 36 / 48. Base UI text 14px, chat 15px. */
   --rr-font-size-caption: 0.75rem;
@@ -63,20 +59,18 @@
 
 
   /* ---- Semantic tokens (dark; the only theme in MVP, DESIGN D-10) ---- */
+  /* Opaque near-black: under a dialog, around a focused control. Pages have no background — they lie on the AppBackdrop. */
   --background: var(--rr-color-neutral-0);
-  /* App sidebar (D-15): one step above the background, flush to the window edge. */
-  --sidebar: var(--rr-color-neutral-50);
-  /* The Stage background (D-2 C: same pure black as the app — no seam). */
-  --stage: var(--rr-color-neutral-0);
   --foreground: var(--rr-color-neutral-900);
-  --surface-1: var(--rr-color-neutral-100);
-  --surface-2: var(--rr-color-neutral-200);
-  --surface-3: var(--rr-color-neutral-300);
-  --border: var(--rr-color-neutral-400);
-  --border-strong: var(--rr-color-neutral-500);
-  --muted-foreground: var(--rr-color-neutral-700);
+  /* Translucent (D-18): a dark panel on the backdrop; then blocks inside it, each lighter than what it lies on. */
+  --surface-1: rgb(21 21 25 / 0.34);
+  --surface-2: rgb(255 255 255 / 0.07);
+  --surface-3: rgb(255 255 255 / 0.13);
+  --border: rgb(255 255 255 / 0.13);
+  --border-strong: rgb(255 255 255 / 0.5);
+  --muted-foreground: var(--rr-color-neutral-800);
   /* Tertiary: icons, large text and disabled labels only — not for body text (≥ 3:1, not 4.5:1). */
-  --subtle-foreground: var(--rr-color-neutral-500);
+  --subtle-foreground: rgb(255 255 255 / 0.5);
   /* Main action (D-13 B): white fill, ink text — active actions only. */
   --primary: var(--rr-color-white);
   --primary-foreground: var(--rr-color-ink);
@@ -84,7 +78,7 @@
   --signal: var(--rr-color-neutral-900);
   --signal-foreground: var(--rr-color-ink);
   /* Counters and quiet indicators: a graphite chip with light text. */
-  --signal-muted: var(--rr-color-neutral-300);
+  --signal-muted: rgb(255 255 255 / 0.18);
   --signal-muted-foreground: var(--rr-color-neutral-900);
   --danger: var(--rr-color-red-500);
   --danger-foreground: var(--rr-color-neutral-0);
@@ -94,7 +88,8 @@
   /* ---- shadcn/ui contract: names the generated components expect ---- */
   --card: var(--surface-1);
   --card-foreground: var(--foreground);
-  --popover: var(--surface-2);
+  /* Menus open over any content: opaque. */
+  --popover: var(--rr-color-neutral-100);
   --popover-foreground: var(--foreground);
   --secondary: var(--surface-2);
   --secondary-foreground: var(--foreground);

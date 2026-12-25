@@ -18,16 +18,16 @@ export type PostOrigin = 'friend' | 'recommended' | 'self';
 
 export type PostAttachment =
   /** `durationMs: null` when the length is unknown (as in Music, ADR-0004). */
-  | { readonly kind: 'track'; readonly title: string; readonly artist: string; readonly durationMs: number | null }
+  | { readonly kind: 'track'; readonly title: string; readonly artist: string; readonly coverUrl?: string; readonly durationMs: number | null }
   | { readonly kind: 'image'; readonly alt: string; readonly seed: number }
-  | { readonly kind: 'recommendation'; readonly title: string; readonly artist: string; readonly note: string }
+  | { readonly kind: 'recommendation'; readonly title: string; readonly artist: string; readonly coverUrl?: string; readonly note: string }
   /** An invitation to a listening room: who hosts it, how many are in, what plays now (if known). */
   | {
       readonly kind: 'listening-session';
       readonly roomName: string;
       readonly hostName: string;
       readonly participants: number;
-      readonly track?: { readonly title: string; readonly artist: string };
+      readonly track?: { readonly title: string; readonly artist: string; readonly coverUrl?: string };
     };
 
 export interface Post {

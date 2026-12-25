@@ -1,20 +1,19 @@
 import type { PlaybackResolver } from '../../application/ports/playback-resolver.port';
 import { PlaybackError } from '../../domain/playback-error';
 
-/** The provider id of the demo tracks (silent-driver.ts). */
-export const DEMO_PROVIDER = 'demo';
-
-/** `resolvePlayback` of the demo: known tracks are "played" by the silent driver for as long as they last. */
-export function createDemoResolver(durations: ReadonlyMap<string, number>): PlaybackResolver {
+/** `resolvePlayback` of the demo: a file the page may ask for, played by the same driver as the API's own. */
+export function createDemoResolver(media: (trackId: string) => Promise<{ readonly url: string; readonly mimeType: string } | null>): PlaybackResolver {
   return {
     async resolve(trackId) {
-      const durationMs = durations.get(trackId);
-      if (durationMs === undefined) throw new PlaybackError('unavailable');
+      const found = await media(trackId).catch(() => {
+        throw new PlaybackError('network');
+      });
+      if (!found) throw new PlaybackError('unavailable');
       return {
         trackId,
-        provider: DEMO_PROVIDER,
-        media: { kind: 'stream', url: `demo:${durationMs}`, mimeType: 'audio/x-demo' },
-        capabilities: { play: true, pause: true, seek: true, positionReadable: true, durationKnown: true, rateAdjustable: false, sync: 'precise', requiresUserAccount: false, backgroundPlayback: false },
+        provider: 'local-audio',
+        media: { kind: 'stream', ...found },
+        capabilities: { play: true, pause: true, seek: true, positionReadable: true, durationKnown: true, rateAdjustable: true, sync: 'precise', requiresUserAccount: false, backgroundPlayback: true },
       };
     },
   };

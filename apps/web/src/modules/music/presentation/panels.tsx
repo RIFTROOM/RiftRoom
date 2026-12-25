@@ -97,10 +97,10 @@ export function NowView({ text }: { text: boolean }) {
           {viewTitles.sound}
         </MusicViewLink>
         {/* On a phone the player has no room for these two. */}
-        <MusicIconButton label={playerLabels.shuffle} pressed={shuffled} onClick={useCases.toggleShuffle} className="hidden @max-music-phone/music:inline-flex">
+        <MusicIconButton label={playerLabels.shuffle} pressed={shuffled} onClick={useCases.toggleShuffle} className="hidden @max-app-phone/app:inline-flex">
           <Shuffle aria-hidden="true" strokeWidth={1.8} />
         </MusicIconButton>
-        <MusicIconButton label={playerLabels.repeat} pressed={repeat} onClick={useCases.toggleRepeat} className="hidden @max-music-phone/music:inline-flex">
+        <MusicIconButton label={playerLabels.repeat} pressed={repeat} onClick={useCases.toggleRepeat} className="hidden @max-app-phone/app:inline-flex">
           <Repeat aria-hidden="true" strokeWidth={1.8} />
         </MusicIconButton>
       </NowPlayingView>

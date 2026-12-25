@@ -4,23 +4,20 @@ import { useMusicModule } from './context';
 import { playerLabels } from './copy';
 import { useIsPlaying, useMusic, usePlayer, usePlayerNotice, usePosition } from './hooks';
 import { toItem } from './items';
-import type { MusicView } from './views';
 
-/** The only part of the page that re-renders while the time goes. */
+/** The only part of the player that re-renders while the time goes. */
 function Scrubber() {
   const { seek, ...position } = usePosition();
   return <PlayerScrubber labels={playerLabels} {...position} onSeek={seek} />;
 }
 
-const PANELS: readonly PlayerPanel[] = ['lyrics', 'queue', 'sound', 'now'];
-
-/** The floating player at the bottom of the page: one more view of the tab's one player. */
-export function Player({ view, onOpen, onClosePanel }: { view: MusicView['name']; onOpen: (view: string) => void; onClosePanel: () => void }) {
+/** The floating player at the bottom of every page: one more view of the tab's one player. */
+export function Player({ openPanel, onOpen, onClosePanel }: { openPanel: PlayerPanel | null; onOpen: (view: string) => void; onClosePanel: () => void }) {
   const { useCases } = useMusicModule();
   const queue = useMusic((state) => state.queue);
   const track = currentItem(queue)?.track ?? null;
   const liked = useMusic((state) => track !== null && state.liked[track.id] === true);
-  const openPanel = PANELS.find((panel) => panel === view) ?? null;
+
   return (
     <PlayerBar
       labels={playerLabels}

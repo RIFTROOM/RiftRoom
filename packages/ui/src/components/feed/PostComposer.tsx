@@ -4,6 +4,8 @@ import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback } from '../../primitives/avatar';
 import { Button } from '../../primitives/button';
 import { Textarea } from '../../primitives/textarea';
+import { TrackCover } from '../music/TrackCover';
+import { glassPanel } from '../shell/glass';
 import type { FeedAttachmentItem } from './FeedWidget';
 
 export interface PostComposerLabels {
@@ -89,7 +91,8 @@ export function PostComposer({
 
   return (
     <section aria-labelledby={regionId} data-slot="post-composer" className={cn(
-        '@container/composer rounded-2xl bg-surface-1 p-4',
+        glassPanel,
+        '@container/composer p-4',
         // The field itself has no ring (it is borderless inside the card): the card shows keyboard focus
         // with a hairline instead, like the Chat composer (Stage 4.7, WCAG 2.4.7).
         'has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-border-strong',
@@ -119,10 +122,14 @@ export function PostComposer({
         </div>
 
         {attachment && (
-          <div className="ml-13 flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-slot="composer-attachment">
+          <div className="ml-13 flex items-center gap-3 rounded-lg bg-surface-2 p-2.5" data-slot="composer-attachment">
             {attachment.kind === 'track' ? (
               <>
-                <Music aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                {attachment.coverUrl ? (
+                  <TrackCover track={{ id: attachment.title, coverUrl: attachment.coverUrl }} className="size-9 rounded-md" />
+                ) : (
+                  <Music aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                )}
                 <span className="min-w-0 flex-1 truncate text-meta">
                   <span className="text-foreground">{attachment.title}</span> <span className="text-muted-foreground">· {attachment.artist}</span>
                 </span>

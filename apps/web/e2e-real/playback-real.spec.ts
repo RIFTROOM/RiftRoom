@@ -15,8 +15,6 @@ test.skip(process.env.RIFTROOM_E2E_MUSIC !== '1', 'needs a stack with the import
 /** 16-bit mono at 22 050 Hz after a 44-byte header. */
 const BYTES_PER_SECOND = 44_100;
 
-const dock = (page: Page) => page.getByRole('complementary', { name: 'Віджети' });
-const mini = (page: Page) => page.getByRole('region', { name: 'Міні-плеєр' });
 const results = (page: Page) => stage(page).getByRole('list', { name: 'Треки' });
 const queue = (page: Page) => stage(page).getByRole('list', { name: 'Черга' });
 const section = (page: Page, name: string) => page.getByRole('navigation', { name: 'Розділи музики' }).getByRole('link', { name, exact: true });
@@ -80,34 +78,40 @@ test.describe('Real playback (Stage 8)', () => {
     const home = () => rail(page).getByRole('link', { name: 'Головна', exact: true }).click();
     const chat = () => rail(page).getByRole('link', { name: 'Чат', exact: true }).click();
     const collapse = () => page.getByRole('button', { name: 'Згорнути музику' }).click();
-    const expand = () => dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
-    const inStage = () => expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    const inDock = () => expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    const inMini = () => expect(mini(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    const music = () => rail(page).getByRole('link', { name: 'Музика', exact: true }).click();
+    const plays = () => expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    const inMusic = async () => {
+      await expect(stage(page).getByRole('heading', { level: 2, name: 'Музика' })).toBeVisible();
+      await plays();
+    };
+    const outside = async () => {
+      await expect(stage(page).getByRole('heading', { level: 2, name: /^(Головна|Чат)$/ })).toBeVisible();
+      await plays();
+    };
     const phone = () => page.setViewportSize({ width: 390, height: 844 });
     const desktop = () => page.setViewportSize({ width: 1440, height: 900 });
 
     const moves: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
-      ['page → context panel', collapse, inDock],
-      ['context panel → page', expand, inStage],
-      ['to Chat', chat, inDock],
-      ['Chat → Music', expand, inStage],
-      ['to Home', home, inDock],
-      ['back', () => page.goBack(), inStage],
-      ['back again', () => page.goBack(), inDock],
-      ['forward', () => page.goForward(), inStage],
-      ['page → context panel 2', collapse, inDock],
-      ['to Chat 2', chat, inDock],
-      ['to a phone: mini player', phone, inMini],
-      ['mini player → page', () => mini(page).getByRole('button', { name: /^Відкрити музику/ }).click(), inStage],
-      ['back to the mini player', () => page.goBack(), inMini],
-      ['to a desktop: context panel', desktop, inDock],
-      ['to Home 2', home, inDock],
-      ['context panel → page 2', expand, inStage],
-      ['page → context panel 3', collapse, inDock],
+      ['Music → Home', collapse, outside],
+      ['Home → Music', music, inMusic],
+      ['to Chat', chat, outside],
+      ['Chat → Music', music, inMusic],
+      ['to Home', home, outside],
+      ['back', () => page.goBack(), inMusic],
+      ['back again', () => page.goBack(), outside],
+      ['forward', () => page.goForward(), inMusic],
+      ['Music → Home 2', collapse, outside],
+      ['to Chat 2', chat, outside],
+      ['to a phone', phone, outside],
+      ['the player → the whole track', () => player(page).getByRole('button', { name: /^Зараз грає:/ }).click(), inMusic],
+      ['back on the phone', () => page.goBack(), outside],
+      ['to a desktop', desktop, outside],
+      ['to Home 2', home, outside],
+      ['the player → the queue', () => player(page).getByRole('button', { name: 'Черга' }).click(), inMusic],
+      ['Music → Home 3', collapse, outside],
       ['to the profile', () => rail(page).getByRole('link', { name: /Синтетичний Слухач/ }).click(), () => expect(page).toHaveURL(/\/account$/)],
-      ['back from the profile', () => page.goBack(), inDock],
-      ['context panel → page 3', expand, inStage],
+      ['back from the profile', () => page.goBack(), outside],
+      ['Home → Music 2', music, inMusic],
     ];
     expect(moves).toHaveLength(20);
     for (const [name, move, check] of moves) {

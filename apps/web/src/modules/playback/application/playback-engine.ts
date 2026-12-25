@@ -159,9 +159,14 @@ export function createPlaybackEngine({ drivers: factories, resolver, singleton =
       if (mine.signal.aborted) return;
       const next = drivers.get(descriptor.provider);
       if (!next) throw new PlaybackError('unsupported');
-      await attach(next).load(descriptor.media, { positionMs });
+      const from = store.getState().positionMs;
+      await attach(next).load(descriptor.media, { positionMs: from });
       if (mine.signal.aborted) return;
-      dispatch({ type: 'loaded' }, { durationMs: next.durationMs() });
+      const durationMs = next.durationMs();
+      dispatch({ type: 'loaded' }, { durationMs });
+      // Sought while it was loading: the driver has begun elsewhere.
+      const wanted = store.getState().positionMs;
+      if (wanted !== from) next.seek(Math.min(wanted, durationMs ?? wanted));
       if (store.getState().wantsPlay) start();
     } catch (error) {
       if (mine.signal.aborted) return;
@@ -202,9 +207,10 @@ export function createPlaybackEngine({ drivers: factories, resolver, singleton =
     },
     seek(positionMs) {
       const { phase, durationMs } = store.getState();
-      if (phase === 'idle' || phase === 'loading' || !Number.isFinite(positionMs)) return;
+      if (phase === 'idle' || !Number.isFinite(positionMs)) return;
       const target = Math.max(0, Math.min(positionMs, durationMs ?? positionMs));
-      if (phase !== 'error') driver?.seek(target);
+      // While it loads the position is only kept: `load` goes to it as soon as there is something to seek in.
+      if (phase !== 'error' && phase !== 'loading') driver?.seek(target);
       dispatch({ type: 'seek' }, { positionMs: target });
     },
     setVolume(volume) {

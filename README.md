@@ -292,7 +292,7 @@ Stage 7, only together with the auth opt-in above (the API creates no Socket.IO 
 
 ### Music and playback (local opt-in)
 
-Stage 8, only together with the auth opt-in above; the demo stays silent and unchanged. Details, the import manifest and the failure states: [PLAYBACK_MUSIC.md](docs/implementation/PLAYBACK_MUSIC.md).
+Stage 8, only together with the auth opt-in above. Without it, `npm run dev` plays the songs you put into `.local/music` (ignored by Git): [LOCAL_MUSIC.md](docs/implementation/LOCAL_MUSIC.md). Details, the import manifest and the failure states: [PLAYBACK_MUSIC.md](docs/implementation/PLAYBACK_MUSIC.md).
 
 - **Library:** set `RIFTROOM_MUSIC_STORAGE_DIR` (an absolute directory outside the repository). Unset, the catalogue is empty and the API starts as before. No audio is committed.
 - **Test audio:** `npm run music:fixtures --workspace @riftroom/api -- <dir>` synthesises six neutral tracks from sine waves (no samples, no third-party material), for development and tests only.

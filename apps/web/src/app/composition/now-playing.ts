@@ -11,7 +11,7 @@ export function createNowPlayingFromMusic(music: Pick<MusicModuleApi, 'store'>):
     current() {
       const { queue } = music.store.getState();
       const track = queue.currentIndex === null ? undefined : queue.items[queue.currentIndex]?.track;
-      return track ? { kind: 'track', title: track.title, artist: track.artists.join(', '), durationMs: track.durationMs } : null;
+      return track ? { kind: 'track', title: track.title, artist: track.artists.join(', '), ...(track.coverUrl !== undefined && { coverUrl: track.coverUrl }), durationMs: track.durationMs } : null;
     },
     subscribe(listener) {
       return music.store.subscribe((state, previous) => {

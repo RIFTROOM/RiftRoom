@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, type KeyValueStorage } from '../platform/storage/key-value-storage';
 import { AppRoot } from './AppRoot';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createTestAdapters } from '../test/demo/adapters';
 import { createApp } from './composition/create-app';
 
 /*
@@ -20,7 +20,7 @@ const stage = () => screen.getByRole('main', { name: 'Головна облас�
 function renderApp(path = '/', sessionStorage: KeyValueStorage = createMemoryStorage()) {
   const app = createApp(
     { apiBaseUrl: '' },
-    { adapters: createDemoAdapters({ sessionStorage, authLatencyMs: 0 }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } },
+    { adapters: createTestAdapters({ sessionStorage, authLatencyMs: 0 }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } },
   );
   const view = render(<AppRoot app={app} />);
   const location = () => `${app.router.state.location.pathname}${app.router.state.location.search}`;

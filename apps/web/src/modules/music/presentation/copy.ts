@@ -1,12 +1,12 @@
-import type { EqualizerLabels, MusicWidgetLabels, PlayerLabels, TrackListLabels } from '@riftroom/ui';
+import type { EqualizerLabels, PlayerLabels, TrackListLabels } from '@riftroom/ui';
 import type { PlaybackErrorCode, SoundEffect, SoundPreset } from '../../playback';
 import type { MusicNote } from '../application/state/music-store';
 import type { MusicView } from './views';
 
 // Ukrainian interface copy of Music; the @riftroom/ui widgets receive every string via props.
 
-/** The names of one control are the same on every view of the player. */
-const player = {
+export const playerLabels: PlayerLabels = {
+  player: 'Плеєр',
   nothingPlaying: 'Нічого не грає',
   play: 'Відтворити',
   pause: 'Пауза',
@@ -16,26 +16,7 @@ const player = {
   shuffle: 'Випадковий порядок',
   repeat: 'Повтор треку',
   position: 'Позиція відтворення',
-  positionValue: (position: string, duration: string) => `${position} з ${duration}`,
-};
-
-/** The small views outside the page: Now Playing and the mini player. */
-export const musicLabels: MusicWidgetLabels = {
-  ...player,
-  title: 'Музика',
-  expand: 'Відкрити музику',
-  collapse: 'Згорнути музику',
-  nowPlaying: 'Зараз грає',
-  nothingPlayingHint: 'Оберіть трек у медіатеці.',
-  upNext: 'Далі в черзі',
-};
-
-/** Accessible name of the mobile mini player region. */
-export const miniPlayerLabel = 'Міні-плеєр';
-
-export const playerLabels: PlayerLabels = {
-  ...player,
-  player: 'Плеєр',
+  positionValue: (position, duration) => `${position} з ${duration}`,
   volume: 'Гучність',
   mute: 'Вимкнути звук',
   unmute: 'Увімкнути звук',
@@ -46,8 +27,8 @@ export const playerLabels: PlayerLabels = {
 };
 
 export const listLabels: TrackListLabels = {
-  play: player.play,
-  pause: player.pause,
+  play: playerLabels.play,
+  pause: playerLabels.pause,
   likeTrack: (title) => `Додати до улюблених: ${title}`,
   trackActions: (title) => `Дії з треком: ${title}`,
   moveUp: (title) => `Вище в черзі: ${title}`,
@@ -68,8 +49,8 @@ export const viewTitles: Readonly<Record<Exclude<MusicView['name'], 'playlist'>,
 };
 
 export const pageCopy = {
-  title: musicLabels.title,
-  collapse: musicLabels.collapse,
+  title: 'Музика',
+  collapse: 'Згорнути музику',
   sections: 'Розділи музики',
   brand: 'RiftRoom',
   search: 'Пошук треків',

@@ -34,7 +34,7 @@ export interface FriendsActivityProps {
   friends: readonly FriendActivityItem[];
   status?: 'loading' | 'ready' | 'error';
   /**
-   * `panel` — a vertical list in the context panel (≥ 64rem); `strip` — a horizontal row above the feed
+   * `panel` — a vertical list in the context panel (≥ 70rem); `strip` — a horizontal row above the feed
    * when the panel is not shown (tablet, phone). Same content, adapted to the space.
    */
   variant?: 'panel' | 'strip';
@@ -55,7 +55,7 @@ export function FriendsActivity({ labels, friends, status = 'ready', variant = '
   return (
     <section aria-labelledby={titleId} data-slot="friends-activity" data-variant={variant} className={cn('flex min-w-0 flex-col gap-3', strip ? '[contain:inline-size]' : 'px-2', className)}>
       <div className={cn(strip && 'flex items-baseline gap-2')}>
-        <Heading id={titleId} className={cn('font-normal', strip ? 'shrink-0 text-body whitespace-nowrap text-foreground' : 'text-title')}>
+        <Heading id={titleId} className={cn(strip ? 'shrink-0 text-body font-semibold whitespace-nowrap text-foreground' : 'text-xl font-bold tracking-[-0.03em]')}>
           {labels.title}
         </Heading>
         <p className="min-w-0 truncate text-caption text-muted-foreground">{labels.note}</p>
@@ -82,11 +82,11 @@ export function FriendsActivity({ labels, friends, status = 'ready', variant = '
               data-presence={friend.presence}
               // relative: the sr-only texts inside are absolutely positioned; their containing block
               // must be inside the strip's scroll container, or they widen the page.
-              className={cn('relative flex items-center gap-3', strip ? 'w-56 shrink-0 snap-start rounded-xl bg-surface-1 px-3 py-2' : 'rounded-lg py-1.5')}
+              className={cn('relative flex items-center gap-3', strip ? 'w-56 shrink-0 snap-start rounded-lg border border-glass-widget-line bg-surface-1 px-3 py-2' : 'rounded-lg py-1.5')}
             >
               <span className="relative shrink-0">
-                <Avatar aria-hidden="true" className={cn('size-10', friend.presence === 'offline' && 'opacity-60')}>
-                  <AvatarFallback className="bg-surface-2 text-caption text-foreground">{friend.initials}</AvatarFallback>
+                <Avatar aria-hidden="true" className={cn('size-10', friend.presence === 'offline' && 'opacity-75')}>
+                  <AvatarFallback className="bg-surface-3 text-caption text-foreground">{friend.initials}</AvatarFallback>
                 </Avatar>
                 <span
                   aria-hidden="true"

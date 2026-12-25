@@ -20,11 +20,11 @@ export const Primary: Story = {
   play: async ({ args, canvas }) => {
     const button = canvas.getByRole('button', { name: 'Увійти' });
 
-    // Tailwind generated the class and the token resolved to the neon primary (not transparent).
+    // Tailwind generated the class and the token resolved to the primary (not transparent).
     const styles = getComputedStyle(button);
     await expect(styles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     await expect(styles.fontFamily).toContain('Inter Variable');
-    await expect(Number.parseFloat(styles.borderTopLeftRadius)).toBe(6);
+    await expect(Number.parseFloat(styles.borderTopLeftRadius)).toBe(11);
 
     await userEvent.click(button);
     await expect(args.onClick).toHaveBeenCalledOnce();

@@ -2,11 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatPage, type ChatPageLabels } from './chat/ChatPage';
-import type { ChatConversationItem, ChatMessageItem } from './chat/ChatWidget';
+import type { ChatConversationItem, ChatMessageItem } from './chat/ChatParts';
 
 const labels: ChatPageLabels = {
   title: 'Чат',
-  expand: 'Відкрити чат',
   collapse: 'Закрити чат',
   searchPlaceholder: 'Пошук розмов',
   conversations: 'Розмови',
@@ -74,6 +73,10 @@ describe('ChatPage — the Chat section', () => {
     expect(screen.queryByText(labels.sendUnavailableNote)).toBeNull();
     await user.type(screen.getByRole('textbox', { name: 'Повідомлення' }), '{Enter}');
     expect(onSend).toHaveBeenCalledWith('привіт');
+    // Shift + Enter is a new line; without words there is nothing to send.
+    onSend.mockClear();
+    await user.keyboard('{Shift>}{Enter}{/Shift}');
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('list view without a conversation; selecting, back and close are callbacks', async () => {

@@ -1,25 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { NavigationSidebar } from '@riftroom/ui';
+import { NavigationSidebar, WorkspaceFrame } from '@riftroom/ui';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { BrandMark, navItems, notificationsItem, profile, settingsItem } from '../../mocks/workspace';
+import { Brand, navItems, notificationsItem, profile, settingsItem } from '../../mocks/workspace';
 
 const meta = {
   title: 'Workspace/Navigation',
   component: NavigationSidebar,
-  parameters: { layout: 'centered' },
+  parameters: { layout: 'fullscreen' },
   args: {
     label: 'Основна навігація',
     items: navItems,
     footerItems: [settingsItem],
     activeId: 'home',
     onNavigate: fn(),
-    brand: <BrandMark />,
+    brand: <Brand rail />,
     profile,
   },
+  // It floats where the geometry of the frame puts it: 800 px of width give the icon rail.
   decorators: [
-    (Story) => (
-      <div className="h-[640px]">
-        <Story />
+    (Story, { parameters }) => (
+      <div style={{ width: (parameters['frameWidth'] as number | undefined) ?? 800, height: 640 }}>
+        <WorkspaceFrame className="h-full" navigation={<Story />} stage={null} />
       </div>
     ),
   ],
@@ -29,6 +30,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SidebarDefault: Story = { name: 'Sidebar · Default' };
+
+/** 1200 px: labels, and what is not there yet says so. */
+export const SidebarLabels: Story = {
+  name: 'Sidebar · Labels',
+  parameters: { frameWidth: 1200 },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('navigation').getBoundingClientRect().width).toBe(222);
+    await expect(canvas.getByText('Збережене')).toBeVisible();
+  },
+};
 
 export const SidebarActive: Story = {
   name: 'Sidebar · Active',

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, openWorkspace, player, stage, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, openWorkspace, player, stage, startMusic, waitForWorkspace } from './helpers';
 
 // Stage 4.6 — Auth module & demo session UX, end to end on the production build (demo adapter).
 // Nothing here waits for time: every step waits for what the user would see.
@@ -131,7 +131,8 @@ test.describe('Auth (demo session)', () => {
     await stage(page).getByRole('textbox', { name: 'Повідомлення' }).fill('Зберемося о дев’ятій');
     await rail(page).getByRole('link', { name: 'Музика' }).click();
     await waitForWorkspace(page, '/music');
-    await player(page).getByRole('button', { name: 'Відтворити' }).click();
+    await page.getByRole('link', { name: 'Медіатека' }).click();
+    await stage(page).getByRole('button', { name: /^Відтворити:\s+Midnight Echo/ }).click();
     await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Увійти' }).click();
@@ -158,9 +159,8 @@ test.describe('Auth (demo session)', () => {
   });
 
   test('Logout → Guest: from the profile, home as a guest; chat draft and music keep going', async ({ page }) => {
-    await openWorkspace(page, '/chat/c1');
+    await startMusic(page, '/chat/c1');
     await stage(page).getByRole('textbox', { name: 'Повідомлення' }).fill('Не губися');
-    await page.getByRole('complementary', { name: 'Віджети' }).getByRole('button', { name: 'Відтворити' }).click();
     await rail(page).getByRole('link', { name: 'Увійти' }).click();
     await signInWithDemo(page);
     await waitForWorkspace(page, '/chat');
@@ -175,7 +175,7 @@ test.describe('Auth (demo session)', () => {
     await expect(rail(page).getByRole('link', { name: 'Увійти' })).toBeVisible();
     await expect(announcer(page)).toHaveText('Ви вийшли з демосесії.');
     expect(await page.evaluate((key) => sessionStorage.getItem(key), SESSION_KEY)).toBeNull();
-    await expect(page.getByRole('complementary', { name: 'Віджети' }).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await rail(page).getByRole('link', { name: 'Чат' }).click();
     await expect(stage(page).getByRole('textbox', { name: 'Повідомлення' })).toHaveValue('Не губися');
     // The profile is closed to guests again.

@@ -6,7 +6,7 @@ import { createApp } from './composition/create-app';
 import { createSurfacePathValidator, workspaceRoutePatterns } from '../modules/workspace';
 import { createAppRoutes } from './router/routes';
 import { dockableDefinitions, dockableRouteCopy } from './workspace/dockables';
-import { createDemoAdapters } from './composition/adapters.demo';
+import { createTestAdapters } from '../test/demo/adapters';
 
 const routesConfig = {
   patterns: workspaceRoutePatterns(dockableDefinitions),
@@ -15,7 +15,7 @@ const routesConfig = {
 };
 
 function renderApp(initialEntries: string[] = ['/']) {
-  const app = createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters({ authLatencyMs: 0 }), history: { kind: 'memory', initialEntries } });
+  const app = createApp({ apiBaseUrl: '' }, { adapters: createTestAdapters({ authLatencyMs: 0 }), history: { kind: 'memory', initialEntries } });
   const view = render(<AppRoot app={app} />);
   return { app, ...view };
 }
@@ -40,7 +40,7 @@ describe('routes', () => {
 });
 
 describe('Workspace at /', () => {
-  it('opens the app shell (D-15): one top bar, one sidebar, Home with the Feed, Now Playing in the context panel; no canvas', async () => {
+  it('opens the app shell (D-18): one top bar, one sidebar, Home with the Feed, friends in the context panel, the player; no canvas', async () => {
     renderApp(['/']);
     const stage = await screen.findByRole('main', { name: 'Головна область' });
     expect(screen.getAllByRole('banner')).toHaveLength(1);
@@ -49,10 +49,15 @@ describe('Workspace at /', () => {
     expect(stage.dataset.mode).toBe('home');
     expect(await within(stage).findByRole('heading', { level: 2, name: 'Головна' })).toBeTruthy();
     expect(document.querySelector('canvas')).toBeNull();
-    // Context panel: Now Playing (demo data), labelled as demo; the Chat is a section of its own.
+    // The Chat is a section of its own: neither the context panel nor the player says anything about it.
     const dock = screen.getByRole('complementary', { name: 'Віджети' });
-    expect(await within(dock).findByRole('heading', { name: 'Зараз грає' })).toBeTruthy();
-    expect(within(dock).queryByRole('heading', { name: 'Чат' })).toBeNull();
+    expect(await within(dock).findByRole('heading', { name: 'Друзі зараз' })).toBeTruthy();
+    expect(within(dock).getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Плеєр' })).toBeTruthy();
+    // The one backdrop is behind the pages, not in them.
+    const backdrop = document.querySelector('[data-slot="app-backdrop"]')!;
+    expect(document.querySelectorAll('[data-slot="app-backdrop"]')).toHaveLength(1);
+    expect(backdrop.contains(stage) || stage.contains(backdrop)).toBe(false);
     expect(screen.getByText('Демо-дані')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe('Робочий простір · RIFTROOM'));
   });

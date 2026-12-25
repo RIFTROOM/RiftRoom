@@ -9,6 +9,7 @@ export type { MusicModuleApi } from './application/music-api';
 export type { MusicState } from './application/state/music-store';
 export type { MusicSurfaceProps } from './presentation/MusicSurface';
 export { MusicProvider } from './presentation/MusicProvider';
+export { MusicBackdrop } from './presentation/MusicBackdrop';
 
-/** Every view of Music (the page, the panel, the mobile mini player) is one lazy chunk, loaded with the Workspace view. */
+/** Every view of Music (the page, the player) is one lazy chunk, loaded with the Workspace view. */
 export const loadMusicSurfaces = () => import('./presentation/surfaces');

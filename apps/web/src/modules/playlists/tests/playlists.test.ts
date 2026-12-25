@@ -46,7 +46,7 @@ function fakeApi(): PlaylistsFetch {
   };
 }
 
-const demoTracks = (ids: readonly TrackId[]): LibraryTrack[] =>
+const demoTracks = async (ids: readonly TrackId[]): Promise<LibraryTrack[]> =>
   ids.flatMap((id) => {
     const track = createTrack({ id, title: id, artists: ['A'], durationMs: 1 });
     return track.ok ? [{ track: track.value, liked: false }] : [];

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dock, openWorkspace, player, stage, waitForWorkspace } from './helpers';
+import { dock, openWorkspace, player, stage, startMusic, waitForWorkspace } from './helpers';
 
 /*
- * The Apple-inspired app shell (D-15), checked by DOM geometry — no screenshots: sidebar · main ·
- * context panel; the Feed is the main content and fills it; no empty zones; no WebGL.
+ * The app shell (D-18), checked by DOM geometry — no screenshots: the sidebar, the context panel and the player float
+ * around the page as on the Music page (D-17); the Feed is the main content and fills it; no WebGL.
  */
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -15,66 +15,96 @@ async function boxOf(page: Page, selector: string): Promise<Box> {
 }
 
 for (const viewport of [
-  { width: 2560, height: 1440, sidebar: 248, panel: true },
-  { width: 1920, height: 1080, sidebar: 248, panel: true },
-  { width: 1440, height: 900, sidebar: 248, panel: true },
-  { width: 1280, height: 720, sidebar: 248, panel: true },
-  { width: 1024, height: 768, sidebar: 72, panel: true },
+  { width: 2560, height: 1440, sidebar: 222, panel: true },
+  { width: 1920, height: 1080, sidebar: 222, panel: true },
+  { width: 1440, height: 900, sidebar: 222, panel: true },
+  { width: 1280, height: 720, sidebar: 222, panel: true },
+  { width: 1024, height: 768, sidebar: 194, panel: false },
   { width: 768, height: 1024, sidebar: 72, panel: false },
 ]) {
   test.describe(`${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test('sidebar · main · context panel: full height, no gaps, the Feed fills the main area', async ({ page }) => {
+    test('sidebar · page · context panel · player: apart from the edges and from each other, round, translucent', async ({ page }) => {
       await openWorkspace(page, '/');
-      const frame = await boxOf(page, '[data-slot="workspace-frame"]');
+      const sidebar = page.locator('[data-slot="navigation-sidebar"]');
       const nav = await boxOf(page, '[data-slot="navigation-sidebar"]');
+      const bar = await boxOf(page, '[data-slot="music-player"]');
       const main = await boxOf(page, 'main');
       const feed = await boxOf(page, '[data-slot="feed"]');
-      // Sidebar flush to the left edge, full height, at its width for this size.
-      expect(nav.x).toBe(0);
+      const edge = nav.x;
+      expect(edge).toBeGreaterThanOrEqual(12);
+      expect(edge).toBeLessThanOrEqual(22);
+      expect(nav.y).toBeCloseTo(edge, 0);
       expect(nav.width).toBe(viewport.sidebar);
-      expect(nav.height).toBe(frame.height);
-      // The main area starts right after the sidebar (plus the page gutter); the Feed fills it.
-      const gutter = viewport.width >= 1280 ? 40 : 24;
-      expect(main.x).toBe(nav.width + gutter);
+      expect(bar.x).toBeCloseTo(edge, 0);
+      expect(viewport.width - bar.x - bar.width).toBeCloseTo(edge, 0);
+      expect(viewport.height - bar.y - bar.height).toBeCloseTo(edge, 0);
+      expect(bar.y - nav.y - nav.height).toBeCloseTo(14, 0);
+      // The page is between them; the Feed fills it.
+      expect(main.x).toBeGreaterThan(nav.x + nav.width + 14);
+      expect(main.y + main.height).toBeCloseTo(nav.y + nav.height, 0);
       expect(Math.abs(feed.width - main.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(feed.y - main.y)).toBeLessThanOrEqual(1);
-      // Down to the bottom gutter — above the mini player where there is one (no context panel).
-      const below = viewport.panel ? frame.height : ((await page.getByRole('region', { name: 'Міні-плеєр' }).boundingBox())?.y ?? frame.height);
-      expect(main.y + main.height).toBe(below - 24);
+      const widgets = [sidebar, player(page)];
       if (viewport.panel) {
-        // The context panel closes the row on the right, from below the top bar to the bottom.
-        const panel = await dock(page).boundingBox();
-        if (!panel) throw new Error('no context panel');
-        expect(Math.round(panel.x + panel.width)).toBe(viewport.width);
-        // No gap: the panel starts where the main column (its gutter included) ends, past the hairline.
-        expect(Math.abs(panel.x - (main.x + main.width + gutter) - 1)).toBeLessThanOrEqual(1);
-        expect(Math.abs(panel.y - main.y)).toBeLessThanOrEqual(1);
-        expect(panel.width).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 319 : 299);
-        // Now Playing on top, Friends Activity under it — one panel, no cards inside cards.
-        const music = await dock(page).getByRole('heading', { name: 'Зараз грає', exact: true }).boundingBox();
-        const friends = await dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' }).boundingBox();
-        expect((friends?.y ?? 0) > (music?.y ?? 0)).toBe(true);
+        const panel = (await dock(page).locator('..').boundingBox())!;
+        expect(viewport.width - panel.x - panel.width).toBeCloseTo(edge, 0);
+        expect([panel.y, panel.y + panel.height].map(Math.round)).toEqual([nav.y, nav.y + nav.height].map(Math.round));
+        expect(panel.width).toBeGreaterThanOrEqual(286);
+        expect(panel.x).toBeGreaterThan(main.x + main.width + 14);
         await expect(stage(page).getByRole('heading', { name: 'Друзі зараз' })).toBeHidden();
+        widgets.push(dock(page).locator('..'));
       } else {
-        // Tablet: no context panel — the main area takes the width; Now Playing is the mini player.
-        expect(Math.round(main.x + main.width + gutter)).toBe(viewport.width);
-        await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
-        // …and Friends Activity a strip above the posts.
+        // No room for the panel: the page takes the width, Friends Activity is a strip above the posts.
+        await expect(dock(page)).toBeHidden();
         await expect(stage(page).getByRole('heading', { level: 3, name: 'Друзі зараз' })).toBeVisible();
+      }
+      for (const widget of widgets) {
+        const style = await widget.evaluate((element) => {
+          const { borderTopLeftRadius, backdropFilter, backgroundColor } = getComputedStyle(element);
+          return { radius: parseFloat(borderTopLeftRadius), blur: backdropFilter, background: backgroundColor };
+        });
+        expect(style.radius).toBe(21);
+        expect(style.blur).toContain('blur(30px)');
+        expect(style.background).toMatch(/0\.\d+\)$/);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await expect(page.locator('canvas')).toHaveCount(0);
     });
+
+    test('going to Music and back moves neither the sidebar nor the player', async ({ page }) => {
+      await openWorkspace(page, '/');
+      const before = [await boxOf(page, '[data-slot="navigation-sidebar"]'), await boxOf(page, '[data-slot="music-player"]')];
+      await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).click();
+      await waitForWorkspace(page, '/music');
+      expect([await boxOf(page, '[data-slot="music-sidebar"]'), await boxOf(page, '[data-slot="music-player"]')]).toEqual(before);
+    });
   });
 }
 
+test('one cover behind the whole app: grey until something plays; other pages, sign-in included, keep it', async ({ page }) => {
+  const cover = () =>
+    page.locator('[data-slot="app-backdrop"]').evaluate((element) => [...element.querySelectorAll('img')].filter((image) => getComputedStyle(image).opacity === '1').map((image) => image.src));
+  await openWorkspace(page, '/');
+  expect(await cover()).toEqual([]);
+  await startMusic(page, '/');
+  await expect.poll(cover).toHaveLength(1);
+  const [shown] = await cover();
+  await page.locator('[data-slot="app-backdrop"]').evaluate((element) => element.setAttribute('data-same', ''));
+  await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
+  await waitForWorkspace(page, '/chat');
+  expect(await cover()).toEqual([shown]);
+  await page.getByRole('link', { name: /Увійти/ }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Вхід' })).toBeVisible();
+  expect(await cover()).toEqual([shown]);
+  await expect(page.locator('[data-slot="app-backdrop"][data-same]')).toHaveCount(1);
+});
+
 test.describe('Feed and module pages', () => {
   test('/chat and /music replace Home in the main area; Chat draft and Music session survive; Home returns', async ({ page }) => {
-    await openWorkspace(page, '/');
+    await startMusic(page, '/');
     const feedBox = await boxOf(page, '[data-slot="feed"]');
-    await dock(page).getByRole('button', { name: 'Відтворити' }).click();
     await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
     await waitForWorkspace(page, '/chat');
     await stage(page).getByRole('button', { name: /Олексій Коваль/ }).click();

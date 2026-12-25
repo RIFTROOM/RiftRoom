@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MusicMiniPlayer, NowPlaying, PlayerBar, PlayerScrubber, type MusicTrackItem, type MusicWidgetLabels, type PlayerBarProps, type PlayerLabels } from '../index';
+import { PlayerBar, PlayerScrubber, TrackCover, type MusicTrackItem, type PlayerBarProps, type PlayerLabels } from '../index';
 
-const base = {
+const playerLabels: PlayerLabels = {
   nothingPlaying: 'Нічого не грає',
   play: 'Відтворити',
   pause: 'Пауза',
@@ -13,10 +13,16 @@ const base = {
   shuffle: 'Випадковий порядок',
   repeat: 'Повтор',
   position: 'Позиція відтворення',
-  positionValue: (position: string, duration: string) => `${position} з ${duration}`,
+  positionValue: (position, duration) => `${position} з ${duration}`,
+  player: 'Плеєр',
+  volume: 'Гучність',
+  mute: 'Вимкнути звук',
+  unmute: 'Увімкнути звук',
+  lyrics: 'Текст',
+  queue: 'Черга',
+  sound: 'Звучання',
+  expand: 'Зараз грає',
 };
-const labels: MusicWidgetLabels = { ...base, title: 'Музика', expand: 'Відкрити музику', collapse: 'Згорнути музику', nowPlaying: 'Зараз грає', nothingPlayingHint: 'Оберіть трек', upNext: 'Далі в черзі' };
-const playerLabels: PlayerLabels = { ...base, player: 'Плеєр', volume: 'Гучність', mute: 'Вимкнути звук', unmute: 'Увімкнути звук', lyrics: 'Текст', queue: 'Черга', sound: 'Звучання', expand: 'Зараз грає' };
 const track: MusicTrackItem = { id: 't1', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21', attribution: 'Synth, CC BY 4.0' };
 
 const bar = (change: Partial<PlayerBarProps> = {}) => {
@@ -71,44 +77,14 @@ describe('PlayerBar', () => {
   });
 });
 
-describe('NowPlaying — compact, in the context panel', () => {
-  it('heading, track, like, play / pause, read-only progress and a way to the Music page — no queue, no transport row', async () => {
-    const user = userEvent.setup();
-    const onPlayPause = vi.fn();
-    const onOpen = vi.fn();
-    render(<NowPlaying labels={labels} track={track} progress={44} positionLabel="2:48" onPlayPause={onPlayPause} onToggleLike={vi.fn()} onOpen={onOpen} />);
-    const region = screen.getByRole('region', { name: 'Зараз грає' });
-    expect(within(region).getByText('Midnight Echo')).toBeTruthy();
-    const progress = within(region).getByRole('progressbar', { name: 'Позиція відтворення' });
-    expect((progress as HTMLProgressElement).value).toBe(44);
-    expect(progress.getAttribute('aria-valuetext')).toBe('2:48 з 6:21');
-    await user.click(within(region).getByRole('button', { name: 'Відтворити' }));
-    expect(onPlayPause).toHaveBeenCalledOnce();
-    await user.click(within(region).getByRole('button', { name: 'Відкрити музику' }));
-    expect(onOpen).toHaveBeenCalledOnce();
-    expect(within(region).getAllByRole('button').map((control) => control.getAttribute('aria-label'))).toEqual(['Відкрити музику', 'Додати до улюблених', 'Відтворити']);
-    expect(within(region).queryByRole('list')).toBeNull();
-  });
-
-  it('nothing playing: the hint, play disabled, no progress', () => {
-    render(<NowPlaying labels={labels} track={null} onPlayPause={vi.fn()} />);
-    expect(screen.getByText('Оберіть трек')).toBeTruthy();
-    expect(button('Відтворити').disabled).toBe(true);
-    expect(screen.queryByRole('progressbar')).toBeNull();
-  });
-});
-
-describe('every view of the player', () => {
+describe('what the player shows', () => {
   it('says why there is no sound', () => {
-    const notice = 'Натисніть «Відтворити».';
-    bar({ notice });
-    render(<NowPlaying labels={labels} track={track} notice={notice} />);
-    render(<MusicMiniPlayer label="Міні-плеєр" labels={labels} track={track} notice={notice} />);
-    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([notice, notice, notice]);
+    bar({ notice: 'Натисніть «Відтворити».' });
+    expect(screen.getByRole('alert').textContent).toBe('Натисніть «Відтворити».');
   });
 
   it('a cover that does not load leaves the drawn one', () => {
-    const { container } = render(<NowPlaying labels={labels} track={{ ...track, coverUrl: '/broken.webp' }} />);
+    const { container } = render(<TrackCover track={{ id: 't1', coverUrl: '/broken.webp' }} />);
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toBeNull();
   });

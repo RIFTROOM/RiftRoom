@@ -27,21 +27,21 @@ export const dockableRouteCopy: Readonly<Record<string, { title: string }>> = {
 // of requests, and once loaded they render without suspending (see preloadable).
 const chat = preloadable(loadChatSurface, (m) => m.ChatSurface);
 const music = preloadable(loadMusicSurfaces, (m) => m.MusicSurface);
-const musicMini = preloadable(loadMusicSurfaces, (m) => m.MusicMini);
+const musicPlayer = preloadable(loadMusicSurfaces, (m) => m.MusicPlayer);
 const feed = preloadable(loadFeedSurface, (m) => m.FeedSurface);
 const friends = preloadable(loadFriendsActivity, (m) => m.FriendsActivitySurface);
 
 /** Starts loading every surface; the Workspace route awaits it alongside its own view. */
-export const preloadDockableSurfaces = () => Promise.all([chat.preload(), music.preload(), musicMini.preload(), feed.preload(), friends.preload()]);
+export const preloadDockableSurfaces = () => Promise.all([chat.preload(), music.preload(), musicPlayer.preload(), feed.preload(), friends.preload()]);
 
 const ChatSurface = chat.Component;
 const MusicSurface = music.Component;
-const MusicMini = musicMini.Component;
+const MusicPlayer = musicPlayer.Component;
 
 /** Home — the social Feed (D-15 app shell): what the main area shows when no module is in it. */
 export const workspaceHome = feed.Component;
 
-/** Friends Activity — the context panel's own section, under Now Playing (D-15). */
+/** Friends Activity — the context panel (D-15). */
 export const workspacePanel = friends.Component;
 
 // Order = order in the navigation (D-15: Music before Chat). The Dock order of the layout model
@@ -51,20 +51,18 @@ export const dockableSurfaces: readonly DockableSurface[] = [
     id: 'music',
     label: 'Музика',
     icon: Music,
-    dockSize: 'natural',
     Surface: MusicSurface,
-    Mini: MusicMini,
-    // Now Playing lives in the context panel while Music is not the open page.
-    inContextPanel: true,
-    // Its page is a frame of its own: floating widgets over the cover (DESIGN D-17).
+    // The player stays at the bottom of every other page.
+    Docked: MusicPlayer,
+    // Its page is a frame of its own, with its own sections in the sidebar (DESIGN D-17).
     ownsPage: true,
-    announcements: { opened: 'Музику відкрито', returned: 'Музику згорнуто в панель «Зараз грає»' },
+    announcements: { opened: 'Музику відкрито', returned: 'Музику згорнуто в плеєр' },
   },
   {
     id: 'chat',
     label: 'Чат',
     icon: MessageCircle,
-    dockSize: 'flexible',
+
     Surface: ChatSurface,
     // A section of its own: Home is not taken by a messenger (D-15).
     announcements: { opened: 'Чат відкрито', returned: 'Чат закрито' },

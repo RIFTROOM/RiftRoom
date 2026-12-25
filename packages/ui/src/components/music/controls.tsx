@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils';
 import { Slider } from '../../primitives/slider';
 
 /** The one focus indicator of the Music page: visible on any cover. */
-export const musicFocus = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-music-focus';
+export const musicFocus = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glass-focus';
 
 const press = 'transition-[color,background-color,scale,opacity] duration-160 active:scale-97 disabled:pointer-events-none disabled:opacity-40';
 
@@ -23,8 +23,8 @@ export function MusicIconButton({ label, pressed, className, children, ...props 
       title={label}
       aria-pressed={pressed}
       className={cn(
-        'relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-music-dim pointer-coarse:before:absolute pointer-coarse:before:-inset-1 [&_svg]:size-[21px]',
-        'hover:bg-music-soft hover:text-primary aria-pressed:bg-music-active aria-pressed:text-primary',
+        'relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-glass-dim pointer-coarse:before:absolute pointer-coarse:before:-inset-1 [&_svg]:size-[21px]',
+        'hover:bg-glass-soft hover:text-primary aria-pressed:bg-glass-active aria-pressed:text-primary',
         press,
         musicFocus,
         className,
@@ -41,8 +41,8 @@ export const musicPill = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-music-ink hover:bg-music-primary-hover',
-        chip: 'border border-music-line bg-music-control text-music-foreground hover:bg-music-soft aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-music-ink @max-music-phone/music:px-3.5',
+        primary: 'bg-primary text-glass-ink hover:bg-glass-primary-hover',
+        chip: 'border border-glass-line bg-glass-control text-glass-foreground hover:bg-glass-soft aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-glass-ink @max-app-phone/app:px-3.5',
       },
     },
     defaultVariants: { variant: 'chip' },
@@ -80,9 +80,9 @@ export function MusicSlider({ className, ...props }: ComponentProps<typeof Slide
     <Slider
       className={cn(
         'h-4 min-w-0 cursor-pointer',
-        '[&_[data-slot=slider-track]]:h-1! [&_[data-slot=slider-track]]:bg-music-track [&_[data-slot=slider-range]]:bg-primary',
+        '[&_[data-slot=slider-track]]:h-1! [&_[data-slot=slider-track]]:bg-glass-track [&_[data-slot=slider-range]]:bg-primary',
         '[&_[data-slot=slider-thumb]]:relative [&_[data-slot=slider-thumb]]:size-[11px] [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-primary [&_[data-slot=slider-thumb]]:after:absolute [&_[data-slot=slider-thumb]]:after:-inset-2',
-        '[&_[data-slot=slider-thumb]]:focus-visible:ring-0 [&_[data-slot=slider-thumb]]:focus-visible:ring-offset-0 [&_[data-slot=slider-thumb]]:focus-visible:outline-2 [&_[data-slot=slider-thumb]]:focus-visible:outline-offset-2 [&_[data-slot=slider-thumb]]:focus-visible:outline-music-focus',
+        '[&_[data-slot=slider-thumb]]:focus-visible:ring-0 [&_[data-slot=slider-thumb]]:focus-visible:ring-offset-0 [&_[data-slot=slider-thumb]]:focus-visible:outline-2 [&_[data-slot=slider-thumb]]:focus-visible:outline-offset-2 [&_[data-slot=slider-thumb]]:focus-visible:outline-glass-focus',
         className,
       )}
       {...props}
@@ -93,16 +93,16 @@ export function MusicSlider({ className, ...props }: ComponentProps<typeof Slide
 /** Heading of a view with its actions; `actions` go to the right. */
 export function MusicViewHeader({ id, title, actions }: { id?: string; title: string; actions?: ReactNode }) {
   return (
-    <div className="mt-3.5 mb-6 flex min-w-0 items-center justify-between gap-3 @max-music-phone/music:mt-3 @max-music-phone/music:mb-5">
+    <div className="mt-3.5 mb-6 flex min-w-0 items-center justify-between gap-3 @max-app-phone/app:mt-3 @max-app-phone/app:mb-5">
       <h3
         id={id}
         tabIndex={-1}
         data-slot="music-view-title"
-        className="min-w-0 text-[34px] leading-[1.12] font-bold tracking-[-0.04em] [overflow-wrap:anywhere] outline-none @max-music-phone/music:text-[28px]"
+        className="min-w-0 text-[34px] leading-[1.12] font-bold tracking-[-0.04em] [overflow-wrap:anywhere] outline-none @max-app-phone/app:text-[28px]"
       >
         {title}
       </h3>
-      {actions && <div className="flex shrink-0 items-center gap-3 @max-music-phone/music:gap-1.5">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-3 @max-app-phone/app:gap-1.5">{actions}</div>}
     </div>
   );
 }

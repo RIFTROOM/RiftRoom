@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, openWorkspace, player, stage, visiblePlaybackControls, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, openWorkspace, player, stage, startMusic, visiblePlaybackControls, waitForWorkspace } from './helpers';
 
 // The Music page on phones: touch, one thumb, a notch. The sections are tabs under the player (DESIGN D-17).
 
@@ -15,7 +15,7 @@ for (const viewport of [
     test.use({ viewport });
 
     test('tabs, the player above them, the whole track, "more" — no overflow, axe clean', async ({ page }) => {
-      await openWorkspace(page, '/music');
+      await startMusic(page, '/music');
       const bar = (await player(page).boundingBox())!;
       const row = (await tabs(page).boundingBox())!;
       expect(bar.x).toBe(10);
@@ -38,27 +38,27 @@ for (const viewport of [
       await stage(page).getByRole('button', { name: 'Повтор треку' }).tap();
       await expect(stage(page).getByRole('button', { name: 'Повтор треку' })).toHaveAttribute('aria-pressed', 'true');
       await stage(page).getByRole('link', { name: 'Текст' }).tap();
+      await stage(page).getByRole('region', { name: 'Текст треку' }).getByRole('button').nth(2).tap();
       await expect(stage(page).getByRole('region', { name: 'Текст треку' }).locator('[aria-current="true"]')).toBeInViewport();
       expect(await noOverflow(page)).toBe(true);
       expect(await axeViolations(page)).toEqual([]);
 
       await tabs(page).getByRole('button', { name: 'Ще' }).tap();
       const more = page.getByRole('dialog', { name: 'Музика' });
-      await more.getByRole('link', { name: 'Пізній вечір' }).tap();
+      await more.getByRole('link', { name: 'Улюблені' }).tap();
       await expect(more).toHaveCount(0);
-      await expect(stage(page).getByRole('heading', { level: 3, name: 'Пізній вечір' })).toBeVisible();
+      await expect(stage(page).getByRole('heading', { level: 3, name: 'Улюблені' })).toBeVisible();
     });
   });
 }
 
-test('the way out to Home and the Chat stays at hand; the mini player goes on with the same track', async ({ page }) => {
-  await openWorkspace(page, '/music');
-  await player(page).getByRole('button', { name: 'Відтворити' }).tap();
+test('the way out to Home and the Chat stays at hand; the player goes on with the same track', async ({ page }) => {
+  await startMusic(page, '/music');
   const navigation = page.getByRole('navigation', { name: 'Основна навігація' });
   await expect(navigation.getByRole('link').filter({ visible: true })).toHaveCount(2);
   await navigation.getByRole('link', { name: 'Чат' }).tap();
   await waitForWorkspace(page, '/chat');
-  await expect(page.getByRole('region', { name: 'Міні-плеєр' }).getByRole('button', { name: 'Пауза' })).toBeVisible();
+  await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 });
 
 test('typing in the search: the player and the tabs make room for the keyboard', async ({ page }) => {

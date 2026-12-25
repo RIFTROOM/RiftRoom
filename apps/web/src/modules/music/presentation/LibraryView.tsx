@@ -73,7 +73,7 @@ function ShelfView({ view }: { view: keyof typeof SHELF_OF }) {
     <>
       <MusicViewHeader title={viewTitles[view]} actions={shelf.tracks.length > 0 && <PlayAll onPress={() => useCases.playAll(shelf.tracks.map(({ id }) => id))} />} />
       {view === 'library' && (
-        <div className="mb-5 flex flex-wrap gap-2.5 @max-music-phone/music:gap-[7px]">
+        <div className="mb-5 flex flex-wrap gap-2.5 @max-app-phone/app:gap-[7px]">
           {(['liked', 'recent'] as const).map((other) => (
             <MusicViewLink key={other} view={other} links={links} className={musicPill()}>
               {viewTitles[other]}
