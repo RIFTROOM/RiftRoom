@@ -12,6 +12,8 @@
 
 > **D-15, redesign 3/3:** Music у головній області — сторінка `MusicPage`, у контекстній панелі — компактний `NowPlaying`, на телефоні — `MusicMiniPlayer`; усі три читають одну playback session; ports, domain, application і `FakePlaybackEngine` не змінено — [CHAT_MUSIC_PAGES.md](CHAT_MUSIC_PAGES.md).
 
+> **2026-12-25 (D-17):** `FakePlaybackEngine` і `now-playing` модуля видалено: демо йде тим самим `PlaybackEngine` із беззвучним драйвером. Опис нижче — історія модуля до редизайну — [MUSIC_REDESIGN.md](MUSIC_REDESIGN.md).
+
 ## 1. Що змінилося
 
 Тимчасова реалізація Music з `app/` перенесена в модуль за шаблоном Chat (PR D1).
