@@ -5,7 +5,7 @@ import { AppBrand, cn, glassWidget } from '@riftroom/ui';
 export function StatusScreen({ title, description, actions }: { title: string; description: ReactNode; actions?: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-content-center px-2.5 py-10 text-center">
-      <div className={cn(glassWidget, 'grid justify-items-center gap-6 bg-glass-widget-strong p-8')}>
+      <div className={cn(glassWidget, 'motion-zoom grid justify-items-center gap-6 bg-glass-widget-strong p-8')}>
         <div aria-hidden="true">
           <AppBrand name="RiftRoom" />
         </div>

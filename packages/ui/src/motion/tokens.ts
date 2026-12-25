@@ -4,6 +4,7 @@ export const durations = {
   fast: 0.12,
   base: 0.2,
   layout: 0.32,
+  page: 0.38,
 } as const;
 
 export const easings = {

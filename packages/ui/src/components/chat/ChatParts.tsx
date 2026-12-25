@@ -98,7 +98,7 @@ export function ConversationList({
   return (
     <ScrollArea className={cn('-mx-2 min-h-0 flex-1', fade && 'mask-b-from-90%')}>
       {/* relative: keeps the sr-only unread counts inside the scroll viewport (see ChatPage). */}
-      <ul aria-label={labels.conversations} className="relative flex flex-col gap-0.5 px-2">
+      <ul aria-label={labels.conversations} className="motion-cascade relative flex [--motion-after:90ms] flex-col gap-0.5 px-2">
         {conversations.map((conversation) => {
           const active = conversation.id === activeId;
           const unread = conversation.unreadCount ?? 0;

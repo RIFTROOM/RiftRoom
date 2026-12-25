@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Ellipsis, EyeOff, Headphones, Heart, Link2, MessageCircle, Music, Play, Share2, Sparkles, Trash2, TriangleAlert, Users } from 'lucide-react';
+import { Ellipsis, EyeOff, Headphones, Link2, MessageCircle, Music, Play, Share2, Sparkles, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback } from '../../primitives/avatar';
 import { Button } from '../../primitives/button';
@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { ScrollArea } from '../../primitives/scroll-area';
 import { TrackCover } from '../music/TrackCover';
 import { glassPanel, pageTitle } from '../shell/glass';
+import { LikeHeart } from '../shell/icons';
 
 /** Presentation DTOs (not transport contracts): everything is already formatted for display. */
 export type FeedAttachmentItem =
@@ -294,7 +295,7 @@ function PostCard({ post, index, total, labels, focus, onFocused, onToggleLike, 
 
   const action = 'gap-1.5 px-2 text-muted-foreground hover:text-foreground aria-pressed:text-foreground';
   return (
-    <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-local={post.local ? '' : undefined} className={cn(glassPanel, 'flex flex-col gap-4 p-5 @max-app-phone/app:p-4')}>
+    <article aria-labelledby={titleId} aria-posinset={index + 1} aria-setsize={total} data-slot="feed-post" data-local={post.local ? '' : undefined} className={cn(glassPanel, 'flex flex-col gap-4 p-5 transition-colors duration-200 hover:border-white/22 @max-app-phone/app:p-4')}>
       <div className="flex items-center gap-3">
         <Avatar className="size-11">
           <AvatarFallback className="bg-surface-3 text-meta text-foreground">{post.initials}</AvatarFallback>
@@ -322,7 +323,7 @@ function PostCard({ post, index, total, labels, focus, onFocused, onToggleLike, 
           onClick={onToggleLike && (() => onToggleLike(post.id))}
           className={action}
         >
-          <Heart aria-hidden="true" strokeWidth={1.5} fill={post.liked ? 'currentColor' : 'none'} />
+          <LikeHeart liked={post.liked} strokeWidth={1.5} />
           <span className="tabular-nums">{post.likeCount}</span>
         </Button>
         {/* Not wired to a backend yet: disabled and named so — no illusion of a saved comment or share. */}
@@ -372,7 +373,7 @@ export function FeedWidget({ labels, posts, status = 'ready', onRetry, onToggleL
     <section aria-labelledby={titleId} data-slot="feed" className={cn('flex h-full min-h-0 w-full min-w-0 flex-col', className)}>
       {/* The posts fade out above the player instead of being cut off; the scrollbar is beside them, in the gutter. */}
       <ScrollArea className="-mr-3.5 min-h-0 flex-1 mask-b-from-[calc(100%-28px)]">
-        <div className="mx-auto flex w-full max-w-[calc(52rem+0.875rem)] pr-3.5 flex-col gap-3.5 pt-1 pb-6">
+        <div className="motion-cascade mx-auto flex w-full max-w-[calc(52rem+0.875rem)] flex-col gap-3.5 pt-1 pr-3.5 pb-6">
           <div data-slot="page-header" className="mb-2.5 flex flex-col gap-1.5">
             <h2 id={titleId} className={cn(pageTitle, 'outline-none')}>
               {labels.title}
@@ -394,7 +395,7 @@ export function FeedWidget({ labels, posts, status = 'ready', onRetry, onToggleL
           )}
           {status === 'ready' && posts.length === 0 && <p className="py-10 text-center text-body text-muted-foreground">{labels.empty}</p>}
           {posts.length > 0 && (
-            <div ref={feedRef} tabIndex={-1} role="feed" aria-label={labels.posts} aria-busy={status === 'loading' || undefined} className="flex flex-col gap-3.5 rounded-(--glass-radius) outline-none">
+            <div ref={feedRef} tabIndex={-1} role="feed" aria-label={labels.posts} aria-busy={status === 'loading' || undefined} data-motion="nested" className="motion-cascade [--motion-after:100ms] flex flex-col gap-3.5 rounded-(--glass-radius) outline-none">
               {posts.map((post, index) => (
                 <PostCard
                   key={post.id}

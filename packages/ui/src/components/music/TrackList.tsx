@@ -1,6 +1,8 @@
-import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { AudioLines, ArrowDown, ArrowUp, Ellipsis, Heart, Pause, Play, X } from 'lucide-react';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Ellipsis, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { durations, easings } from '../../motion/tokens';
+import { LikeHeart, PlayingBars, PlayPause } from '../shell/icons';
 import { musicFocus, MusicIconButton, MusicPill } from './controls';
 import { TrackCover, type MusicTrackItem } from './TrackCover';
 
@@ -61,7 +63,7 @@ const TrackRow = memo(function TrackRow({ track, number, state, canMoveUp = fals
       )}
     >
       <span aria-hidden="true" className="w-[22px] shrink-0 text-sm text-[#b4b8c2] tabular-nums @max-app-phone/app:hidden">
-        {playing ? <AudioLines strokeWidth={2.4} className="size-[21px] text-primary" /> : number}
+        {playing ? <PlayingBars /> : number}
       </span>
       <button type="button" aria-current={state === 'idle' ? undefined : 'true'} onClick={() => onPlay(track.id)} className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] text-left', musicFocus)}>
         <TrackCover track={track} className="size-12 rounded-[9px] @max-app-phone/app:size-[43px]" />
@@ -75,7 +77,7 @@ const TrackRow = memo(function TrackRow({ track, number, state, canMoveUp = fals
       <span className="w-[24%] shrink-0 truncate text-sm text-glass-dim @max-app-phone/app:hidden">{track.genre}</span>
       {onLike && (
         <MusicIconButton label={labels.likeTrack(track.title)} pressed={track.liked} onClick={() => onLike(trackId)}>
-          <Heart aria-hidden="true" strokeWidth={1.8} fill={track.liked ? 'currentColor' : 'none'} />
+          <LikeHeart liked={track.liked} />
         </MusicIconButton>
       )}
       <span className="w-[45px] shrink-0 text-[13px] text-[#c5c6ce] tabular-nums @max-app-phone/app:w-[35px]">{track.durationLabel}</span>
@@ -117,7 +119,7 @@ const stateOf = (id: string, current: CurrentTrack | null) => (current?.id !== i
 /** Rows of tracks: a press on a row plays it (or pauses, when it plays now). */
 export function TrackList({ label, labelledBy, tracks, current, labels, ...actions }: TrackListProps) {
   return (
-    <ol aria-label={label} aria-labelledby={labelledBy}>
+    <ol aria-label={label} aria-labelledby={labelledBy} data-motion="nested" className="motion-cascade [--motion-after:70ms]">
       {tracks.map((track, index) => (
         <TrackRow key={track.id} track={track} number={index + 1} state={stateOf(track.id, current)} labels={labels} {...actions} />
       ))}
@@ -130,6 +132,22 @@ export function QueueList({ label, tracks, current, labels, onMove, onRemove, ..
   const list = useRef<HTMLOListElement>(null);
   const touched = useRef<{ id: string; action: 'up' | 'down' | 'remove' } | null>(null);
   const position = tracks.findIndex(({ id }) => id === current?.id);
+  const [entered, setEntered] = useState(false);
+  const order = useRef<readonly string[]>([]);
+
+  // A row that has been moved slides to its new place, and the ones that made room for it slide too.
+  useLayoutEffect(() => {
+    const before = order.current;
+    order.current = tracks.map(({ id }) => id);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true) return;
+    const rows = [...(list.current?.children ?? [])].filter((row) => row instanceof HTMLElement);
+    for (const [index, row] of rows.entries()) {
+      // Where it was: the place of the row that is there now (a row far from the screen has no height of its own yet).
+      const from = rows[before.indexOf(row.dataset['entry']!)];
+      if (!from || from === row || row.getBoundingClientRect().top > window.innerHeight) continue;
+      row.animate({ translate: [`0 ${from.offsetTop - rows[index]!.offsetTop}px`, '0 0'] }, { duration: durations.layout * 1000, easing: `cubic-bezier(${easings.out.join(', ')})` });
+    }
+  }, [tracks]);
 
   // The browser drops the focus of a row that is re-inserted or gone: it goes back to the same control.
   useLayoutEffect(() => {
@@ -142,7 +160,14 @@ export function QueueList({ label, tracks, current, labels, onMove, onRemove, ..
   });
 
   return (
-    <ol ref={list} aria-label={label}>
+    <ol
+      ref={list}
+      aria-label={label}
+      data-motion="nested"
+      // Once: a row put elsewhere in the list would come in again.
+      onAnimationEnd={({ target, currentTarget }) => target === currentTarget.children[Math.min(currentTarget.children.length, 10) - 1] && setEntered(true)}
+      className={cn(!entered && 'motion-cascade [--motion-after:70ms]')}
+    >
       {tracks.map((track, index) => (
         <TrackRow
           key={track.id}
@@ -197,7 +222,7 @@ export function TrackGrid({ labelledBy, tracks, current, labels, onPlay }: Track
     <ul
       aria-labelledby={labelledBy}
       className={cn(
-        'grid grid-cols-5 gap-[clamp(14px,1.65cqw,28px)]',
+        'motion-cascade grid [--motion-after:90ms] grid-cols-5 gap-[clamp(14px,1.65cqw,28px)]',
         '@max-app-phone/app:-mx-(--app-gutter) @max-app-phone/app:flex @max-app-phone/app:snap-x @max-app-phone/app:snap-mandatory @max-app-phone/app:scroll-pl-(--app-gutter) @max-app-phone/app:overflow-x-auto @max-app-phone/app:px-(--app-gutter) @max-app-phone/app:py-1 @max-app-phone/app:[scrollbar-width:none]',
       )}
     >
@@ -215,7 +240,7 @@ export function TrackGrid({ labelledBy, tracks, current, labels, onPlay }: Track
                     playing ? 'opacity-100' : 'opacity-0',
                   )}
                 >
-                  {playing ? <Pause fill="currentColor" strokeWidth={0} /> : <Play fill="currentColor" strokeWidth={0} />}
+                  <PlayPause isPlaying={playing} />
                 </span>
               </span>
               <span className="sr-only">{playing ? labels.pause : labels.play}:</span>{' '}

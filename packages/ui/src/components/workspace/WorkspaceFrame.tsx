@@ -34,7 +34,7 @@ export function WorkspaceFrame({ header, navigation, dock, stage, player, classN
   return (
     <div
       data-slot="workspace-frame"
-      className={cn('@container/app relative h-dvh w-full overflow-hidden pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-foreground', className)}
+      className={cn('@container/app relative h-dvh w-full overflow-clip pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-foreground', className)}
     >
       <div data-app-frame="" data-dock={hasDock ? 'true' : 'false'} className="group/app relative isolate h-full">
         {navigation}
@@ -49,7 +49,7 @@ export function WorkspaceFrame({ header, navigation, dock, stage, player, classN
           <div className="min-h-0 flex-1">{stage}</div>
         </div>
         {hasDock && (
-          <div className={cn(glassWidget, 'absolute top-(--app-edge) right-(--app-edge) bottom-(--app-dock) hidden w-(--app-panel) overflow-hidden @app-tight/app:flex')}>{dock}</div>
+          <div className={cn(glassWidget, 'motion-aside absolute top-(--app-edge) right-(--app-edge) bottom-(--app-dock) hidden w-(--app-panel) overflow-hidden @app-tight/app:flex')}>{dock}</div>
         )}
         {player}
       </div>

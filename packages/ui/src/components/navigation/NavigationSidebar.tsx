@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '../../primitives/avatar';
 import { Button } from '../../primitives/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../primitives/tooltip';
+import { ActivePlate } from '../shell/ActivePlate';
 import { glassWidget } from '../shell/glass';
 
 export interface NavigationItem {
@@ -68,9 +69,9 @@ export interface NavigationSidebarProps {
 //   45–60.625rem compact rail: icon only, label as tooltip;
 //   < 45rem      phone tabs: icon + caption.
 const itemClass =
-  'relative h-11 w-full justify-start gap-[13px] rounded-[11px] px-[13px] text-[15px] font-normal text-[#cdcdd3] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-glass-active aria-[current=page]:text-primary disabled:text-subtle-foreground disabled:opacity-100 [&_svg:not([class*=size-])]:size-[21px] ' +
+  'relative h-11 w-full justify-start gap-[13px] rounded-[11px] px-[13px] text-[15px] font-normal text-[#cdcdd3] transition-colors duration-160 hover:bg-glass-soft hover:text-primary aria-[current=page]:bg-transparent aria-[current=page]:text-primary disabled:text-subtle-foreground disabled:opacity-100 [&_svg:not([class*=size-])]:size-[21px] ' +
   '@max-app-tight/app:text-sm @max-app-rail/app:justify-center @max-app-rail/app:gap-0 @max-app-rail/app:px-0 ' +
-  '@max-app-phone/app:h-full @max-app-phone/app:min-w-16 @max-app-phone/app:flex-col @max-app-phone/app:gap-[3px] @max-app-phone/app:rounded-xl @max-app-phone/app:text-xs @max-app-phone/app:hover:bg-transparent @max-app-phone/app:aria-[current=page]:bg-transparent';
+  '@max-app-phone/app:h-full @max-app-phone/app:min-w-16 @max-app-phone/app:flex-col @max-app-phone/app:gap-[3px] @max-app-phone/app:rounded-xl @max-app-phone/app:text-xs @max-app-phone/app:hover:bg-transparent';
 
 function ItemContent({ item }: { item: NavigationItem }) {
   const Icon = item.icon;
@@ -253,11 +254,14 @@ export function NavigationSidebar({
         )}
       >
         {brand && <div className="my-3 flex h-[50px] shrink-0 items-center px-3.5 @max-app-rail/app:justify-center @max-app-rail/app:px-0 @max-app-phone/app:hidden">{brand}</div>}
-        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-[3px] overflow-y-auto px-1 py-0.5 [scrollbar-width:none] @max-app-phone/app:h-full @max-app-phone/app:flex-row @max-app-phone/app:justify-evenly @max-app-phone/app:overflow-visible @max-app-phone/app:py-0">
-          {items.map((item) => (
-            <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
-          ))}
-        </ul>
+        <div className="relative -mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-0.5 [scrollbar-width:none] @max-app-phone/app:h-full @max-app-phone/app:overflow-visible @max-app-phone/app:py-1.5">
+          <ActivePlate />
+          <ul className="motion-cascade flex flex-col gap-[3px] [--motion-step:24ms] @max-app-phone/app:h-full @max-app-phone/app:flex-row @max-app-phone/app:justify-evenly">
+            {items.map((item) => (
+              <NavItem key={item.id} item={item} active={item.id === activeId} onNavigate={onNavigate} renderLink={renderLink} tooltipContainer={navElement} />
+            ))}
+          </ul>
+        </div>
         {footerItems.length > 0 && (
           <ul className="mt-auto flex flex-col gap-[3px] @max-app-phone/app:hidden">
             {footerItems.map((item) => (

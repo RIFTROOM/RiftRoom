@@ -8,7 +8,7 @@ export function NowPlayingView({ track, note, text, children }: { track: MusicTr
   return (
     <div className="flex min-h-[calc(100dvh-var(--app-dock)-140px)] flex-col items-center justify-center gap-4 text-center @max-app-phone/app:gap-[13px]">
       {note && <p className="text-sm text-glass-dim">{note}</p>}
-      {text ?? <TrackCover track={track} eager className="aspect-square w-[min(55vh,77cqw,540px)] rounded-[20px] shadow-[0_25px_80px_#0006] @max-app-phone/app:w-[min(40vh,78cqw)]" />}
+      {text ?? <TrackCover key={track.id} track={track} eager className="motion-zoom aspect-square w-[min(55vh,77cqw,540px)] rounded-[20px] shadow-[0_25px_80px_#0006] @max-app-phone/app:w-[min(40vh,78cqw)]" />}
       {/* `relative`: over the shadow of the cover. */}
       <div className="relative max-w-full">
         <h4 className="text-2xl leading-[1.12] font-bold tracking-[-0.04em] [overflow-wrap:anywhere] @max-app-phone/app:text-[21px]">{track.title}</h4>

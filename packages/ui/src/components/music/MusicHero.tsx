@@ -1,4 +1,5 @@
-import { Ellipsis, Heart, Pause, Play } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
+import { LikeHeart, PlayPause } from '../shell/icons';
 import { MusicIconButton, MusicPill } from './controls';
 import { TrackCover } from './TrackCover';
 import type { TrackListLabels, TrackRowItem } from './TrackList';
@@ -34,11 +35,11 @@ export function MusicHero({ eyebrow, track, isPlaying, labels, onPlay, onLike, o
         </p>
         <div className="mt-[25px] flex items-center gap-3 @max-app-phone/app:mt-[18px] @max-app-phone/app:gap-2">
           <MusicPill variant="primary" onClick={onPlay} className="h-11 px-[23px] text-[15px] @max-app-phone/app:h-[39px] @max-app-phone/app:px-4">
-            {isPlaying ? <Pause aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />}
+            <PlayPause isPlaying={isPlaying} />
             {isPlaying ? labels.pause : labels.listen}
           </MusicPill>
           <MusicIconButton label={labels.likeTrack(track.title)} pressed={track.liked} onClick={onLike} className={icon}>
-            <Heart aria-hidden="true" strokeWidth={1.8} fill={track.liked ? 'currentColor' : 'none'} />
+            <LikeHeart liked={track.liked} />
           </MusicIconButton>
           <MusicIconButton label={labels.trackActions(track.title)} aria-haspopup="dialog" onClick={onMore} className={icon}>
             <Ellipsis aria-hidden="true" strokeWidth={2.4} />

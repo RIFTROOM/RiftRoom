@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, openWorkspace, player, stage, startMusic, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, openWorkspace, player, settled, stage, startMusic, waitForWorkspace } from './helpers';
 
 // Stage 4.6 — Auth module & demo session UX, end to end on the production build (demo adapter).
 // Nothing here waits for time: every step waits for what the user would see.
@@ -349,6 +349,7 @@ for (const viewport of [
     for (const path of ['/login', '/register']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settled(page);
       expect(await noOverflow(page), path).toBe(true);
       for (const control of await page.locator('main input:not([type="hidden"]), main button').filter({ visible: true }).all()) {
         const box = await control.boundingBox();

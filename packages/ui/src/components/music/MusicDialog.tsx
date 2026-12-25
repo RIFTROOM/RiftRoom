@@ -104,7 +104,7 @@ export function MusicNameForm({ label, submitLabel, initial = '', maxLength, onS
 export function MusicToast({ children }: { children: string | null }) {
   return (
     <output data-slot="music-toast" className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--app-dock)+10px)] z-20 flex justify-center">
-      {children !== null && <span className="w-max max-w-[90%] rounded-3xl bg-[#eeeeee] px-5 py-2.5 text-center text-sm text-[#111111]">{children}</span>}
+      {children !== null && <span key={children} className="motion-rise w-max max-w-[90%] rounded-3xl bg-[#eeeeee] px-5 py-2.5 text-center text-sm text-[#111111]">{children}</span>}
     </output>
   );
 }
