@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionalPrisma } from '../../../../platform/database/transactional-prisma.js';
-import type { LocalAudioEntry, LocalAudioFile, LocalAudioLibrary } from '../../application/ports/local-audio-library.port.js';
+import { COVER_VERSION_LENGTH, type LocalAudioEntry, type LocalAudioFile, type LocalAudioLibrary } from '../../application/ports/local-audio-library.port.js';
 import type { ProviderPage, ProviderTrack, SearchPage } from '../../application/ports/music-provider.port.js';
 import { decodeCursor, encodeCursor, keyOf } from '../../domain/cursor.js';
 import { searchTerms, searchTextOf } from '../../domain/search.js';
 
-const TRACK = { externalId: true, title: true, artists: true, album: true, durationMs: true, attribution: true } as const;
+const TRACK = { externalId: true, title: true, artists: true, album: true, durationMs: true, attribution: true, genre: true, coverKey: true } as const;
+
+type Row = Omit<ProviderTrack, 'coverVersion' | 'hasLyrics'> & { readonly coverKey: string | null };
 
 /** `%` and `_` are wildcards of LIKE, which Prisma's `contains` becomes; a user means the characters. */
 const literal = (term: string) => term.replaceAll(/[\\%_]/g, String.raw`\$&`);
@@ -15,14 +17,17 @@ const literal = (term: string) => term.replaceAll(/[\\%_]/g, String.raw`\$&`);
 export class PrismaLocalAudioLibrary implements LocalAudioLibrary {
   constructor(@Inject(TransactionalPrisma) private readonly prisma: TransactionalPrisma) {}
 
-  async save({ track, rights, importedAt, storageKey, mimeType, byteSize, sha256 }: LocalAudioEntry): Promise<'created' | 'updated'> {
-    const { externalId, title, artists, album, durationMs, attribution } = track;
+  async save({ track, rights, importedAt, storageKey, mimeType, byteSize, sha256, coverKey, lyrics }: LocalAudioEntry): Promise<'created' | 'updated'> {
+    const { externalId, title, artists, album, durationMs, attribution, genre } = track;
     const data = {
       title,
       artists: [...artists],
       album,
       durationMs,
       attribution,
+      genre,
+      coverKey,
+      lyrics,
       searchText: searchTextOf(track),
       storageKey,
       mimeType,
@@ -66,13 +71,24 @@ export class PrismaLocalAudioLibrary implements LocalAudioLibrary {
       select: TRACK,
       take: limit + 1,
     });
-    const tracks = rows.slice(0, limit);
-    const last = rows.length > limit ? tracks.at(-1) : undefined;
-    return { tracks, nextCursor: last ? encodeCursor([last.title, last.externalId]) : null };
+    const page = rows.slice(0, limit);
+    const last = rows.length > limit ? page.at(-1) : undefined;
+    return { tracks: await this.toTracks(page), nextCursor: last ? encodeCursor([last.title, last.externalId]) : null };
   }
 
-  findTracks(externalIds: readonly string[]): Promise<ProviderTrack[]> {
-    return this.prisma.client.localAudioTrack.findMany({ where: { externalId: { in: [...externalIds] }, withdrawnAt: null }, select: TRACK });
+  async findTracks(externalIds: readonly string[]): Promise<ProviderTrack[]> {
+    return this.toTracks(await this.prisma.client.localAudioTrack.findMany({ where: { externalId: { in: [...externalIds] }, withdrawnAt: null }, select: TRACK }));
+  }
+
+  /** Which tracks have a text is asked separately: the texts themselves are not read for a list. */
+  private async toTracks(rows: readonly Row[]): Promise<ProviderTrack[]> {
+    if (rows.length === 0) return [];
+    const texts = await this.prisma.client.localAudioTrack.findMany({
+      where: { externalId: { in: rows.map(({ externalId }) => externalId) }, lyrics: { not: null } },
+      select: { externalId: true },
+    });
+    const withText = new Set(texts.map(({ externalId }) => externalId));
+    return rows.map(({ coverKey, ...track }) => ({ ...track, coverVersion: coverVersionOf(coverKey), hasLyrics: withText.has(track.externalId) }));
   }
 
   findFile(externalId: string): Promise<LocalAudioFile | null> {
@@ -81,4 +97,15 @@ export class PrismaLocalAudioLibrary implements LocalAudioLibrary {
       select: { storageKey: true, mimeType: true, byteSize: true, sha256: true },
     });
   }
+
+  async findCover(externalId: string): Promise<string | null> {
+    return (await this.prisma.client.localAudioTrack.findFirst({ where: { externalId, withdrawnAt: null }, select: { coverKey: true } }))?.coverKey ?? null;
+  }
+
+  async findLyrics(externalId: string): Promise<string | null> {
+    return (await this.prisma.client.localAudioTrack.findFirst({ where: { externalId, withdrawnAt: null }, select: { lyrics: true } }))?.lyrics ?? null;
+  }
 }
+
+/** `covers/ab/<sha256>.jpg` → the start of the hash. */
+const coverVersionOf = (key: string | null): string | null => key?.split('/').at(-1)?.slice(0, COVER_VERSION_LENGTH) ?? null;

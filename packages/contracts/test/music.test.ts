@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MUSIC_PAGE_LIMIT, MUSIC_ROUTES, PlaybackDescriptorSchema, SetLikeRequestSchema, TrackListQuerySchema, TrackSchema } from '../src/index.js';
+import { MUSIC_PAGE_LIMIT, MUSIC_ROUTES, PlaybackDescriptorSchema, SetLikeRequestSchema, TrackListQuerySchema, TrackLyricsSchema, TrackSchema } from '../src/index.js';
 
 const ID = '0196f0a4-6c1e-7cc0-9d55-3a1d2f0b8e11';
-const track = { id: ID, title: 'Дрон', artists: ['Synth'], album: null, durationMs: 90_000, attribution: null, liked: false };
+const track = { id: ID, title: 'Дрон', artists: ['Synth'], album: null, durationMs: 90_000, attribution: null, genre: null, coverUrl: null, hasLyrics: false, liked: false };
 const capabilities = {
   play: true, pause: true, seek: true, positionReadable: true, durationKnown: true, rateAdjustable: true, sync: 'precise', requiresUserAccount: false, backgroundPlayback: true,
 };
@@ -14,6 +14,20 @@ describe('music contracts', () => {
     for (const change of [{ artists: [] }, { title: '' }, { id: 'local-1' }, { durationMs: 0 }, { storageKey: 'audio/ab' }]) {
       expect(TrackSchema.safeParse({ ...track, ...change }).success).toBe(false);
     }
+  });
+
+  it('a cover is a versioned path of this API, never an address elsewhere', () => {
+    expect(TrackSchema.safeParse({ ...track, coverUrl: `${MUSIC_ROUTES.cover(ID)}?v=0123456789abcdef` }).success).toBe(true);
+    for (const coverUrl of [MUSIC_ROUTES.cover(ID), `https://example.com${MUSIC_ROUTES.cover(ID)}?v=0123456789abcdef`, '']) {
+      expect(TrackSchema.safeParse({ ...track, coverUrl }).success).toBe(false);
+    }
+  });
+
+  it('a text has at least one line; a line has a time or null', () => {
+    const lyrics = { trackId: ID, synced: true, lines: [{ startMs: 0, text: 'Перший' }, { startMs: 1500, text: '' }] };
+    expect(TrackLyricsSchema.safeParse(lyrics).success).toBe(true);
+    expect(TrackLyricsSchema.safeParse({ ...lyrics, synced: false, lines: [{ startMs: null, text: 'Перший' }] }).success).toBe(true);
+    for (const lines of [[], [{ startMs: -1, text: 'x' }], [{ text: 'x' }]]) expect(TrackLyricsSchema.safeParse({ ...lyrics, lines }).success).toBe(false);
   });
 
   it('a list query is read from URL strings, with defaults and limits', () => {

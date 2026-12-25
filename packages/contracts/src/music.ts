@@ -20,10 +20,18 @@ export const MUSIC_ROUTES = Object.freeze({
   playback: (trackId: string) => `/api/music/tracks/${trackId}/playback`,
   /** GET / HEAD, HTTP Range → the audio bytes (provider `local-audio`) */
   audio: (trackId: string) => `/api/music/tracks/${trackId}/audio`,
+  /** GET → the cover image; `TrackDto.coverUrl` is this path with the version of the picture */
+  cover: (trackId: string) => `/api/music/tracks/${trackId}/cover`,
+  /** GET → TrackLyrics */
+  lyrics: (trackId: string) => `/api/music/tracks/${trackId}/lyrics`,
   /** GET ?limit=&cursor= → TrackListResponse, newest like first */
   liked: '/api/music/liked',
   /** PUT {liked} → 204 */
   like: (trackId: string) => `/api/music/liked/${trackId}`,
+  /** GET ?limit=&cursor= → TrackListResponse, each track once, last played first */
+  recent: '/api/music/recent',
+  /** PUT {} → 204: the caller has just started this track */
+  played: (trackId: string) => `/api/music/recent/${trackId}`,
 });
 
 export const TrackIdSchema = z.uuid();
@@ -41,6 +49,11 @@ export const TrackSchema = z
     durationMs: z.number().int().positive().nullable(),
     /** The credit line the licence asks to show, if any. */
     attribution: z.string().min(1).nullable(),
+    genre: z.string().min(1).nullable(),
+    /** A same-origin path that checks the session; it changes with the picture. null — the track has no cover. */
+    coverUrl: z.string().regex(/^\/api\/music\/tracks\/[0-9a-f-]{36}\/cover\?v=[0-9a-f]{16}$/).nullable(),
+    /** The track has a text (`MUSIC_ROUTES.lyrics`). */
+    hasLyrics: z.boolean(),
     /** Whether the caller liked it. */
     liked: z.boolean(),
   })
@@ -66,6 +79,17 @@ export const TrackListResponseSchema = z
   .strict();
 
 export const SetLikeRequestSchema = z.object({ liked: z.boolean() }).strict();
+export const TrackPlayedRequestSchema = z.object({}).strict();
+
+/** The text of a track, line by line; an empty line is a pause. */
+export const TrackLyricsSchema = z
+  .object({
+    trackId: TrackIdSchema,
+    /** Every line has a time; otherwise none has. */
+    synced: z.boolean(),
+    lines: z.array(z.object({ startMs: z.number().int().nonnegative().nullable(), text: z.string() }).strict()).min(1),
+  })
+  .strict();
 
 /** What a provider can do — decides the controls and, later, whether a track may enter a room (MUS-6). */
 export const ProviderCapabilitiesSchema = z
@@ -107,6 +131,7 @@ export type ProviderId = z.infer<typeof ProviderIdSchema>;
 export type TrackDto = z.infer<typeof TrackSchema>;
 export type TrackListQuery = z.infer<typeof TrackListQuerySchema>;
 export type TrackListResponse = z.infer<typeof TrackListResponseSchema>;
+export type TrackLyrics = z.infer<typeof TrackLyricsSchema>;
 export type SetLikeRequest = z.infer<typeof SetLikeRequestSchema>;
 export type ProviderCapabilities = z.infer<typeof ProviderCapabilitiesSchema>;
 export type PlaybackDescriptor = z.infer<typeof PlaybackDescriptorSchema>;

@@ -4,8 +4,8 @@ import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { AudioObjectMissingError, type AudioStorage, type AudioStream } from '../../application/ports/audio-storage.port.js';
 
-/** The only keys there are: no separator trick, no `..`, nothing outside `<root>/audio/`. */
-const KEY = /^audio\/[0-9a-f]{2}\/[0-9a-f]{64}\.[a-z0-9]{2,4}$/;
+/** The only keys there are: no separator trick, no `..`, nothing outside `<root>/audio/` and `<root>/covers/`. */
+const KEY = /^(?:audio|covers)\/[0-9a-f]{2}\/[0-9a-f]{64}\.[a-z0-9]{2,4}$/;
 
 /** AudioStorage in a local directory — development and tests (an S3 adapter comes with deployment, Stage 14). */
 export class FileSystemAudioStorage implements AudioStorage {

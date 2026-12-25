@@ -11,6 +11,10 @@ export interface TrackMetadata {
   readonly durationMs: number | null;
   /** The credit line the licence asks to show. */
   readonly attribution: string | null;
+  readonly genre: string | null;
+  /** Changes with the cover picture; null — there is none. */
+  readonly coverVersion: string | null;
+  readonly hasLyrics: boolean;
 }
 
 export interface Track extends TrackMetadata {

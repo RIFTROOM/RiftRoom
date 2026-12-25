@@ -92,6 +92,8 @@ export {
   TrackIdSchema,
   TrackListQuerySchema,
   TrackListResponseSchema,
+  TrackLyricsSchema,
+  TrackPlayedRequestSchema,
   TrackSchema,
 } from './music.js';
 export type {
@@ -102,4 +104,21 @@ export type {
   TrackDto,
   TrackListQuery,
   TrackListResponse,
+  TrackLyrics,
 } from './music.js';
+export {
+  CreatePlaylistRequestSchema,
+  MovePlaylistTrackRequestSchema,
+  PLAYLIST_ROUTES,
+  PLAYLIST_TITLE_MAX_LENGTH,
+  PLAYLIST_TRACK_LIMIT,
+  PLAYLISTS_PER_USER,
+  PlaylistDetailsResponseSchema,
+  PlaylistIdSchema,
+  PlaylistListQuerySchema,
+  PlaylistListResponseSchema,
+  PlaylistSummarySchema,
+  RenamePlaylistRequestSchema,
+  SetPlaylistTrackRequestSchema,
+} from './playlists.js';
+export type { PlaylistDetailsResponse, PlaylistListResponse, PlaylistSummaryDto } from './playlists.js';

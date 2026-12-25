@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
-import { ImportLocalAudio } from '../../application/import-local-audio.service.js';
+import { ImportLocalAudio, type LocalAudioImport } from '../../application/import-local-audio.service.js';
 import { ImportManifestSchema, type ManifestTrack } from './import-manifest.js';
 
 export const USAGE = `Usage:
@@ -11,6 +11,8 @@ export const USAGE = `Usage:
 
 /** Larger than any reasonable song; the file is read into memory. */
 const MAX_FILE_BYTES = 300 * 1024 * 1024;
+/** Far above what the use case accepts: only keeps a wrong path from being read whole. */
+const MAX_SIDE_FILE_BYTES = 20 * 1024 * 1024;
 
 export interface CommandIo {
   out(line: string): void;
@@ -51,8 +53,8 @@ async function runMusicImport(args: readonly string[], importer: ImportLocalAudi
 
   let refused = 0;
   for (const track of tracks) {
-    const bytes = await readAudio(join(directory, track.file));
-    const problems = typeof bytes === 'string' ? [bytes] : await importer.check({ externalId: track.id, rights: rightsOf(track), bytes });
+    const files = await readFiles(directory, track);
+    const problems = Array.isArray(files) ? files : await importer.check({ externalId: track.id, rights: rightsOf(track), ...files });
     if (problems.length === 0) continue;
     refused += 1;
     io.err(`refused: ${track.id}`);
@@ -67,15 +69,16 @@ async function runMusicImport(args: readonly string[], importer: ImportLocalAudi
     return 0;
   }
   for (const track of tracks) {
-    const bytes = await readAudio(join(directory, track.file));
-    if (typeof bytes === 'string') throw new Error(`"${track.id}" changed during the import`);
+    const files = await readFiles(directory, track);
+    if (Array.isArray(files)) throw new Error(`"${track.id}" changed during the import`);
     const { outcome, durationMs, trackId } = await importer.import({
       externalId: track.id,
       title: track.title,
       artists: track.artists,
       album: track.album,
+      genre: track.genre,
       rights: rightsOf(track),
-      bytes,
+      ...files,
     });
     io.out(`${outcome}: ${track.id} → ${trackId} (${(durationMs / 1000).toFixed(1)} s)`);
   }
@@ -99,10 +102,22 @@ async function readManifest(path: string, io: CommandIo): Promise<readonly Manif
   return null;
 }
 
+/** The files of one track, or why they cannot be read. */
+async function readFiles(directory: string, track: ManifestTrack): Promise<Pick<LocalAudioImport, 'bytes' | 'cover' | 'lyrics'> | string[]> {
+  const [bytes, cover, lyrics] = await Promise.all([
+    readOne(join(directory, track.file), 'audio file', MAX_FILE_BYTES),
+    track.cover === null ? null : readOne(join(directory, track.cover), 'cover', MAX_SIDE_FILE_BYTES),
+    track.lyrics === null ? null : readOne(join(directory, track.lyrics), 'text file', MAX_SIDE_FILE_BYTES),
+  ]);
+  const problems = [bytes, cover, lyrics].filter((file) => typeof file === 'string');
+  if (typeof bytes === 'string' || typeof cover === 'string' || typeof lyrics === 'string') return problems;
+  return { bytes, cover, lyrics: lyrics === null ? null : new TextDecoder().decode(lyrics) };
+}
+
 /** The bytes, or why there are none. */
-async function readAudio(path: string): Promise<Uint8Array | string> {
+async function readOne(path: string, what: string, maxBytes: number): Promise<Uint8Array | string> {
   const found = await stat(path).catch(() => null);
-  if (!found?.isFile()) return 'the audio file does not exist';
-  if (found.size > MAX_FILE_BYTES) return 'the audio file is larger than 300 MB';
+  if (!found?.isFile()) return `the ${what} does not exist`;
+  if (found.size > maxBytes) return `the ${what} is larger than ${maxBytes / 1024 / 1024} MB`;
   return readFile(path);
 }

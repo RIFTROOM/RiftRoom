@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../shared/clock.js';
 import { decodeCursor, encodeCursor, InvalidCursorError } from '../domain/cursor.js';
+import { parseLyrics, type Lyrics } from '../domain/lyrics.js';
 import { TrackNotFoundError, type Capabilities, type Track } from '../domain/track.js';
 import { LIKE_REPOSITORY, type LikeRepository } from './ports/like-repository.port.js';
 import type { ResolvedMedia } from './ports/music-provider.port.js';
+import { RECENT_PLAY_REPOSITORY, type RecentPlayRepository } from './ports/recent-play-repository.port.js';
 import { TRACK_REPOSITORY, type TrackRepository } from './ports/track-repository.port.js';
 import { ProviderRegistry } from './provider-registry.js';
 
@@ -25,8 +27,8 @@ export interface ResolvedPlayback {
 }
 
 /**
- * The catalogue, "liked" and resolvePlayback (Stage 8.2). The caller's id comes from the session, never from the
- * request: a user can read and change only their own likes.
+ * The catalogue, "liked", "recently played", texts and resolvePlayback (Stage 8.2). The caller's id comes from the
+ * session, never from the request: a user can read and change only their own likes and plays.
  */
 @Injectable()
 export class CatalogService {
@@ -34,6 +36,7 @@ export class CatalogService {
     @Inject(ProviderRegistry) private readonly providers: ProviderRegistry,
     @Inject(TRACK_REPOSITORY) private readonly tracks: TrackRepository,
     @Inject(LIKE_REPOSITORY) private readonly likes: LikeRepository,
+    @Inject(RECENT_PLAY_REPOSITORY) private readonly plays: RecentPlayRepository,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -63,14 +66,34 @@ export class CatalogService {
   /** The user's liked tracks, newest like first. Ones that are not available now are left out; the like itself stays. */
   async liked(userId: string, page: { limit: number; cursor: string | null }): Promise<TrackPage> {
     const { trackIds, nextCursor } = await this.likes.list(userId, page);
+    return { tracks: await this.byIds(userId, trackIds), nextCursor };
+  }
+
+  /** What the user played, last played first, each track once; unavailable ones are left out. */
+  async recent(userId: string, page: { limit: number; cursor: string | null }): Promise<TrackPage> {
+    const { trackIds, nextCursor } = await this.plays.list(userId, page);
+    return { tracks: await this.byIds(userId, trackIds), nextCursor };
+  }
+
+  /** The user has just started the track. Throws TrackNotFoundError when there is no such track. */
+  async played(userId: string, trackId: string): Promise<void> {
+    if ((await this.available([trackId])).length === 0) throw new TrackNotFoundError();
+    await this.plays.record(userId, trackId, this.clock.now());
+  }
+
+  /** These tracks in this order, as the user sees them; ones that are not available now are left out. */
+  async byIds(userId: string, trackIds: readonly string[]): Promise<ListedTrack[]> {
     const available = new Map((await this.available(trackIds)).map((track) => [track.id, track]));
-    return {
-      tracks: trackIds.flatMap((id) => {
-        const track = available.get(id);
-        return track ? [{ ...track, liked: true }] : [];
-      }),
-      nextCursor,
-    };
+    return this.forUser(userId, trackIds.flatMap((id) => available.get(id) ?? []));
+  }
+
+  /** Throws TrackNotFoundError for an unknown or unavailable track and for one without a text. */
+  async lyrics(trackId: string): Promise<Lyrics> {
+    const [source] = await this.tracks.findSources([trackId]);
+    const text = source ? await this.providers.get(source.provider)?.getLyrics(source) : null;
+    const lyrics = text ? parseLyrics(text) : null;
+    if (lyrics === null) throw new TrackNotFoundError();
+    return lyrics;
   }
 
   /** Throws TrackNotFoundError when there is no such track; removing a like never fails. */

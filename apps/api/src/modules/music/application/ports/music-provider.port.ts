@@ -39,6 +39,8 @@ export interface MusicProvider {
   getTracks(externalIds: readonly string[]): Promise<readonly ProviderTrack[]>;
   /** null — the track is not available (any more). */
   resolvePlayback(source: TrackSource): Promise<ResolvedMedia | null>;
+  /** The text of the track as the provider has it: LRC or plain lines; null — none. */
+  getLyrics(source: TrackSource): Promise<string | null>;
 }
 
 /** Nest token: the providers the configuration activates (`readonly MusicProvider[]`). */
