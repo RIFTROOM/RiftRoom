@@ -107,6 +107,19 @@ describe('PlaybackEngine', () => {
     expect(state()).toMatchObject({ phase: 'loading', trackId: 'b', positionMs: 0 });
   });
 
+  it('a seek while the track is loading is not lost: it begins there, before or after the file is asked for', async () => {
+    const { engine, fake, state } = setup();
+    engine.load('a', { autoplay: true });
+    engine.seek(30_000); // the address is not known yet
+    await flush();
+    expect(fake.take()).toContain('load /audio/a 30000');
+    engine.seek(45_000); // the file is on its way
+    expect(state()).toMatchObject({ phase: 'loading', positionMs: 45_000 });
+    expect(fake.take()).toEqual([]);
+    await fake.loaded();
+    expect(fake.take()).toEqual(['seek 45000', 'play']);
+  });
+
   it('seek is clamped to the track; from the end it makes the track playable again', async () => {
     const { engine, fake, playing, state } = setup();
     await playing();
