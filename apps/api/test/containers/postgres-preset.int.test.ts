@@ -45,6 +45,8 @@ describe('Testcontainers preset — PostgreSQL', () => {
       '20261204120000_auth_email_tokens',
       '20261206100000_auth_password_reset',
       '20261212100000_music_catalog',
+      '20261225100000_music_covers_lyrics_recent',
+      '20261225110000_playlists',
     ]);
     const rows = await prisma!.$queryRaw<{ name: string; finished: boolean; rolledBack: boolean }[]>`
       SELECT migration_name AS name, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS "rolledBack"
@@ -56,7 +58,7 @@ describe('Testcontainers preset — PostgreSQL', () => {
     expect(await migrateDeploy(database!)).toContain('No pending migrations to apply');
   });
 
-  it('has the module schemas, with the tables of users (Stage 5.6, 6.1), auth (6.2, 6.3) and music (8.2) only', async () => {
+  it('has the module schemas, with the tables of users (Stage 5.6, 6.1), auth (6.2, 6.3), music (8.2) and playlists only', async () => {
     const schemas = await prisma!.$queryRaw<{ name: string }[]>`
       SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name = ANY(${MODULE_SCHEMAS}) ORDER BY schema_name`;
     expect(schemas.map(({ name }) => name)).toEqual(MODULE_SCHEMAS);
@@ -70,8 +72,11 @@ describe('Testcontainers preset — PostgreSQL', () => {
       'auth.sessions',
       'music.likes',
       'music.local_audio_tracks',
+      'music.recent_plays',
       'music.track_sources',
       'music.tracks',
+      'playlists.playlist_tracks',
+      'playlists.playlists',
       'users.privacy',
       'users.profiles',
       'users.users',

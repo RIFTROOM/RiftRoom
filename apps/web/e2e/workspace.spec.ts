@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
+import { announcer, axeViolations, dock, expectEachModuleOnce, hiddenFocusables, openWorkspace, player, stage, waitForWorkspace } from './helpers';
 
 test.describe('Workspace', () => {
   test('starts on Home: sidebar, top search, the Feed, Now Playing; no WebGL', async ({ page }) => {
@@ -32,18 +32,20 @@ test.describe('Workspace', () => {
     await openWorkspace(page, '/');
     const engine = await page.locator('[data-playback-engine]').first().getAttribute('data-playback-engine');
     await dock(page).getByRole('button', { name: 'Відтворити' }).click();
-    await dock(page).getByRole('button', { name: 'Додати до вподобаного' }).click();
+    await dock(page).getByRole('button', { name: 'Додати до улюблених' }).click();
     await dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
     await expect(page).toHaveURL(/\/music$/);
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
-    await expect(stage(page).getByRole('button', { name: 'Додати до вподобаного' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(stage(page).locator('[data-playback-engine]')).toHaveAttribute('data-playback-engine', engine ?? '');
-    // The position did not move and the queue is shown once (Music module, demo session).
-    await expect(stage(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuenow', '44');
-    for (const title of ['Northern Lights', 'Тиша над Дніпром', 'Low Tide']) await expect(page.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
-    // Music is the open page: the context panel keeps Friends Activity only.
-    await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toHaveCount(0);
-    await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
+    await waitForWorkspace(page, '/music');
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Додати до улюблених' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-playback-engine]')).toHaveCount(1);
+    await expect(page.locator('[data-playback-engine]')).toHaveAttribute('data-playback-engine', engine ?? '');
+    // The track goes on from where it was, and the queue is the same.
+    await expect(player(page).getByRole('slider', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuetext', /^(2:[45]\d|3:\d\d) з 6:21$/);
+    await player(page).getByRole('button', { name: 'Черга' }).click();
+    await expect(stage(page).getByRole('list', { name: 'Черга' }).getByRole('listitem')).toHaveText([/Midnight Echo/, /Northern Lights/, /Тиша над Дніпром/, /Low Tide/]);
+    // Music is the open page with a frame of its own: no context panel beside it.
+    await expect(dock(page)).toHaveCount(0);
 
     // Music → Chat → Music: the session is the same, still playing (Now Playing beside the Chat).
     const rail = page.getByRole('navigation', { name: 'Основна навігація' });
@@ -52,9 +54,9 @@ test.describe('Workspace', () => {
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await rail.getByRole('link', { name: 'Музика' }).click();
     await waitForWorkspace(page, '/music');
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 
-    await stage(page).getByRole('button', { name: 'Згорнути музику' }).click();
+    await page.getByRole('button', { name: 'Згорнути музику' }).click();
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toBeFocused();
     await expect(page.locator(`[data-playback-engine="${engine}"]`)).toHaveCount(1);

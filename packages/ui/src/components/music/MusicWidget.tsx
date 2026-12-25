@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Heart, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../../primitives/button';
@@ -12,6 +12,7 @@ export interface MusicTrackItem {
   id: string;
   title: string;
   artist: string;
+  genre?: string;
   coverUrl?: string;
   durationLabel: string;
   /** The credit line the licence asks to show with the track. */
@@ -77,11 +78,13 @@ function coverStyle(seed: string): CSSProperties {
   };
 }
 
-export function TrackCover({ track, className }: { track: MusicTrackItem | null; className?: string }) {
+/** The cover, or a quiet picture instead of one that is missing or could not be loaded. `eager` — it is the main thing on the screen. */
+export function TrackCover({ track, eager = false, className }: { track: Pick<MusicTrackItem, 'id' | 'coverUrl'> | null; eager?: boolean; className?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <div className={cn('relative shrink-0 overflow-hidden rounded-xl bg-surface-2', className)}>
-      {track?.coverUrl ? (
-        <img src={track.coverUrl} alt="" className="size-full object-cover" />
+      {track?.coverUrl && track.coverUrl !== broken ? (
+        <img src={track.coverUrl} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBroken(track.coverUrl ?? null)} className="size-full object-cover" />
       ) : (
         <div aria-hidden="true" className="size-full" style={track ? coverStyle(track.id) : undefined} />
       )}

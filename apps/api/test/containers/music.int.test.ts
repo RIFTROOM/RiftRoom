@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { ApiErrorSchema, MUSIC_ROUTES, PlaybackDescriptorSchema, TrackListResponseSchema, type TrackDto } from '@riftroom/contracts';
+import { ApiErrorSchema, MUSIC_ROUTES, PlaybackDescriptorSchema, TrackListResponseSchema, TrackLyricsSchema, type TrackDto } from '@riftroom/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MusicImportCommand, MusicImportModule } from '../../src/modules/music/index.js';
 import { MUSIC_ENV } from '../../src/modules/music/infrastructure/music-infrastructure.module.js';
@@ -16,7 +16,7 @@ import { ORIGIN, startCluster, type Cluster } from './api-cluster.js';
 /*
  * Stage 8.1–8.2 on real services: the import command puts the synthesised fixtures into a real directory and a clean,
  * migrated PostgreSQL 18; the real API (AppModule, auth with Redis and Mailpit) serves catalogue, search, "liked",
- * resolvePlayback and the audio bytes with HTTP Range to two different accounts.
+ * "recently played", resolvePlayback, covers, texts and the audio bytes with HTTP Range to two different accounts.
  */
 let cluster: Cluster;
 let importer: TestingModule;
@@ -47,6 +47,8 @@ const list = async (path: string, cookie = ann.cookie) => {
 const search = (query: string, cookie = ann.cookie) => list(`${MUSIC_ROUTES.tracks}?${new URLSearchParams({ query })}`, cookie);
 const titles = ({ tracks }: { tracks: readonly TrackDto[] }) => tracks.map(({ title }) => title);
 const like = (id: string, liked: boolean, cookie = ann.cookie) => call(MUSIC_ROUTES.like(id), { method: 'PUT', cookie, body: { liked } });
+const played = (id: string, cookie = ann.cookie) => call(MUSIC_ROUTES.played(id), { method: 'PUT', cookie, body: {} });
+const lyrics = async (id: string) => TrackLyricsSchema.parse(await (await call(MUSIC_ROUTES.lyrics(id), { cookie: ann.cookie })).json());
 /** Exactly this title, or else the first match: «Коротка нота» is also a part of «Друга коротка нота». */
 const one = async (query: string) => {
   const { tracks } = await search(query);
@@ -106,8 +108,9 @@ describe('import of the local audio library', () => {
     const again = await run(manifestPath);
     expect(again.out.match(/^updated: /gm)).toHaveLength(6);
     expect(await search('')).toEqual(before);
-    const files = await readdir(join(directory, 'library', 'audio'), { recursive: true });
+    const files = await readdir(join(directory, 'library'), { recursive: true });
     expect(files.filter((name) => name.endsWith('.wav'))).toHaveLength(6);
+    expect(files.filter((name) => name.endsWith('.png'))).toHaveLength(5);
   });
 
   it('keeps the origin, the licence and the approval with the track', async () => {
@@ -125,7 +128,7 @@ describe('import of the local audio library', () => {
     await writeFile(join(folder, 'fake.mp3'), '<!doctype html>');
     const path = join(folder, 'manifest.json');
     const write = (...tracks: object[]) => writeFile(path, JSON.stringify({ version: 1, tracks }));
-    const base = { ...good, id: 'new-one', file: 'good.wav' };
+    const base = { ...good, id: 'new-one', file: 'good.wav', cover: null, lyrics: null };
 
     await write(base, { ...base, id: 'ai-one', origin: { kind: 'ai_generated', createdAt: '2026-12-01' } }, { ...base, id: 'fake', file: 'fake.mp3' }, { ...base, id: 'gone', file: 'gone.wav' });
     const refused = await run(path);
@@ -133,6 +136,9 @@ describe('import of the local audio library', () => {
     for (const text of ['refused: ai-one', 'AI generation is not a permission', 'refused: fake', 'not a readable', 'refused: gone', 'does not exist', '3 of 4']) {
       expect(refused.err).toContain(text);
     }
+    await write({ ...base, cover: 'fake.mp3' }, { ...base, id: 'no-cover', cover: 'gone.png', lyrics: 'gone.lrc' });
+    const sideFiles = await run(path);
+    for (const text of ['the cover is not a readable', 'the cover does not exist', 'the text file does not exist', '2 of 2']) expect(sideFiles.err).toContain(text);
     await write({ ...base, streamingAlowed: true });
     expect((await run(path)).err).toContain('streamingAlowed');
     await write({ ...base, file: '../incoming/fixture-short-one.wav' });
@@ -147,6 +153,9 @@ describe('import of the local audio library', () => {
     await expect(
       cluster.sql.$executeRaw`UPDATE music.local_audio_tracks SET storage_key = 'audio/ab/../../x.wav' WHERE external_id = 'fixture-short-one'`,
     ).rejects.toThrow(/local_audio_tracks_file/);
+    await expect(
+      cluster.sql.$executeRaw`UPDATE music.local_audio_tracks SET cover_key = 'covers/ab/../../x.png' WHERE external_id = 'fixture-short-one'`,
+    ).rejects.toThrow(/local_audio_tracks_presentation/);
   });
 });
 
@@ -191,12 +200,13 @@ describe('catalogue and search', () => {
 
   it('every route needs a session and answers privately', async () => {
     const { id } = await one('дрон');
-    for (const path of [MUSIC_ROUTES.tracks, MUSIC_ROUTES.liked, MUSIC_ROUTES.playback(id), MUSIC_ROUTES.audio(id)]) {
+    for (const path of [MUSIC_ROUTES.tracks, MUSIC_ROUTES.liked, MUSIC_ROUTES.recent, MUSIC_ROUTES.playback(id), MUSIC_ROUTES.audio(id), MUSIC_ROUTES.cover(id), MUSIC_ROUTES.lyrics(id)]) {
       const response = await call(path);
       expect(response.status).toBe(401);
       expect(ApiErrorSchema.parse(await response.json()).error.code).toBe('UNAUTHENTICATED');
     }
     expect((await call(MUSIC_ROUTES.like(id), { method: 'PUT', body: { liked: true } })).status).toBe(401);
+    expect((await call(MUSIC_ROUTES.played(id), { method: 'PUT', body: {} })).status).toBe(401);
     expect((await call(MUSIC_ROUTES.tracks, { cookie: ann.cookie })).headers.get('cache-control')).toBe('no-store');
   });
 
@@ -253,6 +263,8 @@ describe('"liked" belongs to one user', () => {
     expect(rows).toEqual([
       { name: 'likes_track_id_fkey', definition: 'FOREIGN KEY (track_id) REFERENCES music.tracks(id) ON UPDATE CASCADE ON DELETE RESTRICT' },
       { name: 'likes_user_id_fkey', definition: 'FOREIGN KEY (user_id) REFERENCES users.users(id) ON UPDATE RESTRICT ON DELETE RESTRICT' },
+      { name: 'recent_plays_track_id_fkey', definition: 'FOREIGN KEY (track_id) REFERENCES music.tracks(id) ON UPDATE CASCADE ON DELETE RESTRICT' },
+      { name: 'recent_plays_user_id_fkey', definition: 'FOREIGN KEY (user_id) REFERENCES users.users(id) ON UPDATE RESTRICT ON DELETE RESTRICT' },
       { name: 'track_sources_track_id_fkey', definition: 'FOREIGN KEY (track_id) REFERENCES music.tracks(id) ON UPDATE CASCADE ON DELETE RESTRICT' },
     ]);
     const { id } = await one('pulse');
@@ -267,6 +279,61 @@ describe('"liked" belongs to one user', () => {
     expect((await call(MUSIC_ROUTES.like(id), { method: 'PUT', cookie: ann.cookie, body: { liked: true }, headers: { 'content-type': 'text/plain' } })).status).toBe(415);
     expect((await call(MUSIC_ROUTES.like(id), { method: 'PUT', cookie: ann.cookie, body: { liked: 'yes' } })).status).toBe(400);
     expect(titles(await list(MUSIC_ROUTES.liked))).toEqual(['Even Pulse 100%']);
+  });
+});
+
+describe('"recently played" belongs to one user', () => {
+  it('the last started track is first, each track once; pages have no gaps', async () => {
+    const [drone, pulse, wide] = [await one('дрон'), await one('pulse'), await one('Широкі')];
+    for (const { id } of [drone, pulse, wide, drone]) {
+      expect((await played(id)).status).toBe(204);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(titles(await list(MUSIC_ROUTES.recent))).toEqual(['Тестовий дрон', 'Широкі кроки', 'Even Pulse 100%']);
+    const first = await list(`${MUSIC_ROUTES.recent}?limit=2`);
+    expect(titles(await list(`${MUSIC_ROUTES.recent}?limit=2&cursor=${first.nextCursor}`))).toEqual(['Even Pulse 100%']);
+    expect(await list(MUSIC_ROUTES.recent, bob.cookie)).toEqual({ tracks: [], nextCursor: null });
+  });
+
+  it('two tabs starting the same track at once store it once; an unknown track or a stray field is refused', async () => {
+    const { id } = await one('Коротка нота');
+    expect((await Promise.all(Array.from({ length: 8 }, () => played(id, bob.cookie)))).map(({ status }) => status)).toEqual(Array.from({ length: 8 }, () => 204));
+    expect(titles(await list(MUSIC_ROUTES.recent, bob.cookie))).toEqual(['Коротка нота']);
+    expect((await played(randomUUIDv7())).status).toBe(404);
+    expect((await call(MUSIC_ROUTES.played(id), { method: 'PUT', cookie: ann.cookie, body: { userId: bob.userId } })).status).toBe(400);
+  });
+});
+
+describe('covers, genres and texts', () => {
+  it('a cover is served as imported, may be cached under its versioned address and revalidated', async () => {
+    const track = await one('дрон');
+    expect(track).toMatchObject({ genre: 'Ембієнт', hasLyrics: true });
+    const source = await readFile(join(directory, 'incoming', 'fixture-long-drone.png'));
+    const sha256 = createHash('sha256').update(source).digest('hex');
+    expect(track.coverUrl).toBe(`${MUSIC_ROUTES.cover(track.id)}?v=${sha256.slice(0, 16)}`);
+    const response = await call(track.coverUrl!, { cookie: ann.cookie });
+    expect(response.status).toBe(200);
+    expect(Object.fromEntries(['content-type', 'cache-control', 'etag', 'x-content-type-options'].map((name) => [name, response.headers.get(name)]))).toEqual({
+      'content-type': 'image/png',
+      'cache-control': 'private, max-age=86400',
+      etag: `"${sha256}"`,
+      'x-content-type-options': 'nosniff',
+    });
+    expect(Buffer.from(await response.arrayBuffer()).equals(source)).toBe(true);
+    expect((await call(track.coverUrl!, { cookie: ann.cookie, headers: { 'if-none-match': `"${sha256}"` } })).status).toBe(304);
+  });
+
+  it('a text comes synchronised or plain; a track without a cover or a text says so and answers 404', async () => {
+    const drone = await lyrics((await one('дрон')).id);
+    expect(drone.synced).toBe(true);
+    expect(drone.lines[1]).toEqual({ startMs: 6000, text: 'Друга ледь помітно пливе' });
+    expect(await lyrics((await one('Повільні')).id)).toMatchObject({ synced: false, lines: [{ startMs: null }, {}, { text: '' }, {}] });
+
+    const bare = await one('Друга коротка нота');
+    expect(bare).toMatchObject({ genre: null, coverUrl: null, hasLyrics: false });
+    for (const path of [MUSIC_ROUTES.cover(bare.id), MUSIC_ROUTES.lyrics(bare.id), MUSIC_ROUTES.cover(randomUUIDv7()), MUSIC_ROUTES.lyrics('x')]) {
+      expect((await call(path, { cookie: ann.cookie })).status, path).toBe(404);
+    }
   });
 });
 
@@ -340,6 +407,8 @@ describe('resolvePlayback and the audio with HTTP Range', () => {
     expect(await list(MUSIC_ROUTES.liked)).toEqual({ tracks: [], nextCursor: null });
     expect((await call(MUSIC_ROUTES.playback(track.id), { cookie: ann.cookie })).status).toBe(404);
     expect((await call(MUSIC_ROUTES.audio(track.id), { cookie: ann.cookie })).status).toBe(404);
+    expect((await call(MUSIC_ROUTES.cover(track.id), { cookie: ann.cookie })).status).toBe(404);
+    expect(titles(await list(MUSIC_ROUTES.recent))).not.toContain('Even Pulse 100%');
 
     const again = await run(manifestPath);
     expect(again.code).toBe(1);

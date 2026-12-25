@@ -109,7 +109,7 @@
 | `auth` | сесія поточного користувача, вхід/вихід/реєстрація/відновлення, керування сесіями | `SessionState` (anonymous / unverified / authenticated) | `AuthApiPort` |
 | `workspace` | компонування Dock / Stage, правила переміщення, збереження налаштувань | `WorkspaceLayout`, `computeLayout()`, інваріанти | `SurfaceNavigatorPort`, `LayoutPreferencesPort` |
 | `playback` | **єдиний** `PlaybackEngine`, черга локального відтворення, драйвери, `SyncController` | машина станів відтворення, `expectedPosition`, політика корекції дрейфу | `PlaybackDriver`, `ClockPort`, `PlaybackDescriptorResolverPort` |
-| `music` | пошук, каталог, бібліотека «Вподобане», MusicWidget і музичний розділ | `Track` (view model), правила допуску в кімнату за capabilities | `MusicApiPort`, `PlaybackControlPort` |
+| `music` | пошук, каталог, «Улюблені», «Нещодавні», тексти, черга й музичний розділ | `Track` (view model), правила допуску в кімнату за capabilities | `MusicApiPort`, `PlaybackControlPort` |
 | `playlists` | особисті та спільні плейлисти | порядок позицій (fractional index), права співавтора | `PlaylistsApiPort` |
 | `rooms` | Listening Rooms: join/leave, команди, спільна черга, ролі, реакції | `RoomSnapshot`, права за роллю й політикою, застосування знімків за версією | `RoomsApiPort`, `RoomRealtimePort`, `RoomPlaybackPort` |
 | `chat` | розмови, повідомлення, реакції, typing, прочитання, ChatWidget і розділ | `Conversation`, оптимістичні повідомлення, злиття подій за `clientMessageId` | `ChatApiPort`, `ChatRealtimePort`, `ConversationTimelinePort` |
@@ -238,7 +238,7 @@ export function createApp(config: AppConfig) {
 | `social` | дружба, заявки, блокування | `social` | `SocialFacade.areFriends`, `listFriendIds`, `isBlockedEitherWay`; події `FriendRequestSent`, `FriendshipAccepted`, `UserBlocked` |
 | `presence` | online/offline за з'єднаннями | — (лише Redis) | `PresenceFacade.isOnline(ids)`; подія `PresenceChanged` |
 | `chat` | розмови, учасники, повідомлення, реакції, прочитання | `chat` | `ChatFacade.isMember`; події `MessageCreated`, `MessageUpdated`, `MessageDeleted` |
-| `music` | каталог треків, джерела, провайдери, playback descriptors, «Вподобане» | `music` | `MusicFacade.getTracks(ids)`, `getCapabilities(trackId)`, `resolvePlayback(trackId, userId)` |
+| `music` | каталог треків, обкладинки, тексти, джерела, провайдери, playback descriptors, «Улюблені», «Нещодавні» | `music` | `MusicFacade.getTracks(ids)`, `getCapabilities(trackId)`, `resolvePlayback(trackId, userId)` |
 | `playlists` | плейлисти, позиції, співавтори | `playlists` | `PlaylistsFacade.getTrackIds(playlistId, userId)` |
 | `rooms` | кімнати, ролі, черга, історія, **синхронізація відтворення** | `rooms` + Redis | події `RoomCreated`, `RoomInviteSent`, `RoomTrackStarted` |
 | `notifications` | збереження й доставка сповіщень | `notifications` | — (споживає події інших модулів) |
@@ -342,13 +342,14 @@ chat.conversations      id, type direct|group, title, direct_key UNIQUE, created
 chat.members            conversation_id, user_id (PK), role owner|admin|member, joined_at, last_read_message_id
 chat.messages           id, conversation_id, sender_id, body, track_id NULL, reply_to_id, client_message_id, edited_at, deleted_at
 chat.message_reactions  message_id, user_id, emoji (PK)
-music.tracks            id, title, artists text[], album, duration_ms NULL, attribution
+music.tracks            id, title, artists text[], album, duration_ms NULL, attribution, genre, cover_version, has_lyrics
 music.track_sources     id, track_id→music.tracks, provider, external_id; UNIQUE(provider, external_id)
 music.likes             user_id→users.users, track_id→music.tracks (PK), created_at
+music.recent_plays      user_id→users.users, track_id→music.tracks (PK), played_at (один рядок на трек, не журнал прослуховувань)
 music.local_audio_tracks external_id (PK), метадані, storage_key, sha256, origin, license, rights jsonb, approved_by/at, withdrawn_at
-playlists.playlists     id, owner_id, title, visibility private|friends, is_collaborative, deleted_at
-playlists.collaborators playlist_id, user_id (PK), added_at
-playlists.items         id, playlist_id, track_id→music.tracks, position text COLLATE "C", added_by, added_at
+playlists.playlists     id, owner_id→users.users, title, created_at, updated_at (visibility, is_collaborative, deleted_at — зі співавторами, 11.3)
+playlists.collaborators playlist_id, user_id (PK), added_at (ще немає — 11.3)
+playlists.playlist_tracks playlist_id, track_id→music.tracks (PK), position text COLLATE "C", added_at (added_by — 11.3)
 rooms.rooms             id, slug UNIQUE, name, host_id, visibility, status, control_policy, playback_snapshot jsonb, playback_version, closed_at
 rooms.members           room_id, user_id (PK), role host|cohost|listener|banned, invited_by
 rooms.queue_items       id, room_id, track_id→music.tracks, position text COLLATE "C", added_by, played_at

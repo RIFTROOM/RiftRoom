@@ -21,6 +21,11 @@ const ManifestTrackSchema = z
     title: text(200),
     artists: z.array(text(120)).min(1).max(10),
     album: optionalText(200),
+    genre: optionalText(60),
+    /** JPEG, PNG or WebP; `rights` and `approval` cover it too. */
+    cover: relativeFile.nullable().default(null),
+    /** The text of the track, UTF-8: LRC (synchronised) or plain lines; `rights` and `approval` cover it too. */
+    lyrics: relativeFile.nullable().default(null),
     origin: z.object({ kind: z.enum(AUDIO_ORIGINS), tool: optionalText(200), createdAt: day, notes: optionalText(4000) }).strict(),
     rights: z
       .object({

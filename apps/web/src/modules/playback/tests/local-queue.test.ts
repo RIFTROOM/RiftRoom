@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { append, clearUpcoming, currentEntry, EMPTY_LOCAL_QUEUE, insertAsCurrent, jumpTo, MAX_QUEUE_LENGTH, moveUpcoming, neighbour, remove, type LocalQueue } from '../domain/local-queue';
+import {
+  append,
+  clearUpcoming,
+  currentEntry,
+  EMPTY_LOCAL_QUEUE,
+  insertAsCurrent,
+  insertNext,
+  jumpTo,
+  listQueue,
+  MAX_QUEUE_LENGTH,
+  moveUpcoming,
+  neighbour,
+  remove,
+  shuffle,
+  unshuffle,
+  type LocalQueue,
+} from '../domain/local-queue';
 
 const entry = (id: string) => ({ id, trackId: `track-${id}` });
 const queue = (ids: string, current: number | null): LocalQueue => ({ items: [...ids].map(entry), currentIndex: current });
@@ -23,6 +39,48 @@ describe('local queue', () => {
     const next = insertAsCurrent(full, entry('x'));
     expect(next.items).toHaveLength(MAX_QUEUE_LENGTH);
     expect(currentEntry(next)?.id).toBe('x');
+  });
+
+  it('"play next" waits right after the current entry', () => {
+    expect(insertNext(queue('abc', 1), entry('x'))).toEqual(queue('abxc', 1));
+    expect(insertNext(EMPTY_LOCAL_QUEUE, entry('x'))).toEqual(queue('x', 0));
+    const full = listQueue(Array.from({ length: MAX_QUEUE_LENGTH }, (_, i) => entry(String(i))), 0);
+    const next = insertNext(full, entry('x'));
+    expect(next.items).toHaveLength(MAX_QUEUE_LENGTH);
+    expect([currentEntry(next)?.id, neighbour(next, 1)?.id]).toEqual(['0', 'x']);
+  });
+
+  it('a list takes the place of the queue; of a very long one, the part with the wanted track', () => {
+    expect(listQueue([...'abc'].map(entry), 1)).toEqual(queue('abc', 1));
+    expect(listQueue([], 3)).toBe(EMPTY_LOCAL_QUEUE);
+    const long = Array.from({ length: MAX_QUEUE_LENGTH + 50 }, (_, i) => entry(String(i)));
+    for (const index of [0, 30, MAX_QUEUE_LENGTH + 49]) {
+      const list = listQueue(long, index);
+      expect(list.items).toHaveLength(MAX_QUEUE_LENGTH);
+      expect(currentEntry(list)?.id).toBe(String(index));
+    }
+  });
+
+  it('shuffle changes only what comes next; turning it off puts everything back, also what was added meanwhile', () => {
+    const shuffled = shuffle(queue('abcdef', 1), () => 0);
+    expect(ids(shuffled).slice(0, 2)).toBe('ab');
+    expect(ids(shuffled)).not.toBe('abcdef');
+    expect([...ids(shuffled)].toSorted().join('')).toBe('abcdef');
+    expect(shuffle(shuffled, () => 0)).toBe(shuffled);
+
+    const changed = remove(append(insertAsCurrent(shuffled, entry('x')), entry('y')), 'e');
+    const restored = unshuffle(changed);
+    expect(restored).toEqual(queue('abxcdfy', 2));
+    expect(unshuffle(restored)).toBe(restored);
+    expect(unshuffle(clearUpcoming(shuffled))).toEqual(queue('ab', 1));
+  });
+
+  it('a list that is started shuffled begins with the chosen track and misses none', () => {
+    const shuffled = shuffle(queue('abcdef', 3), () => 0.5, { all: true });
+    expect(shuffled.currentIndex).toBe(0);
+    expect(currentEntry(shuffled)?.id).toBe('d');
+    expect([...ids(shuffled)].toSorted().join('')).toBe('abcdef');
+    expect(unshuffle(shuffled)).toEqual(queue('abcdef', 3));
   });
 
   it('knows its neighbours', () => {

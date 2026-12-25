@@ -1,5 +1,5 @@
 /*
- * Where the bytes of the local library live (Stage 8.1). Dev: a directory (FileSystemAudioStorage). Later an
+ * Where the bytes of the local library — audio and covers — live (Stage 8.1). Dev: a directory (FileSystemAudioStorage). Later an
  * S3-compatible bucket: `stat` = HeadObject, `read` = GetObject with a Range, `put` = PutObject — nothing here assumes
  * a file system. Keys are content-addressed, so an object is never overwritten with other bytes.
  */

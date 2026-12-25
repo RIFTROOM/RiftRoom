@@ -60,16 +60,16 @@ describe('Workspace routes', () => {
     await waitFor(() => expect(document.title).toBe('Чат · RIFTROOM'));
   });
 
-  it('/music — WS-3: Music is the open page; the context panel keeps only Friends Activity; no mini player', async () => {
+  it('/music — WS-3: Music is the open page with a frame of its own (D-17): no context panel, no mini player', async () => {
     await renderApp('/music');
     await waitForWorkspace({ stage: ['Музика'] });
     expect(placements()).toEqual({ stage: ['Музика'], panel: [] });
-    expect(within(dock()).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeTruthy();
+    expect(panel()).toBeNull();
     expect(screen.queryByRole('region', { name: 'Міні-плеєр' })).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Музика' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it.each(['/chat/bad%20id', '/chat/c1/extra', '/music/anything', '/rooms/x'])('%s — Not Found, not a stale layout', async (path) => {
+  it.each(['/chat/bad%20id', '/chat/c1/extra', '/music/library/extra', '/rooms/x'])('%s — Not Found, not a stale layout', async (path) => {
     await renderApp(path, undefined, { workspace: false });
     expect(await screen.findByRole('heading', { level: 1, name: 'Сторінку не знайдено' })).toBeTruthy();
     expect(screen.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
@@ -98,7 +98,7 @@ describe('moving modules', () => {
     expect(path()).toBe('/music');
     expect(placements()).toEqual({ stage: ['Музика'], panel: [] });
 
-    await user.click(within(stage()).getByRole('button', { name: 'Згорнути музику' }));
+    await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(path()).toBe('/'));
     await waitForWorkspace({ dock: ['Музика'] });
     expect(placements()).toEqual({ stage: [], panel: ['Музика'] });

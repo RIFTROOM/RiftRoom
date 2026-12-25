@@ -1,133 +1,115 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { MusicPage, type MusicPageLabels } from './music/MusicPage';
-import type { MusicLibraryList, MusicPagePlayer } from './music/MusicPlayerSections';
-import { MusicMiniPlayer, type MusicTrackItem } from './music/MusicWidget';
-import { NowPlaying } from './music/NowPlaying';
+import { MusicMiniPlayer, NowPlaying, PlayerBar, PlayerScrubber, type MusicTrackItem, type MusicWidgetLabels, type PlayerBarProps, type PlayerLabels } from '../index';
 
-const labels: MusicPageLabels = {
-  title: 'Музика', expand: 'Відкрити музику', collapse: 'Згорнути', nowPlaying: 'Зараз грає', nothingPlaying: 'Нічого не грає', nothingPlayingHint: 'Оберіть трек',
-  play: 'Відтворити', pause: 'Пауза', previous: 'Попередній трек', next: 'Наступний трек', like: 'Додати до вподобаного', shuffle: 'Перемішати', repeat: 'Повтор',
-  position: 'Позиція відтворення', positionValue: (position, duration) => `${position} з ${duration}`, upNext: 'Далі в черзі', unavailable: 'незабаром', page: 'Сторінка музики',
-  queueEmpty: 'Черга порожня', library: 'Бібліотека', liked: 'Вподобане', likedEmpty: 'Нічого не вподобано', libraryNote: 'Плейлисти — незабаром',
+const base = {
+  nothingPlaying: 'Нічого не грає',
+  play: 'Відтворити',
+  pause: 'Пауза',
+  previous: 'Попередній трек',
+  next: 'Наступний трек',
+  like: 'Додати до улюблених',
+  shuffle: 'Випадковий порядок',
+  repeat: 'Повтор',
+  position: 'Позиція відтворення',
+  positionValue: (position: string, duration: string) => `${position} з ${duration}`,
 };
-const item = (id: string, title = `Трек ${id}`): MusicTrackItem => ({ id, title, artist: 'Synth', durationLabel: '0:30' });
-const list = (change: Partial<MusicLibraryList> = {}): MusicLibraryList => ({ tracks: [], busy: false, hasMore: false, empty: 'Порожньо', onMore: vi.fn(), onRetry: vi.fn(), ...change });
+const labels: MusicWidgetLabels = { ...base, title: 'Музика', expand: 'Відкрити музику', collapse: 'Згорнути музику', nowPlaying: 'Зараз грає', nothingPlayingHint: 'Оберіть трек', upNext: 'Далі в черзі' };
+const playerLabels: PlayerLabels = { ...base, player: 'Плеєр', volume: 'Гучність', mute: 'Вимкнути звук', unmute: 'Увімкнути звук', lyrics: 'Текст', queue: 'Черга', sound: 'Звучання', expand: 'Зараз грає' };
+const track: MusicTrackItem = { id: 't1', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21', attribution: 'Synth, CC BY 4.0' };
 
-const player = (change: Partial<MusicPagePlayer> = {}): MusicPagePlayer => ({
-  labels: {
-    volume: 'Гучність', mute: 'Вимкнути звук', unmute: 'Увімкнути звук', search: 'Пошук треків', catalogue: 'Треки', loading: 'Завантаження…', more: 'Показати ще', retry: 'Ще раз', clearQueue: 'Очистити чергу',
-    likeTrack: (title) => `Вподобати: ${title}`, queueTrack: (title) => `В чергу: ${title}`, moveUp: (title) => `Вище: ${title}`, moveDown: (title) => `Нижче: ${title}`, removeFromQueue: (title) => `Прибрати: ${title}`,
-  },
-  volume: 60, onVolume: vi.fn(), seekStep: 2, onPlayEntry: vi.fn(), onRemoveEntry: vi.fn(), onMoveEntry: vi.fn(), onClearQueue: vi.fn(), query: '', onQuery: vi.fn(), resultsSummary: '',
-  results: list(), liked: list(), onPlayTrack: vi.fn(), onQueueTrack: vi.fn(), onLikeTrack: vi.fn(),
-  ...change,
+const bar = (change: Partial<PlayerBarProps> = {}) => {
+  const props: PlayerBarProps = {
+    labels: playerLabels, track, isPlaying: false, liked: false, shuffled: true, repeat: false, volume: 60, hasNext: false, scrubber: null, openPanel: 'queue',
+    onTogglePlay: vi.fn(), onPrevious: vi.fn(), onNext: vi.fn(), onToggleLike: vi.fn(), onToggleShuffle: vi.fn(), onToggleRepeat: vi.fn(), onVolume: vi.fn(), onToggleMute: vi.fn(), onPanel: vi.fn(),
+    ...change,
+  };
+  const { rerender } = render(<PlayerBar {...props} />);
+  return { props, rerender };
+};
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+describe('PlayerBar', () => {
+  it('every control calls the player; switches say whether they are on', async () => {
+    const user = userEvent.setup();
+    const { props } = bar({ hasNext: true });
+    for (const name of ['Відтворити', 'Попередній трек', 'Наступний трек', 'Додати до улюблених', 'Випадковий порядок', 'Повтор', 'Вимкнути звук']) await user.click(button(name));
+    for (const call of [props.onTogglePlay, props.onPrevious, props.onNext, props.onToggleLike, props.onToggleShuffle, props.onToggleRepeat, props.onToggleMute]) expect(call).toHaveBeenCalledOnce();
+    expect([button('Випадковий порядок'), button('Повтор'), button('Черга')].map((control) => control.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true']);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Гучність' }), { key: 'ArrowRight' });
+    expect(props.onVolume).toHaveBeenCalledWith(61);
+  });
+
+  it('opens the text, the queue, the sound and the whole track', async () => {
+    const user = userEvent.setup();
+    const { props } = bar();
+    for (const name of ['Текст', 'Черга', 'Звучання', 'Зараз грає', 'Зараз грає: Midnight Echo Ambient Session']) await user.click(button(name));
+    expect(vi.mocked(props.onPanel).mock.calls.flat()).toEqual(['lyrics', 'queue', 'sound', 'now', 'now']);
+  });
+
+  it('with nothing to play the transport is off; without a next track — only "next"', () => {
+    const { props, rerender } = bar();
+    expect([button('Відтворити').disabled, button('Наступний трек').disabled]).toEqual([false, true]);
+    rerender(<PlayerBar {...props} track={null} volume={0} />);
+    expect(screen.getByText('Нічого не грає')).toBeTruthy();
+    expect(['Відтворити', 'Попередній трек', 'Наступний трек'].map((name) => button(name).disabled)).toEqual([true, true, true]);
+    expect(button('Увімкнути звук')).toBeTruthy();
+  });
+
+  it('the position: one seek per key press, by the given step; off when there is nothing to seek in', () => {
+    const onSeek = vi.fn();
+    const scrubber = { labels: playerLabels, progress: 50, positionLabel: '2:48', durationLabel: '6:21', step: 2 };
+    const { rerender } = render(<PlayerScrubber {...scrubber} onSeek={onSeek} />);
+    const slider = screen.getByRole('slider', { name: 'Позиція відтворення' });
+    expect(slider.getAttribute('aria-valuetext')).toBe('2:48 з 6:21');
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(onSeek.mock.calls).toEqual([[52]]);
+    rerender(<PlayerScrubber {...scrubber} />);
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(onSeek).toHaveBeenCalledOnce();
+  });
 });
 
-function Queue() {
-  const [queue, setQueue] = useState(['a', 'b', 'c'].map((id) => item(id)));
-  const onMoveEntry = (id: string, step: 1 | -1) =>
-    setQueue((before) => {
-      const from = before.findIndex((entry) => entry.id === id);
-      return before.toSpliced(from, 1).toSpliced(from + step, 0, before[from]!);
-    });
-  const onRemoveEntry = (id: string) => setQueue((before) => before.filter((entry) => entry.id !== id));
-  return <MusicPage labels={labels} track={item('x')} queue={queue} player={player({ onMoveEntry, onRemoveEntry, onClearQueue: () => setQueue([]) })} />;
-}
-
-function Volume() {
-  const [volume, setVolume] = useState(60);
-  return <MusicPage labels={labels} track={null} player={player({ volume, onVolume: setVolume })} />;
-}
-
-const queueTitles = () => within(screen.getByRole('list', { name: 'Далі в черзі' })).getAllByRole('listitem').map((row) => /Трек (\w)/.exec(row.textContent)![1]).join('');
-
-describe('MusicPage with a real player (Stage 8)', () => {
-  it('search, the catalogue and "liked": play, like and queue by name', async () => {
+describe('NowPlaying — compact, in the context panel', () => {
+  it('heading, track, like, play / pause, read-only progress and a way to the Music page — no queue, no transport row', async () => {
     const user = userEvent.setup();
-    const props = player({ results: list({ tracks: [{ ...item('a'), liked: false }, { ...item('b'), liked: true }], hasMore: true }) });
-    render(<MusicPage labels={labels} track={null} player={props} />);
-    await user.type(screen.getByRole('searchbox', { name: 'Пошук треків' }), 'д');
-    expect(props.onQuery).toHaveBeenCalledWith('д');
-    const results = screen.getByRole('list', { name: 'Треки' });
-    await user.click(within(results).getByRole('button', { name: /^Відтворити: Трек a Synth/ }));
-    expect(props.onPlayTrack).toHaveBeenCalledWith('a');
-    expect(within(results).getByRole('button', { name: 'Вподобати: Трек b' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(within(results).getByRole('button', { name: 'Вподобати: Трек a' }));
-    expect(props.onLikeTrack).toHaveBeenCalledWith('a');
-    await user.click(within(results).getByRole('button', { name: 'В чергу: Трек b' }));
-    expect(props.onQueueTrack).toHaveBeenCalledWith('b');
-    await user.click(screen.getByRole('button', { name: 'Показати ще' }));
-    expect(props.results.onMore).toHaveBeenCalledOnce();
-    // Nothing of the demo's "soon": no note, and "next" without a next track is only disabled.
-    expect((screen.getByRole('button', { name: 'Наступний трек' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByText('Плейлисти — незабаром')).toBeNull();
+    const onPlayPause = vi.fn();
+    const onOpen = vi.fn();
+    render(<NowPlaying labels={labels} track={track} progress={44} positionLabel="2:48" onPlayPause={onPlayPause} onToggleLike={vi.fn()} onOpen={onOpen} />);
+    const region = screen.getByRole('region', { name: 'Зараз грає' });
+    expect(within(region).getByText('Midnight Echo')).toBeTruthy();
+    const progress = within(region).getByRole('progressbar', { name: 'Позиція відтворення' });
+    expect((progress as HTMLProgressElement).value).toBe(44);
+    expect(progress.getAttribute('aria-valuetext')).toBe('2:48 з 6:21');
+    await user.click(within(region).getByRole('button', { name: 'Відтворити' }));
+    expect(onPlayPause).toHaveBeenCalledOnce();
+    await user.click(within(region).getByRole('button', { name: 'Відкрити музику' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(within(region).getAllByRole('button').map((control) => control.getAttribute('aria-label'))).toEqual(['Відкрити музику', 'Додати до улюблених', 'Відтворити']);
+    expect(within(region).queryByRole('list')).toBeNull();
   });
 
-  it('a failed list says so and can be retried; a guest sees how to get a library', async () => {
-    const user = userEvent.setup();
-    const props = player({ results: list({ error: 'Не вдалося' }) });
-    const { rerender } = render(<MusicPage labels={labels} track={null} player={props} />);
-    expect(screen.getByRole('alert').textContent).toContain('Не вдалося');
-    await user.click(screen.getByRole('button', { name: 'Ще раз' }));
-    expect(props.results.onRetry).toHaveBeenCalledOnce();
-    rerender(<MusicPage labels={labels} track={null} player={player({ locked: 'Увійдіть в акаунт' })} />);
-    expect(screen.getByText('Увійдіть в акаунт')).toBeTruthy();
-    expect(screen.queryByRole('searchbox')).toBeNull();
+  it('nothing playing: the hint, play disabled, no progress', () => {
+    render(<NowPlaying labels={labels} track={null} onPlayPause={vi.fn()} />);
+    expect(screen.getByText('Оберіть трек')).toBeTruthy();
+    expect(button('Відтворити').disabled).toBe(true);
+    expect(screen.queryByRole('progressbar')).toBeNull();
   });
+});
 
-  it('the queue: order, removal, clearing — and the keyboard focus is never lost', async () => {
-    const user = userEvent.setup();
-    render(<Queue />);
-    expect((screen.getByRole('button', { name: 'Вище: Трек a' }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Вище: Трек c' }));
-    expect(queueTitles()).toBe('acb');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Вище: Трек c' }));
-    await user.keyboard('{Enter}');
-    expect(queueTitles()).toBe('cab');
-    // At the top "up" is disabled: the focus goes to "down" of the same track.
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Нижче: Трек c' }));
-    await user.click(screen.getByRole('button', { name: 'Прибрати: Трек a' }));
-    expect(queueTitles()).toBe('cb');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Прибрати: Трек b' }));
-    await user.click(screen.getByRole('button', { name: 'Очистити чергу' }));
-    expect(screen.getByText('Черга порожня')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Далі в черзі' }));
-  });
-
-  it('the keyboard seeks by the given step; one seek per press', () => {
-    const onSeek = vi.fn();
-    render(<MusicPage labels={labels} track={item('x')} progress={50} onSeek={onSeek} player={player()} />);
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Позиція відтворення' }), { key: 'ArrowRight' });
-    expect(onSeek.mock.calls).toEqual([[52]]);
-  });
-
-  it('mute remembers the volume', async () => {
-    const user = userEvent.setup();
-    render(<Volume />);
-    await user.click(screen.getByRole('button', { name: 'Вимкнути звук' }));
-    expect(screen.getByRole('slider', { name: 'Гучність' }).getAttribute('aria-valuenow')).toBe('0');
-    await user.click(screen.getByRole('button', { name: 'Увімкнути звук' }));
-    expect(screen.getByRole('slider', { name: 'Гучність' }).getAttribute('aria-valuenow')).toBe('60');
-  });
-
-  it('why there is no sound is said on every view; the credit of the licence is shown', () => {
+describe('every view of the player', () => {
+  it('says why there is no sound', () => {
     const notice = 'Натисніть «Відтворити».';
-    const track = { ...item('x'), attribution: 'Synth, CC BY 4.0' };
-    const views = [
-      <MusicPage key="page" labels={labels} track={track} notice={notice} player={player()} />,
-      <NowPlaying key="dock" labels={labels} track={track} notice={notice} />,
-      <MusicMiniPlayer key="mini" label="Міні-плеєр" labels={labels} track={track} notice={notice} />,
-    ];
-    for (const view of views) {
-      const { unmount } = render(view);
-      expect(screen.getByRole('alert').textContent).toBe(notice);
-      unmount();
-    }
-    render(<MusicPage labels={labels} track={track} statusLabel="Завантаження…" player={player()} />);
-    expect(screen.getByText('Synth, CC BY 4.0')).toBeTruthy();
-    expect(screen.getAllByText('Завантаження…')).toHaveLength(1);
+    bar({ notice });
+    render(<NowPlaying labels={labels} track={track} notice={notice} />);
+    render(<MusicMiniPlayer label="Міні-плеєр" labels={labels} track={track} notice={notice} />);
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([notice, notice, notice]);
+  });
+
+  it('a cover that does not load leaves the drawn one', () => {
+    const { container } = render(<NowPlaying labels={labels} track={{ ...track, coverUrl: '/broken.webp' }} />);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
   });
 });

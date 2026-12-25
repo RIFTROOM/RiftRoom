@@ -155,28 +155,26 @@ describe('Chat module in the Workspace', () => {
 
   it('is isolated from Music: Chat actions leave the playback engine alone, Music moves leave the Chat state alone', async () => {
     const user = userEvent.setup();
-    const adapters = createDemoAdapters();
-    const { app } = await renderApp('/chat', { adapters });
-    const engine = adapters.playbackSession;
+    const { app } = await renderApp('/chat', { adapters: createDemoAdapters({ ticking: false }) });
+    const { player } = app.dependencies.music;
     await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
-    const playback = engine.getState();
-    const subscribers = engine.subscriberCount;
+    await waitFor(() => expect(player.getState().phase).toBe('playing'));
+    const playback = player.getState();
     const notify = vi.fn();
-    const unsubscribe = engine.subscribe(notify);
+    const unsubscribe = player.subscribe(notify);
 
     await user.click(await within(stage()).findByRole('button', { name: /Марія Шевчук/ }));
     await user.type(await composer(), 'привіт');
     await user.click(within(stage()).getByRole('button', { name: /Данило Кравець/ }));
     await user.type(within(stage()).getByRole('searchbox', { name: 'Пошук розмов' }), 'Д');
     expect(notify).not.toHaveBeenCalled();
-    expect(engine.getState()).toEqual(playback);
+    expect(player.getState()).toBe(playback);
     unsubscribe();
-    expect(engine.subscriberCount).toBe(subscribers);
 
     const chatState = app.dependencies.chat.store.getState();
     await act(() => app.router.navigate('/music'));
     await waitForWorkspace({ stage: ['Музика'] });
-    await user.click(within(stage()).getByRole('button', { name: 'Пауза' }));
+    await user.click(within(screen.getByRole('region', { name: 'Плеєр' })).getByRole('button', { name: 'Пауза' }));
     await act(() => app.router.navigate('/'));
     expect(app.dependencies.chat.store.getState()).toBe(chatState);
     app.dispose();

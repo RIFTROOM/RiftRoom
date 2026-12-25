@@ -36,7 +36,8 @@ export function sanitizePreferences(raw: unknown, registry: DockableRegistry): {
   const lastParams: Record<DockableId, string> = {};
   let dropped = false;
   for (const [id, value] of Object.entries(record.lastParams)) {
-    if (registry.get(id)?.param !== undefined && typeof value === 'string' && PARAM_VALUE.test(value)) lastParams[id] = value;
+    const definition = registry.get(id);
+    if (definition?.param !== undefined && definition.rememberParam !== false && typeof value === 'string' && PARAM_VALUE.test(value)) lastParams[id] = value;
     else dropped = true;
   }
   return { preferences: { version: PREFERENCES_VERSION, lastParams }, issue: dropped ? 'entries-dropped' : 'none' };
@@ -44,7 +45,9 @@ export function sanitizePreferences(raw: unknown, registry: DockableRegistry): {
 
 /** After a navigation: remember where a module with a parameter was opened. Unchanged otherwise. */
 export function rememberSurface(preferences: LayoutPreferences, surface: ActiveSurface, registry: DockableRegistry): LayoutPreferences {
-  if (surface.kind !== 'dockable' || surface.param === null || registry.get(surface.id)?.param === undefined) return preferences;
+  if (surface.kind !== 'dockable' || surface.param === null) return preferences;
+  const definition = registry.get(surface.id);
+  if (definition?.param === undefined || definition.rememberParam === false) return preferences;
   if (preferences.lastParams[surface.id] === surface.param) return preferences;
   return { version: PREFERENCES_VERSION, lastParams: { ...preferences.lastParams, [surface.id]: surface.param } };
 }

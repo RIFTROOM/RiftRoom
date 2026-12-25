@@ -6,7 +6,7 @@ import { createNowPlayingFromMusic } from './now-playing';
 const track = (id: string, durationMs: number | null) => ({ id, title: `T ${id}`, artists: ['A', 'B'], durationMs }) as unknown as MusicState['queue']['items'][number]['track'];
 
 function musicStore(state: Partial<MusicState> = {}) {
-  return createStore<MusicState>(() => ({ queue: { items: [], currentIndex: null }, queueStatus: 'idle', liked: {}, ...state }) as MusicState);
+  return createStore<MusicState>(() => ({ queue: { items: [], currentIndex: null }, liked: {}, ...state }) as MusicState);
 }
 
 describe('createNowPlayingFromMusic (Social ↔ Music through a port, rule F2)', () => {

@@ -15,6 +15,8 @@ const MIGRATIONS = [
   '20261204120000_auth_email_tokens',
   '20261206100000_auth_password_reset',
   '20261212100000_music_catalog',
+  '20261225100000_music_covers_lyrics_recent',
+  '20261225110000_playlists',
 ];
 
 // A missing or invalid DATABASE_URL throws here and fails the run: these tests are never skipped.
@@ -52,6 +54,6 @@ describe('PrismaClient over @prisma/adapter-pg against PostgreSQL', () => {
     const tables = await prisma.$queryRaw<{ name: string }[]>`
       SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
       WHERE table_schema = ANY(${MODULE_SCHEMAS}) ORDER BY 1`;
-    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.email_tokens', 'auth.sessions', 'music.likes', 'music.local_audio_tracks', 'music.track_sources', 'music.tracks', 'users.privacy', 'users.profiles', 'users.users']);
+    expect(tables.map(({ name }) => name)).toEqual(['auth.credentials', 'auth.email_tokens', 'auth.sessions', 'music.likes', 'music.local_audio_tracks', 'music.recent_plays', 'music.track_sources', 'music.tracks', 'playlists.playlist_tracks', 'playlists.playlists', 'users.privacy', 'users.profiles', 'users.users']);
   });
 });

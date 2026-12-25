@@ -3,19 +3,15 @@
  * Ukrainian labels are a preview of the copy, not a localisation decision; the components
  * themselves receive every string through props.
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   Avatar,
   AvatarFallback,
   Bell,
   Button,
-  House,
-  MessageCircle,
-  Music,
   MusicMiniPlayer,
   NavigationSidebar,
   Search,
-  Bookmark,
   FeedWidget,
   FriendsActivity,
   PostComposer,
@@ -26,25 +22,24 @@ import {
   type FriendsActivityLabels,
   type PostComposerLabels,
   Settings,
-  Users,
   WorkspaceDock,
   WorkspaceDockItem,
   WorkspaceFrame,
   WorkspaceHeader,
   WorkspaceStage,
   ChatPage,
-  MusicPage,
   NowPlaying,
   type ChatConversationItem,
   type ChatMessageItem,
   type ChatPageLabels,
   type ChatWidgetLabels,
-  type MusicPageLabels,
-  type MusicTrackItem,
-  type MusicWidgetLabels,
   type NavigationItem,
 } from '@riftroom/ui';
 import { fn } from 'storybook/test';
+import { MusicPageDemo } from './music';
+import { musicLabels, navItems, tracks } from './shared';
+
+export { musicLabels, navItems, tracks };
 
 export const chatLabels: ChatWidgetLabels = {
   title: 'Чат',
@@ -60,25 +55,6 @@ export const chatLabels: ChatWidgetLabels = {
   composerPlaceholder: 'Напишіть повідомлення…',
   send: 'Надіслати',
   unread: (count) => `${count} непрочитан${count === 1 ? 'е' : 'их'}`,
-};
-
-export const musicLabels: MusicWidgetLabels = {
-  title: 'Музика',
-  expand: 'Відкрити музику в головній області',
-  collapse: 'Повернути музику на бічну панель',
-  nowPlaying: 'Зараз грає',
-  nothingPlaying: 'Нічого не грає',
-  nothingPlayingHint: 'Оберіть трек у бібліотеці або приєднайтеся до кімнати.',
-  play: 'Відтворити',
-  pause: 'Пауза',
-  previous: 'Попередній трек',
-  next: 'Наступний трек',
-  like: 'Додати до вподобаного',
-  shuffle: 'Перемішати',
-  repeat: 'Повтор',
-  position: 'Позиція відтворення',
-  positionValue: (position, duration) => `${position} з ${duration}`,
-  upNext: 'Далі в черзі',
 };
 
 /** The Chat page (D-15, redesign 3/3) adds states, "back" and honest sending to the widget copy. */
@@ -97,17 +73,6 @@ export const chatPageLabels: ChatPageLabels = {
   sendUnavailableNote: 'Демо: надсилання з’явиться разом із сервером чату. Чернетка зберігається.',
 };
 
-export const musicPageLabels: MusicPageLabels = {
-  ...musicLabels,
-  unavailable: 'незабаром',
-  page: 'Сторінка музики',
-  queueEmpty: 'Черга порожня.',
-  library: 'Бібліотека',
-  liked: 'Вподобане',
-  likedEmpty: 'Позначте трек сердечком — він з’явиться тут.',
-  libraryNote: 'Плейлисти, альбоми й пошук музики — незабаром.',
-};
-
 export const conversations: ChatConversationItem[] = [
   { id: 'c1', title: 'Олексій Коваль', initials: 'ОК', preview: 'Слухаєш цей альбом? Друга сторона просто космос', timeLabel: '14:27', unreadCount: 2 },
   { id: 'c2', title: 'Марія Шевчук', initials: 'МШ', preview: 'Можемо ввечері зібратися в кімнаті', timeLabel: '12:03' },
@@ -122,24 +87,6 @@ export const messages: ChatMessageItem[] = [
   { id: 'm2', author: 'Ви', initials: 'ТК', text: 'Так, другий раз поспіль. Midnight Echo — найкращий трек.', timeLabel: '14:23', own: true },
   { id: 'm3', author: 'Олексій Коваль', initials: 'ОК', text: 'Друга сторона просто космос. Зберемося ввечері в кімнаті?', timeLabel: '14:26' },
   { id: 'm4', author: 'Ви', initials: 'ТК', text: 'Давай о 21:00. Я покличу Марію.', timeLabel: '14:27', own: true },
-];
-
-export const tracks: MusicTrackItem[] = [
-  { id: 't1', title: 'Midnight Echo', artist: 'Ambient Session', durationLabel: '6:21' },
-  { id: 't2', title: 'Northern Lights', artist: 'Glasshouse', durationLabel: '4:05' },
-  { id: 't3', title: 'Тиша над Дніпром', artist: 'Kyiv Nocturne', durationLabel: '5:12' },
-  { id: 't4', title: 'Low Tide', artist: 'Mareva', durationLabel: '3:48' },
-  { id: 't5', title: 'Ґрафітові хмари', artist: 'Півн. Вітер', durationLabel: '4:33' },
-];
-
-export const navItems: NavigationItem[] = [
-  { id: 'home', label: 'Головна', icon: House },
-  { id: 'search', label: 'Пошук', note: 'незабаром', icon: Search, disabled: true },
-  { id: 'music', label: 'Музика', icon: Music },
-  { id: 'chat', label: 'Чат', icon: MessageCircle, indicator: true, indicatorLabel: 'є непрочитані повідомлення' },
-  // Storybook preview only: these sections do not exist yet, so they are rendered disabled.
-  { id: 'friends', label: 'Друзі', note: 'незабаром', icon: Users, disabled: true },
-  { id: 'saved', label: 'Збережене', note: 'незабаром', icon: Bookmark, disabled: true },
 ];
 
 export const settingsItem: NavigationItem = { id: 'settings', label: 'Налаштування', icon: Settings };
@@ -380,12 +327,12 @@ export function ChatPageDemo({ initial = 'c1', onClose }: { initial?: string | u
   );
 }
 
-/** The Music page and Now Playing with story-local play / like (the app: the one playback session). */
+/** Now Playing with story-local play / like (the app: the one playback session). */
 export function useMusicDemo() {
   const [isPlaying, setPlaying] = useState(true);
   const [liked, setLiked] = useState(false);
   return {
-    labels: musicPageLabels,
+    labels: musicLabels,
     track: tracks[0] ?? null,
     isPlaying,
     progress: 44,
@@ -399,16 +346,6 @@ export function useMusicDemo() {
 
 export type Surface = 'empty' | 'chat' | 'music';
 export type HeaderVariant = 'A' | 'B';
-
-const musicState = {
-  track: tracks[0] ?? null,
-  isPlaying: true,
-  progress: 44,
-  positionLabel: '2:48',
-  durationLabel: '6:21',
-  queue: tracks.slice(1),
-  liked: false,
-};
 
 export interface WorkspaceDemoProps {
   surface: Surface;
@@ -449,29 +386,22 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
 
   const musicDemo = useMusicDemo();
   const chat = () => <ChatPageDemo onClose={go('empty')} />;
-  const music = (placement: 'dock-shared' | 'stage') =>
-    placement === 'stage' ? (
-      <MusicPage {...musicDemo} queue={musicState.queue} likedTracks={musicDemo.liked && musicDemo.track ? [musicDemo.track] : []} onCollapse={go('empty')} />
-    ) : (
-      <NowPlaying {...musicDemo} onOpen={go('music')} />
-    );
-
-  // The context panel (D-15): Now Playing while Music is not the open page, and Friends Activity
-  // under it; the Chat is a section of its own.
-  const dockItems: ReactNode[] = [];
-  if (surface !== 'music')
-    dockItems.push(
-      <WorkspaceDockItem key="music" size="natural">
-        {music('dock-shared')}
-      </WorkspaceDockItem>,
-    );
-  dockItems.push(
-    <WorkspaceDockItem key="friends" size="natural">
-      <FriendsActivity labels={friendsLabels} friends={friends} />
-    </WorkspaceDockItem>,
+  // The context panel (D-15): Now Playing, and Friends Activity under it; the Chat is a section of its own.
+  const dock = (
+    <WorkspaceDock label="Віджети">
+      <WorkspaceDockItem size="natural">
+        <NowPlaying {...musicDemo} onOpen={go('music')} />
+      </WorkspaceDockItem>
+      <WorkspaceDockItem size="natural">
+        <FriendsActivity labels={friendsLabels} friends={friends} />
+      </WorkspaceDockItem>
+    </WorkspaceDock>
   );
 
-  const frame = (
+  // The Music page has a frame of its own (D-17).
+  const frame = surface === 'music' ? (
+    <MusicPageDemo onCollapse={go('empty')} onNavigate={(id) => interactive && (id === 'home' || id === 'chat') && setSurface(id === 'home' ? 'empty' : id)} />
+  ) : (
     <WorkspaceFrame
       className={size ? 'h-full' : undefined}
       header={header === 'A' ? <WorkspaceHeader brand={<Wordmark />} actions={<HeaderActions />} /> : undefined}
@@ -486,16 +416,14 @@ export function WorkspaceDemo({ surface: initialSurface, header, size, interacti
           profile={profile}
         />
       }
-      dock={<WorkspaceDock label="Віджети">{dockItems}</WorkspaceDock>}
+      dock={dock}
       stage={
         <WorkspaceStage label="Головна область" home={<FeedDemo />}>
-          {surface === 'chat' ? chat() : surface === 'music' ? music('stage') : undefined}
+          {surface === 'chat' ? chat() : undefined}
         </WorkspaceStage>
       }
       miniPlayer={
-        surface === 'music' ? undefined : (
-          <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={musicDemo.track} isPlaying={musicDemo.isPlaying} progress={44} onPlayPause={musicDemo.onPlayPause} onOpen={go('music')} />
-        )
+        <MusicMiniPlayer label="Міні-плеєр" labels={musicLabels} track={musicDemo.track} isPlaying={musicDemo.isPlaying} progress={44} onPlayPause={musicDemo.onPlayPause} onOpen={go('music')} />
       }
     />
   );

@@ -1,19 +1,22 @@
 import type { DriverEvent, PlaybackDriver } from '../../application/ports/playback-driver.port';
 import { PlaybackError, type PlaybackErrorCode } from '../../domain/playback-error';
+import { createPlainOutput, type MediaOutput } from './media-output';
 
 /**
  * HtmlAudioDriver — `stream` media through ONE `<audio>` element (ADR-0004 §4), the only place in the app that creates
  * one (rule F8). The element is created with the driver and belongs to the document, not to React: it sits outside `#root`,
  * so no render, route or moved widget can touch, recreate or restart it. Every track reuses it.
  *
- * Seeking is the browser's own: it asks the API for the bytes it lacks (HTTP Range).
+ * Seeking is the browser's own: it asks the API for the bytes it lacks (HTTP Range). `output` — the speakers, or the
+ * equalizer in front of them (infrastructure/audio).
  */
-export function createHtmlAudioDriver(target: Document = document): PlaybackDriver {
+export function createHtmlAudioDriver(target: Document = document, output: MediaOutput = createPlainOutput()): PlaybackDriver {
   const audio = target.createElement('audio');
   audio.hidden = true;
   audio.preload = 'auto';
   audio.dataset['riftroomPlayer'] = 'local-audio';
   target.body.append(audio);
+  output.attach(audio);
 
   const listeners = new Set<(event: DriverEvent) => void>();
   const lifetime = new AbortController();
@@ -70,6 +73,7 @@ export function createHtmlAudioDriver(target: Document = document): PlaybackDriv
     prime() {
       // WebKit lets an element play later if it was loaded inside a user's gesture. Without `src` this fetches nothing.
       if (!active) audio.load();
+      output.wake();
     },
 
     load(media, { positionMs }) {
@@ -86,6 +90,7 @@ export function createHtmlAudioDriver(target: Document = document): PlaybackDriv
     play() {
       attempt += 1;
       const mine = attempt;
+      output.wake();
       audio.play().catch((error: unknown) => {
         if (mine !== attempt) return;
         const name = error instanceof Error || error instanceof DOMException ? error.name : '';
@@ -103,9 +108,7 @@ export function createHtmlAudioDriver(target: Document = document): PlaybackDriv
     },
     positionMs: () => (active && !pending ? Math.round(audio.currentTime * 1000) : null),
     durationMs: () => (active && Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : null),
-    setVolume(volume) {
-      audio.volume = volume;
-    },
+    setVolume: (volume) => output.setVolume(volume),
     unload,
     subscribe(listener) {
       listeners.add(listener);
@@ -115,6 +118,7 @@ export function createHtmlAudioDriver(target: Document = document): PlaybackDriv
       unload();
       lifetime.abort();
       listeners.clear();
+      output.detach();
       audio.remove();
     },
   };

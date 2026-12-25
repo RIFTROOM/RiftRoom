@@ -7,6 +7,8 @@ const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 export const stage = (page: Page) => page.getByRole('main', { name: 'Головна область' });
 export const dock = (page: Page) => page.getByRole('complementary', { name: 'Віджети' });
+/** The floating player of the Music page: outside its main area, like the rest of its frame. */
+export const player = (page: Page) => page.getByRole('region', { name: 'Плеєр', exact: true });
 export const announcer = (page: Page) => page.getByTestId('workspace-announcer');
 
 type Module = 'Чат' | 'Музика';
@@ -22,7 +24,8 @@ function stageModuleFor(path: string): Module | null {
  * Opens a Workspace URL and waits until the app shell (D-15) is READY — not merely rendered: every
  * surface is lazy (its own chunk), so we wait for what the layout must show: the module page or Home
  * (the Feed) in the main area; Now Playing in the context panel (≥ 64rem) or the mini player (below)
- * while Music is not the open page; Friends Activity in the context panel (≥ 64rem).
+ * while Music is not the open page; Friends Activity in the context panel (≥ 64rem). The Music page has a frame of its
+ * own (D-17): its floating player instead of all that.
  */
 export async function openWorkspace(page: Page, path = '/') {
   await page.goto(path);
@@ -30,7 +33,8 @@ export async function openWorkspace(page: Page, path = '/') {
 }
 
 export async function waitForWorkspace(page: Page, path: string) {
-  await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
+  // The current track and its text take the whole Music page; Escape or the player leads out of them.
+  if (!/^\/music\/(now|lyrics)$/.test(path)) await expect(page.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
   const inStage = stageModuleFor(path);
   const width = page.viewportSize()?.width ?? 1440;
   if (inStage) await expect(stage(page).getByRole('heading', { name: inStage, exact: true })).toBeVisible();
@@ -38,9 +42,12 @@ export async function waitForWorkspace(page: Page, path: string) {
     await expect(stage(page)).toHaveAttribute('data-mode', 'home');
     await expect(stage(page).getByRole('heading', { level: 2, name: 'Головна', exact: true })).toBeVisible();
   }
+  if (inStage === 'Музика') {
+    await expect(player(page)).toBeVisible();
+    return;
+  }
   // ≥ 64rem the context panel always holds Friends Activity; below, it is a strip on Home.
   if (width >= 1024) await expect(dock(page).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeVisible();
-  if (inStage === 'Музика') return;
   if (width >= 1024) await expect(dock(page).getByRole('heading', { name: 'Зараз грає', exact: true })).toBeVisible();
   else await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toBeVisible();
 }
@@ -61,9 +68,9 @@ export async function expectEachModuleOnce(page: Page) {
 export async function axeViolations(page: Page) {
   await page.addScriptTag({ content: axeSource });
   return page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: { id: string; nodes: unknown[] }[] }> } }).axe;
+    const axe = (window as unknown as { axe: { run: (context: Document, options: object) => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe;
     const result = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
-    return result.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.length }));
+    return result.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map(({ html }) => html.slice(0, 300)) }));
   });
 }
 

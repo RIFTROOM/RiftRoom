@@ -114,11 +114,16 @@ test('the real schema: users owns User, and apps/api/src has no violation', () =
   const real = checkPrismaBoundaries();
   assert.equal(real.owners.get('User'), 'users');
   assert.deepEqual(Object.fromEntries(real.crossModuleFields), {
-    fk_user: ['Credential.fk_user', 'Session.fk_user', 'EmailToken.fk_user', 'TrackLike.fk_user'],
+    fk_user: ['Credential.fk_user', 'Session.fk_user', 'EmailToken.fk_user', 'TrackLike.fk_user', 'RecentPlay.fk_user'],
+    fk_playlist_tracks: ['Track.fk_playlist_tracks'],
+    fk_owner: ['Playlist.fk_owner'],
+    fk_track: ['PlaylistTrack.fk_track'],
     fk_auth_credential: ['User.fk_auth_credential'],
     fk_auth_sessions: ['User.fk_auth_sessions'],
     fk_auth_email_tokens: ['User.fk_auth_email_tokens'],
     fk_music_likes: ['User.fk_music_likes'],
+    fk_music_recent_plays: ['User.fk_music_recent_plays'],
+    fk_playlists: ['User.fk_playlists'],
   });
   assert.deepEqual(real.violations, []);
   assert.ok(real.files > 0);
@@ -139,7 +144,7 @@ test('the real schema catches the fixture violations on its own models', () => {
 
 test('the real schema: the auth foreign keys cannot be navigated from auth or from users', () => {
   const real = byFile(checkPrismaBoundaries({ schemaDir: DEFAULT_SCHEMA_DIR, sourceDir }), sourceDir);
-  const auth = FK('module auth', 'Credential.fk_user, Session.fk_user, EmailToken.fk_user, TrackLike.fk_user');
+  const auth = FK('module auth', 'Credential.fk_user, Session.fk_user, EmailToken.fk_user, TrackLike.fk_user, RecentPlay.fk_user');
   assert.deepEqual(real['modules/auth/infrastructure/to-real-fk-user.ts'], [`5: ${auth}`, `6: ${auth}`, `7: ${auth}`]);
   assert.deepEqual(real['modules/users/infrastructure/to-real-fk-auth.ts'], [
     `5: ${FK('module users', 'User.fk_auth_sessions')}`,
@@ -154,6 +159,6 @@ test('the command exits 0 on the repository and prints a summary', () => {
   assert.match(output, /users: User/);
   assert.match(
     output,
-    /never named: Credential\.fk_user, Session\.fk_user, EmailToken\.fk_user, TrackLike\.fk_user, User\.fk_auth_credential, User\.fk_auth_sessions, User\.fk_auth_email_tokens, User\.fk_music_likes/,
+    /never named: Credential\.fk_user, Session\.fk_user, EmailToken\.fk_user, TrackLike\.fk_user, RecentPlay\.fk_user, Track\.fk_playlist_tracks, Playlist\.fk_owner, PlaylistTrack\.fk_track, User\.fk_auth_credential, User\.fk_auth_sessions, User\.fk_auth_email_tokens, User\.fk_music_likes, User\.fk_music_recent_plays, User\.fk_playlists/,
   );
 });

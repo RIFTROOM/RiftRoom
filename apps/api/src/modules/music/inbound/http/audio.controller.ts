@@ -4,7 +4,7 @@ import { Controller, Get, Inject, Param, Req, Res, UseGuards } from '@nestjs/com
 import { SessionGuard } from '../../../../platform/http/session/session.guard.js';
 import { EVENT_LOG, type EventLog } from '../../../../shared/event-log.js';
 import { LocalAudioDelivery } from '../../application/local-audio-delivery.service.js';
-import { AudioObjectMissingError } from '../../application/ports/audio-storage.port.js';
+import { AudioObjectMissingError, type AudioStream } from '../../application/ports/audio-storage.port.js';
 import { parseRange } from '../../domain/byte-range.js';
 import { TrackNotFoundError } from '../../domain/track.js';
 import { found, validId } from './music.controller.js';
@@ -73,6 +73,34 @@ export class AudioController {
       response.end();
       return;
     }
+    await this.send(stream, response);
+  }
+
+  /**
+   * GET / HEAD /api/music/tracks/:trackId/cover?v= — the cover picture; 404 for a track without one. Its address changes
+   * with the picture (`v`, TrackDto.coverUrl), so the browser may keep it for a day without asking again.
+   */
+  @Get('tracks/:trackId/cover')
+  async cover(@Param('trackId') trackId: string, @Req() request: AudioRequest, @Res() response: AudioResponse): Promise<void> {
+    const cover = await found(() => this.delivery.findCover(validId(trackId)));
+    response.setHeader('Cache-Control', 'private, max-age=86400');
+    response.setHeader('ETag', cover.etag);
+    if (header(request.headers['if-none-match'])?.split(',').some((tag) => tag.trim() === cover.etag)) {
+      response.statusCode = 304;
+      response.end();
+      return;
+    }
+    const stream =
+      request.method === 'HEAD'
+        ? null
+        : await found(() => cover.open().catch((error: unknown) => Promise.reject(error instanceof AudioObjectMissingError ? new TrackNotFoundError() : error)));
+    response.setHeader('Content-Type', cover.mimeType);
+    response.setHeader('Content-Length', cover.size);
+    if (stream) await this.send(stream, response);
+    else response.end();
+  }
+
+  private async send(stream: AudioStream, response: AudioResponse): Promise<void> {
     try {
       await pipeline(stream, response);
     } catch (error) {

@@ -1,0 +1,108 @@
+/*
+ * Tokens of the Music page (DESIGN D-17): the only place of the app with translucent floating widgets over a blurred
+ * cover. Nothing outside components/music uses them. White with an alpha instead of the graphite surfaces: they lie on a
+ * picture of any colour. Text on them stays WCAG AA because MusicBackdrop dims bright covers (backdrop.ts).
+ */
+:root {
+  --music-base: #303032;
+  --music-foreground: #f7f8fb;
+  --music-dim: #c5c5cb;
+  --music-ink: #10141b;
+  --music-focus: #8bcaf5;
+  --music-eyebrow: #c4defa;
+  --music-primary-hover: #d5eaff;
+
+  --music-soft: #ffffff10;
+  --music-selected: #ffffff0b;
+  --music-active: #ffffff18;
+  --music-control: #ffffff0d;
+  --music-line: #ffffff20;
+  --music-track: #ffffff33;
+  --music-verse: #ffffff80;
+
+  --music-widget: rgb(17 17 21 / 0.6);
+  --music-widget-strong: rgb(16 16 20 / 0.7);
+  --music-widget-line: #ffffff21;
+  --music-panel: #15151956;
+  --music-dialog: #171b24;
+
+  --music-radius-widget: 21px;
+  --music-shadow-widget: 0 8px 28px #0002, inset 0 1px 0 #ffffff06;
+  --music-blur-widget: 30px;
+}
+
+@theme inline {
+  --color-music-foreground: var(--music-foreground);
+  --color-music-dim: var(--music-dim);
+  --color-music-ink: var(--music-ink);
+  --color-music-focus: var(--music-focus);
+  --color-music-eyebrow: var(--music-eyebrow);
+  --color-music-primary-hover: var(--music-primary-hover);
+  --color-music-soft: var(--music-soft);
+  --color-music-selected: var(--music-selected);
+  --color-music-active: var(--music-active);
+  --color-music-control: var(--music-control);
+  --color-music-line: var(--music-line);
+  --color-music-track: var(--music-track);
+  --color-music-verse: var(--music-verse);
+  --color-music-widget: var(--music-widget);
+  --color-music-widget-strong: var(--music-widget-strong);
+  --color-music-widget-line: var(--music-widget-line);
+  --color-music-panel: var(--music-panel);
+  --color-music-dialog: var(--music-dialog);
+}
+
+/* Widths of the page itself (container queries): `@max-music-phone/music:` and so on. */
+@theme {
+  --container-music-tight: 70rem;
+  --container-music-rail: 60.625rem;
+  --container-music-phone: 45rem;
+}
+
+/*
+ * Geometry of the page. Everything that floats is placed by these, so one breakpoint changes them all:
+ *   edge — from a widget to the screen; gap — between widgets; bar — the player; side — the sidebar;
+ *   gutter — inside the content; tabs — the phone's section bar; dock — what the player (and the tabs) take at the bottom.
+ */
+[data-slot='music-frame'] {
+  --music-edge: clamp(12px, 1.25cqw, 22px);
+  --music-gap: 14px;
+  --music-bar: 88px;
+  --music-side: 222px;
+  --music-gutter: clamp(22px, 2.4cqw, 48px);
+  --music-tabs: 0px;
+  --music-bottom: max(var(--music-edge), env(safe-area-inset-bottom, 0px));
+  --music-dock: calc(var(--music-bottom) + var(--music-bar) + var(--music-gap));
+}
+
+@container music (width < 70rem) {
+  [data-slot='music-frame'] {
+    --music-side: 194px;
+  }
+}
+
+@container music (width < 60.625rem) {
+  [data-slot='music-frame'] {
+    --music-side: 72px;
+  }
+}
+
+@container music (width < 45rem) {
+  [data-slot='music-frame'] {
+    --music-side: 0px;
+    --music-gutter: 17px;
+    --music-edge: 10px;
+    --music-gap: 10px;
+    --music-bar: 68px;
+    --music-tabs: 59px;
+    --music-bottom: calc(var(--music-edge) + env(safe-area-inset-bottom, 0px));
+    --music-dock: calc(var(--music-bottom) + var(--music-bar) + var(--music-tabs) + 2 * var(--music-gap));
+  }
+
+  /* While typing on a phone the software keyboard leaves room for the results alone (as in globals.css). */
+  @media (pointer: coarse) {
+    [data-slot='music-frame']:has(input:focus) :is([data-slot='music-player'], [data-slot='music-tabs']) {
+      display: none;
+    }
+  }
+}

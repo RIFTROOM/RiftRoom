@@ -44,6 +44,7 @@
     "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1",
     "effect": "3.22.6",
     "glob": "14.0.7",
+    "mysql2": "3.25.0",
     "ws": "8.23.0"
   }
 }

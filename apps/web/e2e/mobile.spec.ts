@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
+import { hiddenFocusables, openWorkspace, player, stage, waitForWorkspace } from './helpers';
 
 // Phone sizes from the smallest supported width (320, DESIGN §6 reflow) to large phones.
 for (const viewport of [
@@ -46,7 +46,7 @@ for (const viewport of [
       await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).tap();
       await waitForWorkspace(page, '/music');
       await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toHaveCount(0);
-      await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+      await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });
   });

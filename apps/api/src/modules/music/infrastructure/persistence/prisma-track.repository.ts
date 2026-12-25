@@ -10,7 +10,7 @@ import { isUuid } from './uuid.js';
 /** Serialises the first import of a provider's tracks (pg advisory lock, released with the transaction). */
 const IMPORT_LOCK = 8_020_001;
 
-const METADATA = { id: true, title: true, artists: true, album: true, durationMs: true, attribution: true } as const;
+const METADATA = { id: true, title: true, artists: true, album: true, durationMs: true, attribution: true, genre: true, coverVersion: true, hasLyrics: true } as const;
 
 /** The catalogue over Prisma (B5, B6: models of the `music` schema only). */
 @Injectable()
@@ -52,8 +52,8 @@ export class PrismaTrackRepository implements TrackRepository {
     await this.prisma.client.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK}::bigint)`;
     // Read again under the lock: another request may have stored some of them meanwhile.
     const known = await this.known(provider, tracks);
-    for (const { externalId, title, artists, album, durationMs, attribution } of tracks) {
-      const data = { title, artists: [...artists], album, durationMs, attribution };
+    for (const { externalId, artists, title, album, durationMs, attribution, genre, coverVersion, hasLyrics } of tracks) {
+      const data = { title, artists: [...artists], album, durationMs, attribution, genre, coverVersion, hasLyrics };
       const track = known.get(externalId);
       if (track) {
         await this.prisma.client.track.update({ where: { id: track.id }, data: { ...data, updatedAt: new Date() } });
@@ -73,6 +73,9 @@ function same(track: ProviderTrack, known: Track | undefined): boolean {
     known.album === track.album &&
     known.durationMs === track.durationMs &&
     known.attribution === track.attribution &&
+    known.genre === track.genre &&
+    known.coverVersion === track.coverVersion &&
+    known.hasLyrics === track.hasLyrics &&
     known.artists.length === track.artists.length &&
     known.artists.every((artist, index) => artist === track.artists[index])
   );

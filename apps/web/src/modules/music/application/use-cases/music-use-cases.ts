@@ -1,77 +1,45 @@
-import { currentItem } from '../../domain/queue';
-import type { MusicApiPort } from '../ports/music-api.port';
-import type { PlaybackSessionPort, PlaybackState } from '../ports/playback-session.port';
-import type { MusicStore } from '../state/music-store';
-
-export interface MusicUseCaseDeps {
-  readonly api: MusicApiPort;
-  readonly playback: PlaybackSessionPort;
-  readonly store: MusicStore;
-}
+import { EMPTY_MUSIC } from '../state/music-store';
+import { createMusicContext, type MusicUseCaseDeps } from './context';
+import { createLibraryUseCases } from './library-use-cases';
+import { createPlayerUseCases } from './player-use-cases';
+import { createPlaylistUseCases } from './playlist-use-cases';
 
 /**
- * Music use cases. They talk to the ports and the store only — no React, no router, no Workspace,
- * no Dock / Stage placement. After `dispose()` late results are dropped, commands are ignored and
- * every subscription handed out through `subscribeToPlayback` is released.
+ * The Music use cases: the library, the account's playlists and the player over one store. Everything belongs to ONE
+ * account: `setAccount` with another one, or none, stops the sound and forgets the lists — a late answer for the previous
+ * account is dropped. They know the ports and the store only — no React, no router, no Dock / Stage placement.
  */
-export function createMusicUseCases({ api, playback, store }: MusicUseCaseDeps) {
+export function createMusicUseCases(deps: MusicUseCaseDeps) {
+  const { store } = deps;
+  const context = createMusicContext(deps);
+  const library = createLibraryUseCases(deps, context);
+  const playlists = createPlaylistUseCases(deps, context);
+  const player = createPlayerUseCases(deps, context, { onPlayed: library.played });
   let disposed = false;
-  let loading: Promise<void> | undefined;
-  const subscriptions = new Set<() => void>();
 
-  /** Loads the queue: once; concurrent calls share the request; again only after an error. */
-  function loadMusic(): Promise<void> {
-    if (disposed || store.getState().queueStatus === 'ready') return Promise.resolve();
-    loading ??= (async () => {
-      store.setState({ queueStatus: 'loading' });
-      try {
-        const queue = await api.getQueue();
-        if (!disposed) store.setState({ queue, queueStatus: 'ready' });
-      } catch {
-        if (!disposed) store.setState({ queueStatus: 'error' });
-      } finally {
-        loading = undefined;
-      }
-    })();
-    return loading;
-  }
+  return {
+    ...library.useCases,
+    ...playlists.useCases,
+    ...player.useCases,
 
-  function readPlayback(): PlaybackState {
-    return playback.getState();
-  }
-
-  function subscribeToPlayback(listener: () => void): () => void {
-    if (disposed) return () => {};
-    const unsubscribe = playback.subscribe(listener);
-    const release = () => {
-      if (subscriptions.delete(release)) unsubscribe();
-    };
-    subscriptions.add(release);
-    return release;
-  }
-
-  function togglePlayback(): void {
-    if (!disposed) playback.togglePlayback();
-  }
-
-  /** Likes / unlikes the current track (nothing to like on an empty queue). */
-  function toggleLike(): void {
-    if (disposed) return;
-    const item = currentItem(store.getState().queue);
-    if (!item) return;
-    store.setState(({ liked }) => {
-      const { [item.track.id]: wasLiked, ...rest } = liked;
-      return { liked: wasLiked ? rest : { ...liked, [item.track.id]: true } };
-    });
-  }
-
-  function dispose(): void {
-    if (disposed) return;
-    disposed = true;
-    for (const release of subscriptions) release(); // deleting the visited entry is safe in a Set
-  }
-
-  return { loadMusic, readPlayback, subscribeToPlayback, togglePlayback, toggleLike, dispose };
+    /** Called on every change of the session; the same account again changes nothing. */
+    setAccount(next: string | null): void {
+      if (disposed || next === context.account()) return;
+      context.enter(next);
+      player.reset();
+      store.setState({ ...EMPTY_MUSIC, signedIn: next !== null });
+      library.reset();
+      playlists.reset();
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      context.leave();
+      library.dispose();
+      playlists.dispose();
+      player.dispose();
+    },
+  };
 }
 
 export type MusicUseCases = ReturnType<typeof createMusicUseCases>;

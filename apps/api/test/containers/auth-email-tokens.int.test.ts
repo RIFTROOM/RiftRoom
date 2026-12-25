@@ -71,7 +71,7 @@ describe.each([
     const rows = await database().sql.$queryRaw<{ name: string }[]>`
       SELECT migration_name AS name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name`;
     expect(rows.map(({ name }) => name)).toEqual(await migrationNames());
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(9);
   });
 
   it('accepts a valid token of an existing account', async () => {

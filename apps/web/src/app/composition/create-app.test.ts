@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../platform/http/http-client';
 import { createMemoryStorage } from '../../platform/storage/key-value-storage';
 import { createApp } from './create-app';
-import { createDemoAdapters } from './adapters.demo';
+import { createDemoAdapters, silentDriverLifecycle } from './adapters.demo';
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,23 +34,23 @@ describe('createApp — composition root', () => {
     expect(app.dependencies.chat.store.getState().conversationsStatus).toBe('loading');
   });
 
-  it('wires the Music module to its adapters; the playback session lives until the app is disposed', async () => {
+  it('wires the Music module to its adapters; the player lives until the app is disposed', async () => {
     const adapters = createDemoAdapters();
     const dispose = vi.spyOn(adapters, 'dispose');
     const app = createApp({ apiBaseUrl: '' }, { adapters, history: memory });
     const { music } = app.dependencies;
-    expect(music.playbackSessionId).toBe(adapters.playbackSession.id);
-    await vi.waitFor(() => expect(music.store.getState().queueStatus).toBe('ready'));
+    const { disposed } = silentDriverLifecycle;
+    await vi.waitFor(() => expect(music.store.getState().queue.items).toHaveLength(4));
+    music.useCases.togglePlay();
+    await vi.waitFor(() => expect(music.player.getState().phase).toBe('playing'));
     const listener = vi.fn();
-    music.useCases.subscribeToPlayback(listener);
-    expect(adapters.playbackSession.subscriberCount).toBe(1);
+    music.player.subscribe(listener);
+    listener.mockClear();
 
     app.dispose();
     app.dispose();
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(adapters.playbackSession.disposed).toBe(true);
-    expect(adapters.playbackSession.subscriberCount).toBe(0);
-    expect(listener).not.toHaveBeenCalled();
+    expect(silentDriverLifecycle.disposed - disposed).toBe(1);
   });
 
   it('accepts overrides (dependency injection by composition)', () => {

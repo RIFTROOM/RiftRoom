@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, dock, openWorkspace, stage, visiblePlaybackControls, waitForWorkspace } from './helpers';
+import { axeViolations, dock, openWorkspace, player, stage, visiblePlaybackControls, waitForWorkspace } from './helpers';
 
 /*
  * Chat & Music integration (D-15, redesign 3/3): the Chat and Music pages, compact Now Playing and
@@ -56,24 +56,22 @@ test.describe('Music page and Now Playing (desktop)', () => {
     const nowPlaying = dock(page).getByRole('region', { name: 'Зараз грає' });
     const box = await nowPlaying.boundingBox();
     expect(box?.height ?? 999).toBeLessThan(200);
-    await expect(nowPlaying.getByRole('progressbar', { name: 'Позиція відтворення' })).toHaveJSProperty('value', 44);
+    await expect(nowPlaying.getByRole('progressbar', { name: 'Позиція відтворення' })).toHaveAttribute('aria-valuetext', '2:48 з 6:21');
     expect(await visiblePlaybackControls(page)).toBe(1);
     await nowPlaying.getByRole('button', { name: 'Відтворити' }).click();
-    await nowPlaying.getByRole('button', { name: 'Додати до вподобаного' }).click();
+    await nowPlaying.getByRole('button', { name: 'Додати до улюблених' }).click();
     const engine = await page.locator('[data-playback-engine]').first().getAttribute('data-playback-engine');
     await nowPlaying.getByRole('button', { name: 'Відкрити музику' }).click();
     await expect(page).toHaveURL(/\/music$/);
-    const music = stage(page).getByRole('region', { name: 'Музика' });
     await expect(stage(page).getByRole('heading', { level: 2, name: 'Музика' })).toBeFocused();
-    await expect(music.getByRole('button', { name: 'Пауза' })).toBeVisible();
-    await expect(music.getByRole('button', { name: 'Додати до вподобаного' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(music.getByRole('list', { name: 'Вподобане' })).toContainText('Midnight Echo');
-    await expect(music.getByRole('button', { name: 'Наступний трек — незабаром' })).toBeDisabled();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Додати до улюблених' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(player(page).getByRole('button', { name: 'Наступний трек' })).toBeEnabled();
     await expect(page.locator('[data-playback-engine]')).toHaveCount(1);
     await expect(page.locator('[data-playback-engine]')).toHaveAttribute('data-playback-engine', engine ?? '');
     expect(await visiblePlaybackControls(page)).toBe(1);
     // Collapsing puts Music back into the panel and focus on Now Playing.
-    await music.getByRole('button', { name: 'Згорнути музику' }).click();
+    await page.getByRole('button', { name: 'Згорнути музику' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(dock(page).getByRole('heading', { name: 'Зараз грає' })).toBeFocused();
     await expect(dock(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
@@ -120,7 +118,7 @@ test.describe('phone', () => {
     await mini.getByRole('button', { name: 'Відтворити' }).tap();
     await mini.getByRole('button', { name: /^Відкрити музику:/ }).tap();
     await expect(page).toHaveURL(/\/music$/);
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Міні-плеєр' })).toHaveCount(0);
     expect(await visiblePlaybackControls(page)).toBe(1);
   });
@@ -144,7 +142,7 @@ for (const viewport of [
       expect(await noOverflow(page), path).toBe(true);
       expect(await visiblePlaybackControls(page), path).toBe(1);
       if (path === '/chat/c1') await expect(stage(page).getByRole('textbox', { name: 'Повідомлення' })).toBeInViewport();
-      if (path === '/music') await expect(stage(page).getByRole('button', { name: /^(Відтворити|Пауза)$/ })).toBeInViewport();
+      if (path === '/music') await expect(player(page).getByRole('button', { name: /^(Відтворити|Пауза)$/ })).toBeInViewport();
     }
   });
 }

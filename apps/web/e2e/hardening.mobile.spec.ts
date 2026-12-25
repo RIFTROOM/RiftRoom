@@ -13,8 +13,8 @@ const navigation = (page: Page) => page.getByRole('navigation', { name: 'Осн�
 
 test('touch: every text field is at least 16px, so iOS does not zoom the page on focus', async ({ page }) => {
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-  for (const path of ['/', '/chat', '/chat/c1', '/login', '/register', '/forgot-password']) {
-    if (path.startsWith('/chat') || path === '/') await openWorkspace(page, path);
+  for (const path of ['/', '/chat', '/chat/c1', '/music', '/login', '/register', '/forgot-password']) {
+    if (path.startsWith('/chat') || path === '/music' || path === '/') await openWorkspace(page, path);
     else {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

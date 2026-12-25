@@ -41,4 +41,8 @@ export class LocalAudioProvider implements MusicProvider {
     // A same-origin path, not a signed URL: every request of it checks the session and the availability.
     return file === null ? null : { kind: 'stream', url: MUSIC_ROUTES.audio(trackId), mimeType: file.mimeType };
   }
+
+  getLyrics({ externalId }: TrackSource): Promise<string | null> {
+    return this.library.findLyrics(externalId);
+  }
 }

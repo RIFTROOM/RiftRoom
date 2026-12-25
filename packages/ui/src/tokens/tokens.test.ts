@@ -112,6 +112,22 @@ describe('owner decisions (DESIGN §9)', () => {
   });
 });
 
+describe('D-17: the floating widgets of the Music page', () => {
+  const musicCss = readFileSync(new URL('./music.css', import.meta.url), 'utf8');
+  const own = new Set([...musicCss.matchAll(/^\s*(--music-[\w-]+):/gm)].map((match) => match[1]));
+
+  it('are the only translucent surfaces, with tokens of their own: neither the scale nor the shared theme knows them', () => {
+    expect([...declarations.keys()].filter((name) => name.startsWith('--music'))).toEqual([]);
+    expect(themeCss).not.toContain('--music');
+  });
+
+  it('every colour the utilities use is defined', () => {
+    const refs = [...musicCss.matchAll(/--color-music-[\w-]+:\s*var\((--[\w-]+)\)/g)].map((match) => match[1]);
+    expect(refs.length).toBeGreaterThan(10);
+    for (const ref of refs) expect(own.has(ref), ref).toBe(true);
+  });
+});
+
 describe('Tailwind theme', () => {
   it('disables the default Tailwind palette', () => {
     expect(themeCss).toMatch(/--color-\*:\s*initial;/);

@@ -13,6 +13,7 @@
 @import '@fontsource-variable/inter/opsz.css';
 @import '../tokens/tokens.css';
 @import '../tokens/theme.css';
+@import '../tokens/music.css';
 
 /* Class names used by the package's own components. Tests are not scanned. */
 @source '../';

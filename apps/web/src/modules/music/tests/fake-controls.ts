@@ -2,10 +2,20 @@ import type { PlaybackControlPort, PlaybackControlState, QueueEntry } from '../.
 
 /**
  * A PlaybackControlPort that keeps a queue and a wish to play, nothing more: the real controller is tested in its own
- * module, and both together in app/playback.integration.test.tsx.
+ * module, and both together in app/playback.integration.test.tsx. `set` — what the player reports by itself.
  */
-export function createFakeControls(): PlaybackControlPort {
-  let state: PlaybackControlState = { phase: 'idle', wantsPlay: false, error: null, positionMs: 0, durationMs: null, volume: 1, queue: { items: [], currentIndex: null } };
+export function createFakeControls(): PlaybackControlPort & { set(change: Partial<PlaybackControlState>): void } {
+  let state: PlaybackControlState = {
+    phase: 'idle',
+    wantsPlay: false,
+    error: null,
+    positionMs: 0,
+    durationMs: null,
+    volume: 1,
+    queue: { items: [], currentIndex: null },
+    shuffled: false,
+    repeatOne: false,
+  };
   let last = 0;
   const listeners = new Set<() => void>();
   const set = (change: Partial<PlaybackControlState>) => {
@@ -18,7 +28,12 @@ export function createFakeControls(): PlaybackControlPort {
   };
   const items = () => state.queue.items;
   return {
+    set,
     engineId: 'fake-controls',
+    setQueue: (trackIds, { index = 0, autoplay, positionMs = 0 }) => set({ phase: 'loading', wantsPlay: autoplay, positionMs, queue: { items: trackIds.map(entry), currentIndex: index } }),
+    enqueueNext: (trackId) => set({ queue: { ...state.queue, items: items().toSpliced((state.queue.currentIndex ?? -1) + 1, 0, entry(trackId)) } }),
+    setShuffled: (shuffled) => set({ shuffled }),
+    setRepeatOne: (repeatOne) => set({ repeatOne }),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -32,7 +47,7 @@ export function createFakeControls(): PlaybackControlPort {
     seek: (positionMs) => set({ positionMs }),
     setVolume: (volume) => set({ volume }),
     playNow: (trackId) => set({ phase: 'loading', wantsPlay: true, queue: { items: [...items(), entry(trackId)], currentIndex: items().length } }),
-    jumpTo: () => {},
+    jumpTo: (id) => set({ wantsPlay: true, queue: { ...state.queue, currentIndex: items().findIndex((item) => item.id === id) } }),
     enqueue: (trackId) => set({ queue: { items: [...items(), entry(trackId)], currentIndex: state.queue.currentIndex ?? 0 } }),
     removeFromQueue: (id) => set({ queue: { ...state.queue, items: items().filter((item) => item.id !== id) } }),
     moveInQueue: () => {},

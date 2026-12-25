@@ -44,6 +44,76 @@ describe('LocalController (PlaybackControlPort)', () => {
     expect(queue()).toBe('a [c] b');
   });
 
+  it('a list replaces the queue and starts at the chosen track; silent when it is only put in place', async () => {
+    const { controls, fake, ready, queue, state } = setup();
+    controls.setQueue(['a', 'b', 'c'], { index: 1, autoplay: false, positionMs: 20_000 });
+    await ready();
+    expect(queue()).toBe('a [b] c');
+    expect(state()).toMatchObject({ phase: 'ready', wantsPlay: false, positionMs: 20_000 });
+    expect(fake.take()).not.toContain('play');
+    controls.setQueue(['x', 'y'], { autoplay: true });
+    await ready();
+    expect(queue()).toBe('[x] y');
+    expect(state().phase).toBe('playing');
+  });
+
+  it('the track that plays goes on when it is started from another list', async () => {
+    const { controls, fake, ready, queue, state } = setup();
+    controls.playNow('b');
+    await ready();
+    fake.at(9_000);
+    fake.take();
+    controls.setQueue(['a', 'b', 'c'], { index: 1, autoplay: true });
+    await flush();
+    expect(queue()).toBe('a [b] c');
+    expect(fake.take()).toEqual([]);
+    expect(state()).toMatchObject({ phase: 'playing', positionMs: 9_000 });
+  });
+
+  it('"play next" goes before the rest and never starts sound', async () => {
+    const { controls, fake, ready, queue } = setup();
+    controls.setQueue(['a', 'b'], { autoplay: false });
+    await ready();
+    controls.enqueueNext('x');
+    expect(queue()).toBe('[a] x b');
+    expect(fake.take()).not.toContain('play');
+  });
+
+  it('shuffle keeps what plays, also for lists started later, and can be undone', async () => {
+    const { controls, fake, ready, queue, state } = setup();
+    const tracks = [...'abcdefghij'];
+    controls.setQueue(tracks, { index: 2, autoplay: true });
+    await ready();
+    fake.take();
+    controls.setShuffled(true);
+    expect(state().shuffled).toBe(true);
+    expect(queue().startsWith('a b [c] ')).toBe(true);
+    controls.setShuffled(false);
+    expect(queue()).toBe('a b [c] d e f g h i j');
+    expect(fake.take()).toEqual([]);
+    controls.setShuffled(true);
+    controls.setQueue(tracks, { index: 4, autoplay: true });
+    expect(queue().startsWith('[e] ')).toBe(true);
+    controls.setShuffled(false);
+    expect(queue()).toBe('a b c d [e] f g h i j');
+  });
+
+  it('repeat starts the same track again; "next" still goes on', async () => {
+    const { controls, fake, ready, queue, state } = setup();
+    controls.setQueue(['a', 'b'], { autoplay: true });
+    await ready();
+    controls.setRepeatOne(true);
+    fake.at(60_000);
+    fake.take();
+    fake.emit('ended');
+    expect(fake.take()).toEqual(['seek 0', 'play']);
+    fake.emit('started');
+    expect(queue()).toBe('[a] b');
+    expect(state()).toMatchObject({ phase: 'playing', repeatOne: true });
+    controls.next();
+    expect(queue()).toBe('a [b]');
+  });
+
   it('the end of a track plays the next one; the end of the last one leaves silence', async () => {
     const { controls, fake, ready, queue, state } = setup();
     controls.playNow('a');

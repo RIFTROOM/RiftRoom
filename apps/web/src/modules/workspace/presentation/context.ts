@@ -1,4 +1,4 @@
-import { createContext, use, type ComponentType } from 'react';
+import { createContext, use, type ComponentType, type ReactNode } from 'react';
 import type { NavigationItem, WorkspacePlacement } from '@riftroom/ui';
 import type { WorkspaceApi } from '../application/workspace-api';
 import type { DockableId } from '../domain/dockable';
@@ -12,6 +12,20 @@ export interface DockableSurfaceProps {
   readonly onOpenInStage: (param?: string | null) => void;
   /** Return this module to the Dock — only given while it is in the Stage. */
   readonly onReturnToDock?: () => void;
+  /** Only for a module whose page brings its own frame (`ownsPage`), while it is in the Stage. */
+  readonly page?: SurfacePage;
+}
+
+/** The parts of the app shell a page with a frame of its own must still show, ready to be placed. */
+export interface SurfacePage {
+  /** Accessible name the page's `<main>` must take. */
+  readonly label: string;
+  /** The app's heading and global navigation. */
+  readonly navigation: ReactNode;
+  /** The account, and the app's notice. */
+  readonly account: ReactNode;
+  /** The address of this module at a parameter: links of the page. */
+  readonly hrefOf: (param: string | null) => string;
 }
 
 /**
@@ -37,6 +51,11 @@ export interface DockableSurface {
    * page is not taken by a messenger).
    */
   readonly inContextPanel?: boolean;
+  /**
+   * In the Stage the module covers the whole Workspace with a page of its own (Music, DESIGN D-17): no sidebar, header or
+   * context panel around it. It gets them as `page` and places them itself.
+   */
+  readonly ownsPage?: boolean;
 }
 
 /**

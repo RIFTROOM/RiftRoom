@@ -5,6 +5,8 @@
 >
 > **Змінено лише presentation.** Domain і application Chat / Music, `MusicApiPort`, `PlaybackSessionPort`, `FakePlaybackEngine`, Workspace domain / `computeLayout`, маршрути й токени — без змін.
 
+> **2026-12-25 (D-17):** сторінку Music (§3), `MusicPage` і полицю «Вподобане» замінено новим музичним модулем; опис нижче — історія. Chat, `NowPlaying` у панелі й міні-плеєр чинні — [MUSIC_REDESIGN.md](MUSIC_REDESIGN.md).
+
 ## 1. Компоненти
 
 | `@riftroom/ui` | Де | Що |

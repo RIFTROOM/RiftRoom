@@ -13,7 +13,7 @@ import { preloadable } from './preloadable';
 
 export const dockableDefinitions: readonly DockableDefinition[] = [
   { id: 'chat', dockOrder: 0, basePath: '/chat', param: 'conversationId' },
-  { id: 'music', dockOrder: 1, basePath: '/music' },
+  { id: 'music', dockOrder: 1, basePath: '/music', param: 'view', rememberParam: false },
 ];
 
 /** Document titles of the Stage surfaces (RootRoute reads them). */
@@ -56,6 +56,8 @@ export const dockableSurfaces: readonly DockableSurface[] = [
     Mini: MusicMini,
     // Now Playing lives in the context panel while Music is not the open page.
     inContextPanel: true,
+    // Its page is a frame of its own: floating widgets over the cover (DESIGN D-17).
+    ownsPage: true,
     announcements: { opened: 'Музику відкрито', returned: 'Музику згорнуто в панель «Зараз грає»' },
   },
   {

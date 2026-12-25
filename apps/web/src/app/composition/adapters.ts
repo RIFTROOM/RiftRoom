@@ -1,7 +1,8 @@
 import type { AuthApiPort, AuthSignalsPort } from '../../modules/auth';
 import type { ChatApiPort } from '../../modules/chat';
-import type { MusicApiPort, MusicLibraryPort, PlaybackSessionPort } from '../../modules/music';
-import type { DriverFactories, PlaybackResolver } from '../../modules/playback';
+import type { MusicLibraryPort } from '../../modules/music';
+import type { DriverFactories, PlaybackResolver, SoundProcessor } from '../../modules/playback';
+import type { PlaylistLibraryPort } from '../../modules/playlists';
 import type { FeedPort, FriendsActivityPort } from '../../modules/social';
 import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
 
@@ -14,25 +15,29 @@ import type { RealtimeSocket } from '../../platform/realtime/realtime-socket';
  * Ownership: `createApp` takes the set over and calls `dispose()` once, when the app is disposed —
  * never on a move or a re-render (ADR-0006).
  */
-export type AppAdapters = AppBaseAdapters & (DemoMusicAdapters | PlayerMusicAdapters);
-
-/** The demo: a fixed queue and a session without sound. */
-export interface DemoMusicAdapters {
-  readonly musicApi: MusicApiPort;
-  /** One per app, outside React. */
-  readonly playbackSession: PlaybackSessionPort;
+export interface AppAdapters extends AppContentAdapters {
+  readonly music: MusicAdapters;
 }
 
-/** Real playback (Stage 8): `createApp` builds the tab's one PlaybackEngine from these. */
-export interface PlayerMusicAdapters {
-  readonly player: {
-    readonly library: MusicLibraryPort;
-    readonly resolver: PlaybackResolver;
-    readonly drivers: DriverFactories;
-  };
+/**
+ * `createApp` builds the tab's one PlaybackEngine from these — also in the demo, where only the driver differs: it counts
+ * the time and makes no sound.
+ */
+export interface MusicAdapters {
+  readonly library: MusicLibraryPort;
+  readonly playlists: PlaylistLibraryPort;
+  readonly resolver: PlaybackResolver;
+  readonly drivers: DriverFactories;
+  /** The equalizer in front of the drivers' sound; none — the settings can be tried, nothing is processed. */
+  readonly soundProcessor?: SoundProcessor;
+  /**
+   * The library belongs to this tab and not to an account (the demo): it is open from the start, for guests too, with
+   * this queue — in place and silent.
+   */
+  readonly open?: { readonly trackIds: readonly string[]; readonly positionMs: number };
 }
 
-export interface AppBaseAdapters {
+export interface AppContentAdapters {
   /** Sign-in, registration, the session (demo: a local demo profile in this tab; local API: HTTP + HttpOnly cookie). */
   readonly authApi: AuthApiPort;
   /** Other tabs / the tab coming back → Auth reads the session again (the local-API set; the demo needs none). */
@@ -47,6 +52,6 @@ export interface AppBaseAdapters {
    * to the RealtimeClient. The demo has none — nothing in the demo leaves the browser.
    */
   readonly realtimeSocket?: () => RealtimeSocket;
-  /** Releases what the set holds (the demo's playback session, the tab signals). Idempotent. */
+  /** Releases what the set holds (the tab signals). Idempotent. */
   dispose(): void;
 }
