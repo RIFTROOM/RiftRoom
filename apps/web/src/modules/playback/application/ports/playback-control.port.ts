@@ -13,6 +13,18 @@ export interface PlaybackControlState {
   /** 0…1. */
   readonly volume: number;
   readonly queue: LocalQueue;
+  /** Upcoming tracks come in a random order; lists played later are shuffled too. */
+  readonly shuffled: boolean;
+  /** The current track starts again when it ends. */
+  readonly repeatOne: boolean;
+}
+
+export interface QueueStart {
+  /** The entry to begin with; default — the first. */
+  readonly index?: number;
+  /** Starts the sound (a user's press); otherwise the track is only shown. */
+  readonly autoplay: boolean;
+  readonly positionMs?: number;
 }
 
 /**
@@ -39,10 +51,16 @@ export interface PlaybackControlPort {
 
   /** Plays the track now, right after the current entry; the rest of the queue stays. The current track just goes on. */
   playNow(trackId: string): void;
+  /** The list instead of the queue. When it begins with the track that is already current, that track just goes on. */
+  setQueue(trackIds: readonly string[], start: QueueStart): void;
   /** Plays an entry of the queue. */
   jumpTo(entryId: string): void;
   /** Adds to the end. Never starts sound. */
   enqueue(trackId: string): void;
+  /** Adds right after the current entry. Never starts sound. */
+  enqueueNext(trackId: string): void;
+  setShuffled(shuffled: boolean): void;
+  setRepeatOne(repeatOne: boolean): void;
   removeFromQueue(entryId: string): void;
   moveInQueue(entryId: string, step: 1 | -1): void;
   clearUpcoming(): void;

@@ -20,14 +20,32 @@ export interface Track {
   readonly artists: readonly string[];
   /** `null` when the duration is not known (ADR-0004: `durationMs: number | null`). */
   readonly durationMs: number | null;
+  readonly album?: string;
+  readonly genre?: string;
+  /** The cover picture; absent — there is none. */
+  readonly coverUrl?: string;
+  /** There is a text to ask for. */
+  readonly hasLyrics?: true;
   /** The credit line the licence asks to show; absent — none is needed. */
   readonly attribution?: string;
+}
+
+export interface TrackInput {
+  readonly id: string;
+  readonly title: string;
+  readonly artists: readonly string[];
+  readonly durationMs: number | null;
+  readonly album?: string | null;
+  readonly genre?: string | null;
+  readonly coverUrl?: string | null;
+  readonly hasLyrics?: boolean;
+  readonly attribution?: string | null;
 }
 
 export type TrackError = 'invalid-track-id' | 'empty-title' | 'no-artists' | 'invalid-duration';
 
 /** Validates raw catalogue data (from an adapter) into a Track. */
-export function createTrack(input: { id: string; title: string; artists: readonly string[]; durationMs: number | null; attribution?: string | null }): Result<Track, TrackError> {
+export function createTrack(input: TrackInput): Result<Track, TrackError> {
   const id = trackId(input.id);
   if (!id.ok) return id;
   const title = input.title.trim();
@@ -36,15 +54,16 @@ export function createTrack(input: { id: string; title: string; artists: readonl
   if (artists.length === 0) return fail('no-artists');
   const { durationMs } = input;
   if (durationMs !== null && (!Number.isInteger(durationMs) || durationMs <= 0)) return fail('invalid-duration');
-  const attribution = input.attribution?.trim();
-  return ok({ id: id.value, title, artists, durationMs, ...(attribution ? { attribution } : {}) });
-}
-
-/**
- * How far into the track a position is, 0–100 (rounded), clamped to the track. Unknown duration or
- * position → 0: the interface shows the start, never a guess.
- */
-export function trackProgress(track: Track, positionMs: number): number {
-  if (track.durationMs === null || !Number.isFinite(positionMs) || positionMs <= 0) return 0;
-  return Math.round((Math.min(positionMs, track.durationMs) / track.durationMs) * 100);
+  const [album, genre, coverUrl, attribution] = [input.album, input.genre, input.coverUrl, input.attribution].map((text) => text?.trim());
+  return ok({
+    id: id.value,
+    title,
+    artists,
+    durationMs,
+    ...(album && { album }),
+    ...(genre && { genre }),
+    ...(coverUrl && { coverUrl }),
+    ...(input.hasLyrics && { hasLyrics: true }),
+    ...(attribution && { attribution }),
+  });
 }

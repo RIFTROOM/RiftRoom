@@ -17,6 +17,8 @@ export interface DockableDefinition {
    * `/chat/:conversationId`. Its value is an opaque id the Workspace only validates and carries.
    */
   readonly param?: string;
+  /** false — "open X" always leads to the base route: the parameter is a section of a page, not a place to come back to. */
+  readonly rememberParam?: false;
 }
 
 export interface DockableRegistry {

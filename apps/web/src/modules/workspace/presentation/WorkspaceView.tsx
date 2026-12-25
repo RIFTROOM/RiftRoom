@@ -10,6 +10,7 @@ import {
   Button,
   House,
   NavigationSidebar,
+  NavigationStrip,
   Search,
   Users,
   WorkspaceDock,
@@ -17,13 +18,16 @@ import {
   WorkspaceFrame,
   WorkspaceHeader,
   WorkspaceStage,
+  cn,
   type NavigationItem,
   type NavigationLinkRenderProps,
 } from '@riftroom/ui';
-import { useWorkspaceContext, type DockableSurface, type WorkspaceAccount } from './context';
+import { useWorkspaceContext, type DockableSurface, type SurfacePage, type WorkspaceAccount } from './context';
 import { SurfaceFrame } from './SurfaceFrame';
 
 const HOME_ID = 'home';
+const STAGE_LABEL = 'Головна область';
+const NAVIGATION_LABEL = 'Основна навігація';
 const SEARCH_SOON = 'Пошук людей, музики й постів — незабаром';
 
 /** Sections of the app that do not exist yet: in the sidebar, disabled and named so (D-15). */
@@ -107,15 +111,19 @@ function HeaderSearch() {
 }
 
 /** Phones have no sidebar profile (the bottom bar has no room): the account sits in the top bar. */
-function HeaderAccount({ account }: { account: WorkspaceAccount }) {
+function HeaderAccount({ account, className }: { account: WorkspaceAccount; className?: string }) {
   return (
     <AccountLink
       account={account}
       aria-label={account.label}
-      className="ml-1 inline-flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background @3xl/workspace:hidden"
+      className={cn(
+        'inline-flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        className,
+      )}
     >
       <Avatar aria-hidden="true" className="size-8">
-        <AvatarFallback className="bg-surface-2 text-caption text-foreground">{account.initials}</AvatarFallback>
+        {/* One letter: it begins the name in the label, as two initials do not (WCAG 2.5.3). */}
+        <AvatarFallback className="bg-surface-2 text-caption text-foreground">{[...account.initials][0]}</AvatarFallback>
       </Avatar>
     </AccountLink>
   );
@@ -135,7 +143,7 @@ function HeaderActions({ notice, account }: { notice?: { label: string; descript
       <Button variant="ghost" size="icon-lg" disabled aria-label="Сповіщення (незабаром)" className="text-muted-foreground">
         <Bell strokeWidth={1.75} />
       </Button>
-      <HeaderAccount account={account} />
+      <HeaderAccount account={account} className="ml-1 @3xl/workspace:hidden" />
     </>
   );
 }
@@ -222,12 +230,57 @@ export function WorkspaceView() {
   const mini = surfaces.find((surface) => surface.Mini && surface.id !== stageId);
   const Mini = mini?.Mini;
   const announcement = move ? announce(move, surfaceFor) : '';
-
-  return (
-    <div ref={frameRef} className="contents">
+  const announcer = (
     <output aria-live="polite" aria-atomic="true" className="sr-only" data-testid="workspace-announcer">
       {announcement}
     </output>
+  );
+
+  // A module with a page of its own: the shell steps aside and hands over what must stay reachable. Focus, scroll memory
+  // and the announcement work as everywhere — they need only the surface's frame.
+  if (StageSurface && stageSurface.ownsPage && stageId !== null && layout.stage.kind === 'dockable') {
+    const page: SurfacePage = {
+      label: STAGE_LABEL,
+      navigation: (
+        <>
+          <h1 className="sr-only">RIFTROOM</h1>
+          <NavigationStrip label={NAVIGATION_LABEL} items={navItems} activeId={stageId} renderLink={renderNavLink} />
+        </>
+      ),
+      account: (
+        <>
+          {notice && (
+            <Badge variant="outline" className="hidden border-foreground/30 text-foreground lg:inline-flex" title={notice.description}>
+              {notice.label}
+            </Badge>
+          )}
+          <HeaderAccount account={account} />
+        </>
+      ),
+      hrefOf: (param) => {
+        const path = useCases.stagePath(stageId, param);
+        return path.ok ? path.value : '/';
+      },
+    };
+    return (
+      <div ref={frameRef} className="contents">
+        {announcer}
+        <SurfaceFrame key={stageId} id={stageId} param={layout.stage.param} onReady={onSurfaceReady}>
+          <StageSurface
+            placement="stage"
+            param={layout.stage.param}
+            page={page}
+            onOpenInStage={(param) => useCases.openInStage(stageId, param)}
+            onReturnToDock={() => useCases.returnToDock(stageId)}
+          />
+        </SurfaceFrame>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={frameRef} className="contents">
+    {announcer}
     <WorkspaceFrame
       header={
         <WorkspaceHeader brand={<Brand />} actions={<HeaderActions notice={notice} account={account} />}>
@@ -237,7 +290,7 @@ export function WorkspaceView() {
       }
       navigation={
         <NavigationSidebar
-          label="Основна навігація"
+          label={NAVIGATION_LABEL}
           items={navItems}
           activeId={stageId ?? HOME_ID}
           renderLink={renderNavLink}
@@ -271,7 +324,7 @@ export function WorkspaceView() {
       }
       stage={
         <WorkspaceStage
-          label="Головна область"
+          label={STAGE_LABEL}
           // No module in the main area → Home (the Feed), framed like any surface so its scroll
           // position survives a module taking the main area and leaving it again.
           home={

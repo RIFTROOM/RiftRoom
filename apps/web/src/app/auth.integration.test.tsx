@@ -35,7 +35,8 @@ describe('demo session', () => {
   it('guest → "Увійти" from Music → demo session → back on Music, the profile in the sidebar', async () => {
     const user = userEvent.setup();
     const { app, location } = renderApp('/music');
-    const signIn = await within(await findNav()).findByRole('link', { name: /Увійти/ });
+    // The Music page places the account in its own header.
+    const signIn = await screen.findByRole('link', { name: /Увійти/ });
     expect(signIn.getAttribute('href')).toBe('/login?returnTo=%2Fmusic');
     await user.click(signIn);
     expect(await screen.findByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
@@ -43,6 +44,9 @@ describe('demo session', () => {
 
     await signInDemo(user);
     await waitFor(() => expect(location()).toBe('/music'));
+    expect((await screen.findByRole('link', { name: /Демо-користувач/ })).getAttribute('href')).toBe('/account');
+    expect(screen.queryByRole('link', { name: /Увійти/ })).toBeNull();
+    await act(() => app.router.navigate('/'));
     const profile = await within(await findNav()).findByRole('link', { name: /Демо-користувач/ });
     expect(profile.getAttribute('href')).toBe('/account');
     expect(profile.textContent).toContain('Деморежим');
@@ -209,9 +213,9 @@ describe('routing', () => {
     // State of the other modules before signing out.
     const { chat, music } = app.dependencies;
     chat.useCases.setDraft('c1', 'чернетка');
-    await waitFor(() => expect(music.store.getState().queueStatus).toBe('ready'));
-    music.useCases.togglePlayback();
-    const playing = music.useCases.readPlayback();
+    await waitFor(() => expect(music.store.getState().queue.items).toHaveLength(4));
+    music.useCases.togglePlay();
+    const { queue } = music.store.getState();
 
     await user.click(screen.getByRole('button', { name: 'Вийти' }));
     await waitFor(() => expect(location()).toBe('/'));
@@ -220,7 +224,8 @@ describe('routing', () => {
     expect(sessionStorage.get(SESSION_KEY)).toBeNull();
     expect(screen.getByTestId('auth-announcer').textContent).toBe('Ви вийшли з демосесії.');
     expect(chat.store.getState().drafts).toEqual({ c1: 'чернетка' });
-    expect(music.useCases.readPlayback()).toBe(playing);
+    expect(music.store.getState().queue).toBe(queue);
+    expect(music.player.getState().wantsPlay).toBe(true);
     expect(within(stage()).queryByRole('heading', { level: 2, name: 'Головна' })).toBeTruthy();
   });
 });

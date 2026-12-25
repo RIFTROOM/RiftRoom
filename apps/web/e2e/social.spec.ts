@@ -86,18 +86,16 @@ test.describe('Post actions', () => {
 });
 
 test.describe('Friends Activity', () => {
-  test('desktop: in the context panel under Now Playing, labelled demo; stays there on /chat and /music', async ({ page }) => {
+  test('desktop: in the context panel under Now Playing, labelled demo; stays there on /chat', async ({ page }) => {
     await openWorkspace(page, '/');
     const friends = dock(page).getByRole('region', { name: 'Друзі зараз' });
     await expect(friends).toContainText('Демо-статуси, не в реальному часі');
     await expect(friends.getByRole('listitem')).toHaveCount(4);
     await expect(friends.getByRole('listitem').first()).toContainText('Ірина Бондар, у мережі');
     await expect(friends.getByRole('button')).toHaveCount(0);
-    for (const path of ['/chat', '/music']) {
-      await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: path === '/chat' ? 'Чат' : 'Музика' }).click();
-      await waitForWorkspace(page, path);
-      await expect(dock(page).getByRole('region', { name: 'Друзі зараз' })).toBeVisible();
-    }
+    await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Чат' }).click();
+    await waitForWorkspace(page, '/chat');
+    await expect(dock(page).getByRole('region', { name: 'Друзі зараз' })).toBeVisible();
   });
 
   for (const viewport of [

@@ -1,217 +1,181 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMusicPlayerModule } from '../music.module';
-import { MusicSignedOutError, type LibraryPage, type MusicLibraryPort } from '../application/ports/music-library.port';
-import { SEARCH_DELAY_MS } from '../application/use-cases/player-use-cases';
-import { createTrack, type Track, type TrackId } from '../domain/track';
-import { createFakeControls } from './fake-controls';
+import type { Lyrics } from '../domain/lyrics';
+import { id, ids, page, settle, setup } from './setup';
 
-const track = (id: string): Track => {
-  const result = createTrack({ id, title: `Трек ${id}`, artists: ['Synth'], durationMs: 30_000 });
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
-};
-const page = (ids: string, { liked = '', nextCursor = null as string | null } = {}): LibraryPage => ({
-  tracks: [...ids].map((id) => ({ track: track(id), liked: liked.includes(id) })),
-  nextCursor,
-});
-const id = (raw: string) => raw as TrackId;
-
-function setup() {
-  const library = {
-    search: vi.fn<MusicLibraryPort['search']>(async () => page('abc', { liked: 'b' })),
-    liked: vi.fn<MusicLibraryPort['liked']>(async () => page('b', { liked: 'b' })),
-    setLiked: vi.fn<MusicLibraryPort['setLiked']>(async () => undefined),
-  };
-  const onSignedOut = vi.fn();
-  const controls = createFakeControls();
-  const music = createMusicPlayerModule({ library, controls, onSignedOut });
-  const player = music.player!;
-  const shown = (name: 'results' | 'liked') => music.store.getState().library![name].tracks.map((item) => item.id).join('');
-  return { library, onSignedOut, controls, music, player, shown, state: music.store.getState };
+async function signedIn() {
+  const context = setup();
+  context.use.setAccount('ann');
+  await settle();
+  return context;
 }
-
-const settle = () => vi.advanceTimersByTimeAsync(0);
 
 describe('player use cases', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it('a guest has no library and asks the API for nothing', async () => {
-    const { library, player, state } = setup();
-    player.setAccount(null);
-    player.setQuery('дрон');
-    player.playTrack(id('a'));
-    player.loadMore('results');
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(library.search).not.toHaveBeenCalled();
-    expect(state().library).toMatchObject({ signedIn: false, query: '' });
+  it('a press on a track plays its list from there; on the playing one — pauses it', async () => {
+    const { use, controls, queued, state } = await signedIn();
+    use.playList(ids('abc'), id('b'));
+    expect(queued()).toBe('abc');
+    expect(state().queue.currentIndex).toBe(1);
+    expect(controls.getState().wantsPlay).toBe(true);
+    use.playList(ids('abc'), id('b'));
+    expect(controls.getState().wantsPlay).toBe(false);
+    use.playList(ids('abc'), id('zzz'));
+    expect(state().queue.currentIndex).toBe(1);
+  });
+
+  it('"play all" begins with the first track, or anywhere when shuffled', async () => {
+    const { use, state } = await signedIn();
+    use.playAll([]);
     expect(state().queue.items).toEqual([]);
-  });
-
-  it('signing in loads the catalogue and "liked" once; nothing plays', async () => {
-    const { library, player, shown, state, controls } = setup();
-    player.setAccount('ann');
-    player.setAccount('ann');
-    await settle();
-    expect(shown('results')).toBe('abc');
-    expect(shown('liked')).toBe('b');
-    expect(state().liked).toEqual({ b: true });
-    expect(library.search).toHaveBeenCalledTimes(1);
-    expect(controls.getState()).toMatchObject({ phase: 'idle', wantsPlay: false });
-  });
-
-  it('searches when the typing stops, trims the query, and drops the answer of an older search', async () => {
-    const { library, player, shown } = setup();
-    player.setAccount('ann');
-    await settle();
-    const answers: ((value: LibraryPage) => void)[] = [];
-    library.search.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    for (const text of ['д', 'др', 'дрон ']) player.setQuery(text);
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
-    expect(library.search).toHaveBeenCalledTimes(2);
-    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['дрон', null]);
-    player.setQuery('кроки');
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
-    expect(library.search.mock.calls[1]![2]!.signal!.aborted).toBe(true);
-    answers[1]!(page('c'));
-    answers[0]!(page('a'));
-    await settle();
-    expect(shown('results')).toBe('c');
-  });
-
-  it('pages without repeating a track; a failed page keeps the list and can be asked again', async () => {
-    const { library, player, shown, state } = setup();
-    library.search.mockResolvedValueOnce(page('ab', { nextCursor: 'after-b' }));
-    player.setAccount('ann');
-    await settle();
-    expect(state().library!.results.hasMore).toBe(true);
-    library.search.mockRejectedValueOnce(new Error('offline'));
-    player.loadMore('results');
-    await settle();
-    expect(state().library!.results.status).toBe('error');
-    expect(shown('results')).toBe('ab');
-    library.search.mockResolvedValueOnce(page('bc'));
-    player.loadMore('results');
-    await settle();
-    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['', 'after-b']);
-    expect(shown('results')).toBe('abc');
-    expect(state().library!.results).toMatchObject({ status: 'ready', hasMore: false });
-  });
-
-  it('a failed new search is retried as a new search, not as the next page of the old one', async () => {
-    const { library, player, shown } = setup();
-    library.search.mockResolvedValueOnce(page('ab', { nextCursor: 'after-b' }));
-    player.setAccount('ann');
-    await settle();
-    library.search.mockRejectedValueOnce(new Error('offline'));
-    player.setQuery('дрон');
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
-    library.search.mockResolvedValueOnce(page('c'));
-    player.loadMore('results');
-    await settle();
-    expect(library.search.mock.lastCall!.slice(0, 2)).toEqual(['дрон', null]);
-    expect(shown('results')).toBe('c');
-  });
-
-  it('a like shows at once, on every view, and is saved; quick presses end in the last wish', async () => {
-    const { library, player, shown, state } = setup();
-    player.setAccount('ann');
-    await settle();
-    const answers: (() => void)[] = [];
-    library.setLiked.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    player.toggleLike(id('a'));
-    expect(state().liked).toEqual({ a: true, b: true });
-    expect(shown('liked')).toBe('ab');
-    player.toggleLike(id('a'));
-    player.toggleLike(id('a'));
-    player.toggleLike(id('a')); // the last wish: not liked
-    expect(library.setLiked.mock.calls).toEqual([['a', true]]);
-    answers[0]!();
-    await settle();
-    expect(library.setLiked.mock.calls).toEqual([['a', true], ['a', false]]);
-    answers[1]!();
-    await settle();
-    expect(library.setLiked).toHaveBeenCalledTimes(2);
-    expect(shown('liked')).toBe('b');
-  });
-
-  it('a like that was not saved goes back, with a word about it', async () => {
-    const { library, player, shown, state } = setup();
-    player.setAccount('ann');
-    await settle();
-    library.setLiked.mockRejectedValueOnce(new Error('offline'));
-    player.toggleLike(id('b'));
-    expect(shown('liked')).toBe('');
-    await settle();
-    expect(state().liked).toEqual({ b: true });
-    expect(shown('liked')).toBe('b');
-    expect(state().library!.likeFailed).toBe(true);
-    player.toggleLike(id('b'));
-    await settle();
-    expect(state().library!.likeFailed).toBe(false);
-    expect(state().liked).toEqual({});
-  });
-
-  it('the queue shows the tracks of the player', async () => {
-    const { music, player, state } = setup();
-    player.setAccount('ann');
-    await settle();
-    player.playTrack(id('a'));
-    player.enqueue(id('c'));
-    player.enqueue(id('c'));
-    expect(state().queue.items.map((item) => item.track.id)).toEqual(['a', 'c', 'c']);
+    use.playAll(ids('abc'));
     expect(state().queue.currentIndex).toBe(0);
-    player.removeEntry(state().queue.items[1]!.id);
-    expect(state().queue.items).toHaveLength(2);
-    music.useCases.toggleLike();
-    expect(state().liked).toMatchObject({ a: true });
+    vi.spyOn(Math, 'random').mockReturnValue(0.9);
+    use.toggleShuffle();
+    use.playAll(ids('abc'));
+    expect(state().queue.currentIndex).toBe(2);
   });
 
-  it('another account, or none: silence, and nothing of the previous one is left or comes late', async () => {
-    const { library, player, controls, state, shown } = setup();
-    player.setAccount('ann');
+  it('the queue shows the tracks of the player; adding never starts sound', async () => {
+    const { use, controls, queued, state } = await signedIn();
+    use.enqueue(id('a'));
+    use.enqueue(id('c'));
+    use.enqueueNext(id('b'));
+    expect(queued()).toBe('abc');
+    expect(state().note?.kind).toBe('queued-next');
+    expect(controls.getState().wantsPlay).toBe(false);
+    use.removeEntry(state().queue.items[1]!.id);
+    expect(queued()).toBe('ac');
+    use.playEntry(state().queue.items[1]!.id);
+    expect(state().queue.currentIndex).toBe(1);
+    use.playEntry(state().queue.items[1]!.id);
+    expect(controls.getState().wantsPlay).toBe(false);
+  });
+
+  it('a queue that was put in place before its tracks are known appears with them', async () => {
+    const { use, controls, queued } = setup();
+    use.setAccount('ann');
+    controls.setQueue(['a', 'b'], { autoplay: false });
+    expect(queued()).toBe('');
     await settle();
-    player.playTrack(id('a'));
-    let late!: (value: LibraryPage) => void;
-    library.search.mockImplementationOnce(
+    expect(queued()).toBe('ab');
+  });
+
+  it('a started track is recorded once and is the first of "recently played"; a pause changes nothing', async () => {
+    const { library, use, controls, shown } = await signedIn();
+    use.playList(ids('abc'), id('a'));
+    expect(library.recordPlayed).not.toHaveBeenCalled();
+    controls.set({ phase: 'playing' });
+    controls.set({ phase: 'paused' });
+    controls.set({ phase: 'playing' });
+    expect(library.recordPlayed.mock.calls).toEqual([['a']]);
+    expect(shown('recent')).toBe('ac');
+  });
+
+  it('the picture behind the page is the cover of what sounds: from the first sound, through a pause, until the queue ends', async () => {
+    const { library, use, controls, state } = setup();
+    library.search.mockResolvedValueOnce(page('ab', { more: { coverUrl: '/cover' } }));
+    library.recent.mockResolvedValueOnce(page(''));
+    library.liked.mockResolvedValueOnce(page(''));
+    use.setAccount('ann');
+    await settle();
+    use.playList(ids('ab'), id('a'));
+    expect(state().backdropUrl).toBeNull();
+    controls.set({ phase: 'playing' });
+    expect(state().backdropUrl).toBe('/cover');
+    controls.set({ phase: 'paused' });
+    await settle();
+    expect(state().backdropUrl).toBe('/cover');
+    // One track ends and the next one is already on its way.
+    controls.set({ phase: 'ended' });
+    controls.set({ phase: 'loading', queue: { ...controls.getState().queue, currentIndex: 1 } });
+    await settle();
+    expect(state().backdropUrl).toBe('/cover');
+    controls.set({ phase: 'ended' });
+    await settle();
+    expect(state().backdropUrl).toBeNull();
+  });
+
+  it('mute goes back to the volume it was; from silence — to an audible one', async () => {
+    const { use, controls } = await signedIn();
+    use.setVolume(0.4);
+    use.toggleMute();
+    expect(controls.getState().volume).toBe(0);
+    use.toggleMute();
+    expect(controls.getState().volume).toBe(0.4);
+  });
+
+  it('shuffle and repeat are said aloud', async () => {
+    const { use, controls, state } = await signedIn();
+    use.toggleShuffle();
+    expect(state().note).toMatchObject({ kind: 'shuffle-on' });
+    use.toggleRepeat();
+    expect(controls.getState()).toMatchObject({ shuffled: true, repeatOne: true });
+    const { id: first } = state().note!;
+    use.toggleRepeat();
+    expect(state().note).toEqual({ id: first + 1, kind: 'repeat-off' });
+  });
+
+  it('a session that has ended is told once', async () => {
+    const { controls, onSignedOut } = await signedIn();
+    controls.set({ error: 'signed-out', phase: 'paused' });
+    controls.set({ positionMs: 5 });
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+async function withText() {
+  const context = setup();
+  context.library.search.mockResolvedValueOnce(page('ab', { more: { hasLyrics: true } }));
+  context.library.recent.mockResolvedValueOnce(page(''));
+  context.library.liked.mockResolvedValueOnce(page(''));
+  context.use.setAccount('ann');
+  await settle();
+  context.use.playList(ids('ab'), id('a'));
+  return context;
+}
+
+describe('the text of the current track', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('is asked for once; a line starts the track from there', async () => {
+    const { library, use, state, controls } = await withText();
+    await use.loadText();
+    await use.loadText();
+    expect(library.lyrics).toHaveBeenCalledTimes(1);
+    expect(state().text).toMatchObject({ trackId: 'a', status: 'ready', lyrics: { synced: true } });
+    controls.pause();
+    use.playFromLine(12_000);
+    expect(controls.getState()).toMatchObject({ positionMs: 12_000, wantsPlay: true });
+  });
+
+  it('a track without one is not asked about', async () => {
+    const { library, use, state } = await signedIn();
+    use.playList(ids('a'), id('a'));
+    await use.loadText();
+    expect(library.lyrics).not.toHaveBeenCalled();
+    expect(state().text).toEqual({ trackId: 'a', status: 'none', lyrics: null });
+  });
+
+  it('a failure can be tried again; a late text of the previous track is dropped', async () => {
+    const { library, use, state } = await withText();
+    library.lyrics.mockRejectedValueOnce(new Error('offline'));
+    await use.loadText();
+    expect(state().text?.status).toBe('error');
+    let late!: (value: Lyrics) => void;
+    library.lyrics.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           late = resolve;
         }),
     );
-    player.setQuery('трек');
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
-
-    library.search.mockResolvedValueOnce(page('x'));
-    library.liked.mockResolvedValueOnce(page(''));
-    player.setAccount('bob');
-    expect(controls.getState()).toMatchObject({ phase: 'idle', queue: { items: [] } });
-    expect(state()).toMatchObject({ liked: {}, queue: { items: [] }, library: { query: '', signedIn: true } });
-    late(page('abc', { liked: 'abc' }));
-    await settle();
-    expect(shown('results')).toBe('x');
-    expect(state().liked).toEqual({});
-    player.setAccount(null);
-    expect(state().library).toMatchObject({ signedIn: false, results: { tracks: [] } });
-  });
-
-  it('401 is told to whoever owns the session', async () => {
-    const { library, player, onSignedOut } = setup();
-    library.search.mockRejectedValueOnce(new MusicSignedOutError());
-    player.setAccount('ann');
-    await settle();
-    expect(onSignedOut).toHaveBeenCalledTimes(1);
-  });
-
-  it('after dispose nothing happens any more', async () => {
-    const { library, music, player } = setup();
-    player.setAccount('ann');
-    await settle();
-    player.setQuery('дрон');
-    music.dispose();
-    music.dispose();
-    player.setAccount('bob');
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(library.search).toHaveBeenCalledTimes(1);
+    const slow = use.loadText();
+    use.playList(ids('ab'), id('b'));
+    await use.loadText();
+    late({ synced: false, lines: [] });
+    await slow;
+    expect(state().text).toMatchObject({ trackId: 'b', status: 'ready', lyrics: { synced: true } });
   });
 });

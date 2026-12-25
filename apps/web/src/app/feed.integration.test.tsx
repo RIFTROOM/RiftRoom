@@ -137,7 +137,7 @@ describe('Home — the social Feed', () => {
     const { app } = await renderApp('/');
     await waitForWorkspace({ dock: ['Музика'] });
     const music: MusicModuleApi = app.dependencies.music;
-    await waitFor(() => expect(music.store.getState().queueStatus).toBe('ready'));
+    await waitFor(() => expect(music.store.getState().queue.items).toHaveLength(4));
     const before = music.store.getState().queue;
     const attach = within(stage()).getByRole('button', { name: 'Додати поточний трек' }) as HTMLButtonElement;
     await waitFor(() => expect(attach.disabled).toBe(false));

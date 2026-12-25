@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { axeViolations, hiddenFocusables, openWorkspace, stage, waitForWorkspace } from './helpers';
+import { axeViolations, hiddenFocusables, openWorkspace, player, stage, waitForWorkspace } from './helpers';
 
 // Stage 4.6 — Auth module & demo session UX, end to end on the production build (demo adapter).
 // Nothing here waits for time: every step waits for what the user would see.
@@ -115,14 +115,15 @@ test.describe('Auth (demo session)', () => {
 
   test('Demo → Reload: the session is restored; the URL and the page stay', async ({ page }) => {
     await openWorkspace(page, '/music');
-    await rail(page).getByRole('link', { name: 'Увійти' }).click();
+    // The Music page places the account in its own header.
+    await page.getByRole('link', { name: 'Увійти' }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fmusic$/);
     await signInWithDemo(page);
     await expect(page).toHaveURL(/\/music$/);
     await waitForWorkspace(page, '/music');
     await page.reload();
     await waitForWorkspace(page, '/music');
-    await expect(rail(page).getByRole('link', { name: /Демо-користувач/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Демо-користувач/ })).toBeVisible();
   });
 
   test('Demo → Chat → Music: the draft and the playback session survive signing in and moving', async ({ page }) => {
@@ -130,19 +131,19 @@ test.describe('Auth (demo session)', () => {
     await stage(page).getByRole('textbox', { name: 'Повідомлення' }).fill('Зберемося о дев’ятій');
     await rail(page).getByRole('link', { name: 'Музика' }).click();
     await waitForWorkspace(page, '/music');
-    await stage(page).getByRole('button', { name: 'Відтворити' }).click();
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await player(page).getByRole('button', { name: 'Відтворити' }).click();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
 
-    await rail(page).getByRole('link', { name: 'Увійти' }).click();
+    await page.getByRole('link', { name: 'Увійти' }).click();
     await signInWithDemo(page);
     await waitForWorkspace(page, '/music');
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await rail(page).getByRole('link', { name: 'Чат' }).click();
     await expect(page).toHaveURL(/\/chat\/c1$/);
     await expect(stage(page).getByRole('textbox', { name: 'Повідомлення' })).toHaveValue('Зберемося о дев’ятій');
     await rail(page).getByRole('link', { name: 'Музика' }).click();
     await waitForWorkspace(page, '/music');
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
   });
 
   test('Social: the composer publishes as the demo user, and as "Гість" again after logout', async ({ page }) => {
@@ -185,7 +186,7 @@ test.describe('Auth (demo session)', () => {
   test('Back / Forward: between the forms, and never back onto a form after signing in', async ({ page }) => {
     // History: /music → /login?returnTo → /register?returnTo; back to /login; sign in (replaces /login).
     await openWorkspace(page, '/music');
-    await rail(page).getByRole('link', { name: 'Увійти' }).click();
+    await page.getByRole('link', { name: 'Увійти' }).click();
     await page.getByRole('link', { name: 'Створити обліковий запис' }).click();
     await expect(authMain(page, 'Створення облікового запису')).toBeVisible();
     await expect(page).toHaveURL(/\/register\?returnTo=%2Fmusic$/);
@@ -201,7 +202,7 @@ test.describe('Auth (demo session)', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/music$/);
     await waitForWorkspace(page, '/music');
-    await expect(rail(page).getByRole('link', { name: /Демо-користувач/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Демо-користувач/ })).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/music$/);
     // Forward onto the old /register entry: a signed-in user is sent on to returnTo, not shown the form.

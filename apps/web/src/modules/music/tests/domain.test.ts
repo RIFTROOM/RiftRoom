@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createQueue, currentItem, EMPTY_QUEUE, queueItemId, upNext } from '../domain/queue';
-import { createTrack, trackId, trackProgress, type Track } from '../domain/track';
+import { createTrack, trackId, type Track } from '../domain/track';
 
-const track = (id: string, durationMs: number | null = 200_000): Track => {
-  const result = createTrack({ id, title: `Track ${id}`, artists: ['Artist'], durationMs });
+const track = (id: string): Track => {
+  const result = createTrack({ id, title: `Track ${id}`, artists: ['Artist'], durationMs: 200_000 });
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
@@ -27,6 +27,11 @@ describe('createTrack', () => {
       value: { id: 't1', title: 'Midnight Echo', artists: ['Ambient Session'], durationMs: 381_000 },
     });
     expect(createTrack({ id: 't1', title: 'T', artists: ['A'], durationMs: null }).ok).toBe(true);
+    // What is not there is absent, not empty.
+    expect(createTrack({ id: 't1', title: 'T', artists: ['A'], durationMs: 1, album: ' ', genre: 'Ембієнт', coverUrl: null, hasLyrics: false, attribution: null })).toEqual({
+      ok: true,
+      value: { id: 't1', title: 'T', artists: ['A'], durationMs: 1, genre: 'Ембієнт' },
+    });
   });
 
   it.each([
@@ -43,19 +48,6 @@ describe('createTrack', () => {
   });
 });
 
-describe('trackProgress', () => {
-  it('is the rounded share of the track, clamped to 0–100', () => {
-    expect(trackProgress(track('t1', 381_000), 168_000)).toBe(44);
-    expect(trackProgress(track('t1', 200_000), 0)).toBe(0);
-    expect(trackProgress(track('t1', 200_000), 500_000)).toBe(100);
-  });
-
-  it('unknown duration or a nonsense position → 0, never a guess', () => {
-    expect(trackProgress(track('t1', null), 10_000)).toBe(0);
-    expect(trackProgress(track('t1'), -5)).toBe(0);
-    expect(trackProgress(track('t1'), Number.NaN)).toBe(0);
-  });
-});
 
 describe('MusicQueue', () => {
   const items = [

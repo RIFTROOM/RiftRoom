@@ -136,7 +136,7 @@ function MusicPreview() {
           <p className="text-caption font-medium tracking-eyebrow text-muted-foreground uppercase">Зараз грає</p>
           <p className="mt-2 text-lead font-medium">Midnight Echo</p>
           <p className="text-body text-muted-foreground">Ambient Session</p>
-          <Button variant="ghost" size="icon" aria-label="Додати до вподобаного" className="mt-auto self-end text-muted-foreground">
+          <Button variant="ghost" size="icon" aria-label="Додати до улюблених" className="mt-auto self-end text-muted-foreground">
             <Heart strokeWidth={1.5} />
           </Button>
         </div>

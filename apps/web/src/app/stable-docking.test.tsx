@@ -5,30 +5,20 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '../platform/storage/key-value-storage';
 import { waitForWorkspace } from '../test/workspace-ready';
 import { AppRoot } from './AppRoot';
+import { probePlayer } from '../test/player-probe';
 import { createApp, type RiftroomApp } from './composition/create-app';
-import { createDemoAdapters, fakePlaybackEngineLifecycle, type FakePlaybackEngine } from './composition/adapters.demo';
+import { createDemoAdapters, silentDriverLifecycle } from './composition/adapters.demo';
 
 const nav = () => screen.getByRole('navigation', { name: 'Основна навігація' });
 const stage = () => screen.getByRole('main', { name: 'Головна область' });
 const dock = () => screen.getByRole('complementary', { name: 'Віджети' });
 const announcer = () => screen.getByTestId('workspace-announcer');
 
-/** The demo playback session of each test app (the app itself only sees the port). */
-const engines = new WeakMap<RiftroomApp, FakePlaybackEngine>();
-const engineOf = (app: RiftroomApp): FakePlaybackEngine => {
-  const engine = engines.get(app);
-  if (!engine) throw new Error('not a test app');
-  return engine;
-};
+const player = () => within(screen.getByRole('region', { name: 'Плеєр' }));
 
-function createTestApp(path = '/') {
-  const adapters = createDemoAdapters();
-  const app = createApp({ apiBaseUrl: '' }, { adapters, history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
-  engines.set(app, adapters.playbackSession);
-  return app;
-}
-
-const liked = (app: RiftroomApp) => Object.keys(app.dependencies.music.store.getState().liked);
+/** The demo player's time stands still, so positions can be compared. */
+const createTestApp = (path = '/') =>
+  createApp({ apiBaseUrl: '' }, { adapters: createDemoAdapters({ ticking: false }), history: { kind: 'memory', initialEntries: [path] }, overrides: { storage: createMemoryStorage() } });
 
 async function renderApp(app: RiftroomApp = createTestApp()) {
   const view = render(<AppRoot app={app} />);
@@ -74,46 +64,45 @@ describe('Chat keeps its state across moves (it remounts — ADR-0006)', () => {
   });
 });
 
-describe('Music keeps its state; the fake engine lives outside React', () => {
-  it('play / like / progress survive Dock → Stage → Dock; one engine, never recreated or disposed by moves', async () => {
+describe('Music keeps its state; the player lives outside React', () => {
+  it('play / like / progress survive Dock → Stage → Dock; one player, never recreated or disposed by moves', async () => {
     const user = userEvent.setup();
-    const created = fakePlaybackEngineLifecycle.created;
-    const disposed = fakePlaybackEngineLifecycle.disposed;
+    const { created, disposed } = silentDriverLifecycle;
     const app = createTestApp('/');
-    const engine = engineOf(app);
+    const { music } = app.dependencies;
+    const { engineId } = music.player;
     const { path } = await renderApp(app);
 
     await user.click(await within(dock()).findByRole('button', { name: 'Відтворити' }));
-    await user.click(within(dock()).getByRole('button', { name: 'Додати до вподобаного' }));
-    expect(engine.getState().status).toBe('playing');
-    expect(liked(app)).toEqual(['t1']);
+    await user.click(within(dock()).getByRole('button', { name: 'Додати до улюблених' }));
+    await waitFor(() => expect(music.player.getState().phase).toBe('playing'));
+    expect(music.store.getState().liked).toMatchObject({ t1: true });
 
     await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
     await waitFor(() => expect(path()).toBe('/music'));
-    expect(await within(stage()).findByRole('button', { name: 'Пауза' })).toBeTruthy();
-    expect(within(stage()).getByRole('button', { name: 'Додати до вподобаного' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(stage()).getByRole('slider', { name: 'Позиція відтворення' }).getAttribute('aria-valuenow')).toBe('44');
+    await waitForWorkspace({ stage: ['Музика'] });
+    expect(player().getByRole('button', { name: 'Пауза' })).toBeTruthy();
+    expect(player().getByRole('button', { name: 'Додати до улюблених' }).getAttribute('aria-pressed')).toBe('true');
+    expect(player().getByRole('slider', { name: 'Позиція відтворення' }).getAttribute('aria-valuetext')).toBe('2:48 з 6:21');
 
-    await user.click(within(stage()).getByRole('button', { name: 'Згорнути музику' }));
+    await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(path()).toBe('/'));
     expect(await within(dock()).findByRole('button', { name: 'Пауза' })).toBeTruthy();
 
     // Several more moves, including Back / Forward.
-    for (const target of ['/music', '/chat/c2', '/music', '/']) await act(() => app.router.navigate(target));
+    for (const target of ['/music', '/chat/c2', '/music/queue', '/']) await act(() => app.router.navigate(target));
     await act(() => app.router.navigate(-1));
     await act(() => app.router.navigate(1));
 
-    expect(app.dependencies.music.playbackSessionId).toBe(engine.id);
-    expect(fakePlaybackEngineLifecycle.created - created).toBe(1);
-    expect(fakePlaybackEngineLifecycle.disposed - disposed).toBe(0);
-    expect(engine.disposed).toBe(false);
-    expect(document.querySelectorAll(`[data-playback-engine="${engine.id}"]`)).toHaveLength(1);
-    expect(engine.getState()).toEqual({ status: 'playing', positionMs: 168_000 });
-    expect(liked(app)).toEqual(['t1']);
+    expect(music.player.engineId).toBe(engineId);
+    expect(silentDriverLifecycle.created - created).toBe(1);
+    expect(silentDriverLifecycle.disposed - disposed).toBe(0);
+    expect(document.querySelectorAll(`[data-playback-engine="${engineId}"]`)).toHaveLength(1);
+    expect(music.player.getState()).toMatchObject({ phase: 'playing', positionMs: 168_000 });
+    expect(music.store.getState().liked).toMatchObject({ t1: true });
 
     app.dispose();
-    expect(engine.disposed).toBe(true);
-    expect(fakePlaybackEngineLifecycle.disposed - disposed).toBe(1);
+    expect(silentDriverLifecycle.disposed - disposed).toBe(1);
   });
 });
 
@@ -121,12 +110,11 @@ describe('lifecycle', () => {
   it('no leaked subscriptions: subscribers match what is mounted, zero after unmount; a remount of the whole app restores everything', async () => {
     const user = userEvent.setup();
     const app = createTestApp('/');
-    const engine = engineOf(app);
+    const probe = probePlayer(app);
     const first = await renderApp(app);
     // Both Music consumers (Dock widget + mobile mini player) must be mounted before counting.
     await waitForWorkspace({ dock: ['Музика'] });
-    const mounted = engine.subscriberCount; // widget + mobile mini player (CSS decides which shows)
-    expect(mounted).toBe(2);
+    const mounted = probe.subscribers();
     expect(mounted).toBeGreaterThan(0);
 
     await user.click(within(dock()).getByRole('button', { name: 'Відтворити' }));
@@ -134,17 +122,17 @@ describe('lifecycle', () => {
       await act(() => app.router.navigate('/music'));
       await act(() => app.router.navigate('/'));
     }
-    expect(engine.subscriberCount).toBe(mounted);
+    expect(probe.subscribers()).toBe(mounted);
 
     first.view.unmount();
-    expect(engine.subscriberCount).toBe(0);
-    expect(engine.disposed).toBe(false);
+    expect(probe.subscribers()).toBe(0);
+    expect(app.dependencies.music.player.getState().wantsPlay).toBe(true);
 
     // The same app (services outside React) mounted again: state is still there.
     await renderApp(app);
     await waitForWorkspace({ dock: ['Музика'] });
     expect(within(dock()).getByRole('button', { name: 'Пауза' })).toBeTruthy();
-    expect(engine.subscriberCount).toBe(mounted);
+    expect(probe.subscribers()).toBe(mounted);
     app.dispose();
   });
 
@@ -203,7 +191,7 @@ describe('focus and announcements', () => {
     // Music, collapsed, goes back to the context panel: focus follows it there.
     await user.click(within(dock()).getByRole('button', { name: 'Відкрити музику' }));
     await waitFor(() => expect(document.activeElement).toBe(within(stage()).getByRole('heading', { name: 'Музика' })));
-    await user.click(within(stage()).getByRole('button', { name: 'Згорнути музику' }));
+    await user.click(screen.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(document.activeElement).toBe(within(dock()).getByRole('heading', { name: 'Зараз грає' })));
     expect(announcer().textContent).toBe('Музику згорнуто в панель «Зараз грає»');
   });

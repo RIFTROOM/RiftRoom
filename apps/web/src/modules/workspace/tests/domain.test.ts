@@ -185,4 +185,11 @@ describe('preferences', () => {
     expect(rememberSurface(remembered, EMPTY_SURFACE, registry)).toBe(remembered);
     expect(rememberSurface(remembered, dockableSurface('chat'), registry)).toBe(remembered);
   });
+
+  it('a module whose parameter is a section of its page always opens at the beginning', () => {
+    const sections = createDockableRegistry([{ id: 'music', dockOrder: 0, basePath: '/music', param: 'view', rememberParam: false }]);
+    expect(rememberSurface(DEFAULT_PREFERENCES, dockableSurface('music', 'queue'), sections)).toBe(DEFAULT_PREFERENCES);
+    // …whatever an older version of the app has stored.
+    expect(sanitizePreferences({ version: 1, lastParams: { music: 'queue' } }, sections)).toEqual({ preferences: DEFAULT_PREFERENCES, issue: 'entries-dropped' });
+  });
 });

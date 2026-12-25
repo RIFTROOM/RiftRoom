@@ -164,7 +164,7 @@ test.describe('Realtime with the real API (Stage 7)', () => {
     for (let round = 0; round < 2; round += 1) {
       await dock(page).getByRole('button', { name: 'Відкрити музику' }).click();
       await expect(page).toHaveURL(/\/music$/);
-      await stage(page).getByRole('button', { name: 'Згорнути музику' }).click();
+      await page.getByRole('button', { name: 'Згорнути музику' }).click();
       await expect(page).toHaveURL(/\/$/);
     }
     await rail(page).getByRole('link', { name: 'Чат', exact: true }).click();

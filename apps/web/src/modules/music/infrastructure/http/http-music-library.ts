@@ -1,4 +1,4 @@
-import { MUSIC_PAGE_LIMIT, MUSIC_ROUTES, PlaybackDescriptorSchema, TrackListResponseSchema, type TrackDto } from '@riftroom/contracts';
+import { MUSIC_PAGE_LIMIT, MUSIC_ROUTES, PlaybackDescriptorSchema, TrackListResponseSchema, TrackLyricsSchema, type TrackDto } from '@riftroom/contracts';
 import { PlaybackError, type PlaybackResolver } from '../../../playback';
 import { MusicSignedOutError, type LibraryCallOptions, type LibraryPage, type MusicLibraryPort } from '../../application/ports/music-library.port';
 import { createTrack } from '../../domain/track';
@@ -45,11 +45,25 @@ export function createHttpMusic({ fetch, baseUrl = '' }: HttpMusicOptions): { li
     if (response.status === 401) throw new MusicSignedOutError();
     if (response.status !== 200) throw new UnexpectedMusicResponseError(response.status);
     const { tracks, nextCursor } = TrackListResponseSchema.parse(await response.json());
-    return { tracks: tracks.map(toLibraryTrack), nextCursor };
+    return { tracks: tracks.map((dto) => toLibraryTrack(dto, baseUrl)), nextCursor };
   }
 
   return {
     library: {
+      recent: (cursor, options) => list(MUSIC_ROUTES.recent, cursor === null ? {} : { cursor }, options),
+      async recordPlayed(trackId) {
+        const response = await call(MUSIC_ROUTES.played(encodeURIComponent(trackId)), { method: 'PUT', body: {} });
+        if (response.status === 401) throw new MusicSignedOutError();
+        if (response.status !== 204) throw new UnexpectedMusicResponseError(response.status);
+      },
+      async lyrics(trackId, options) {
+        const response = await call(MUSIC_ROUTES.lyrics(encodeURIComponent(trackId)), options);
+        if (response.status === 401) throw new MusicSignedOutError();
+        if (response.status === 404) return null;
+        if (response.status !== 200) throw new UnexpectedMusicResponseError(response.status);
+        const { synced, lines } = TrackLyricsSchema.parse(await response.json());
+        return { synced, lines };
+      },
       search: (query, cursor, options) => list(MUSIC_ROUTES.tracks, { ...(query === '' ? {} : { query }), ...(cursor === null ? {} : { cursor }) }, options),
       liked: (cursor, options) => list(MUSIC_ROUTES.liked, cursor === null ? {} : { cursor }, options),
       async setLiked(trackId, liked) {
@@ -78,8 +92,8 @@ export function createHttpMusic({ fetch, baseUrl = '' }: HttpMusicOptions): { li
   };
 }
 
-function toLibraryTrack({ liked, ...dto }: TrackDto): LibraryPage['tracks'][number] {
-  const track = createTrack(dto);
+function toLibraryTrack({ liked, coverUrl, ...dto }: TrackDto, baseUrl: string): LibraryPage['tracks'][number] {
+  const track = createTrack({ ...dto, coverUrl: coverUrl && `${baseUrl}${coverUrl}` });
   if (!track.ok) throw new UnexpectedMusicResponseError(200);
   return { track: track.value, liked };
 }

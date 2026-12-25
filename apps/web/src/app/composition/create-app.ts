@@ -15,8 +15,8 @@ import type { AuthApiPort } from '../../modules/auth';
 import { createAuthModule } from '../../modules/auth/auth.module';
 import type { ChatApiPort } from '../../modules/chat';
 import { createChatModule } from '../../modules/chat/chat.module';
-import type { MusicApiPort, PlaybackSessionPort } from '../../modules/music';
-import { createMusicModule, createMusicPlayerModule, type MusicModule } from '../../modules/music/music.module';
+import { createMusicModule } from '../../modules/music/music.module';
+import { createSoundSettingsStorage } from '../../modules/playback/infrastructure/sound-settings-storage';
 import { createPlaybackModule } from '../../modules/playback/playback.module';
 import type { FeedPort, FriendsActivityPort } from '../../modules/social';
 import { createSocialModule } from '../../modules/social/social.module';
@@ -47,7 +47,7 @@ export interface CreateAppOptions {
 export interface RiftroomApp {
   readonly dependencies: AppDependencies;
   readonly router: AppRouter;
-  /** Closes the realtime connection, stops the Auth, Workspace, Chat, Music, Playback and Social modules, the adapters (the demo's playback session) and the router, aborts requests. Idempotent. */
+  /** Closes the realtime connection, stops the Auth, Workspace, Chat, Music, Playback and Social modules, the adapters and the router, aborts requests. Idempotent. */
   dispose(): void;
 }
 
@@ -88,30 +88,29 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
   const chatApi: ChatApiPort = adapters.chatApi;
   const chat = overrides.chat ? { ...overrides.chat, dispose: () => {} } : createChatModule({ api: chatApi });
 
-  // Music module. In the demo: a fixed queue and a session without sound, both the caller's. Otherwise (Stage 8) the
   // Playback module: the tab's ONE PlaybackEngine, created here and nowhere else (rule F6), outside React — no render,
-  // route or moved widget can restart the sound.
-  const playback =
-    'player' in adapters
-      ? createPlaybackModule({
-          resolver: adapters.player.resolver,
-          drivers: adapters.player.drivers,
-          singleton: import.meta.env.DEV && import.meta.env.MODE !== 'test',
-        })
-      : null;
-  const createMusic = (): MusicModule => {
-    if ('player' in adapters) {
-      if (!playback) throw new Error('RIFTROOM: the Playback module is missing');
-      // 401 from the library: Auth reads the session again and decides; the binding below follows it.
-      const onSignedOut = () => void auth.useCases.refreshSession();
-      return createMusicPlayerModule({ library: adapters.player.library, controls: playback.controls, onSignedOut });
-    }
-    const musicApi: MusicApiPort = adapters.musicApi;
-    const playbackSession: PlaybackSessionPort = adapters.playbackSession;
-    return createMusicModule({ api: musicApi, playback: playbackSession });
-  };
-  const music = overrides.music ? { ...overrides.music, dispose: () => {} } : createMusic();
-  const unbindMusic = bindMusicToSession({ auth, music });
+  // route or moved widget can restart the sound. The demo differs by its driver alone: it makes no sound.
+  const { library, playlists, resolver, drivers, soundProcessor, open } = adapters.music;
+  const playback = createPlaybackModule({
+    resolver,
+    drivers,
+    soundProcessor,
+    soundStorage: createSoundSettingsStorage(storage),
+    singleton: import.meta.env.DEV && import.meta.env.MODE !== 'test',
+  });
+
+  // Music module: the library, the playlists and the player over it.
+  const music = overrides.music
+    ? { ...overrides.music, dispose: () => {} }
+    : createMusicModule({
+        library,
+        playlists,
+        controls: playback.controls,
+        sound: playback.sound,
+        // 401 from the library: Auth reads the session again and decides; the binding below follows it.
+        onSignedOut: () => void auth.useCases.refreshSession(),
+      });
+  const unbindMusic = bindMusicToSession({ auth, music, controls: playback.controls, open });
 
   // Social module (Feed, composer, Friends Activity): ports bound to the caller's adapters (typed — L7).
   // The composer's "current track" comes from Music and its author from Auth, through ports built
@@ -167,7 +166,7 @@ export function createApp(config: AppConfig, { adapters, overrides = {}, history
       workspace.dispose();
       chat.dispose();
       music.dispose();
-      playback?.dispose();
+      playback.dispose();
       social.dispose();
       adapters.dispose();
       router.dispose();

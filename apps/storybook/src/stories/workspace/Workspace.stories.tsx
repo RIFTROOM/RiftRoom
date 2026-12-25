@@ -52,14 +52,14 @@ export const ChatExpanded: Story = {
   },
 };
 
-/** Music as the open page: the context panel keeps only Friends Activity. */
+/** Music as the open page: a frame of its own instead of the sidebar and the context panel (D-17). */
 export const MusicExpanded: Story = {
   name: 'Music page',
   args: { surface: 'music' },
   play: async ({ canvas }) => {
-    const panel = canvas.getByRole('complementary', { name: 'Віджети' });
-    await expect(within(panel).queryByRole('heading', { name: 'Музика' })).toBeNull();
-    await expect(within(panel).getByRole('heading', { level: 2, name: 'Друзі зараз' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('complementary', { name: 'Віджети' })).toBeNull();
+    await expect(canvas.getByRole('region', { name: 'Плеєр' })).toBeVisible();
+    await expect(canvas.getByRole('navigation', { name: 'Основна навігація' })).toBeVisible();
   },
 };
 
@@ -69,9 +69,8 @@ export const Interactive: Story = {
   play: async ({ canvas, canvasElement }) => {
     const frame = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Відкрити музику в головній області' }));
-    await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'content'));
-    await waitFor(() => expect(within(frame.getByRole('complementary', { name: 'Віджети' })).queryByRole('heading', { name: 'Музика' })).toBeNull());
-    await userEvent.click(canvas.getByRole('button', { name: 'Повернути музику на бічну панель' }));
+    await waitFor(() => expect(frame.getByRole('region', { name: 'Плеєр' })).toBeVisible());
+    await userEvent.click(canvas.getByRole('button', { name: 'Згорнути музику' }));
     await waitFor(() => expect(frame.getByRole('main')).toHaveAttribute('data-mode', 'home'));
   },
 };

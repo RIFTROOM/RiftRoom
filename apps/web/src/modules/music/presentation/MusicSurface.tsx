@@ -1,10 +1,9 @@
-import { MusicPage, NowPlaying, type WorkspacePlacement } from '@riftroom/ui';
-import { musicLabels, playerCopy, playerLabels } from './copy';
+import { NowPlaying, type WorkspacePlacement } from '@riftroom/ui';
+import { musicLabels } from './copy';
 import { useMusicModule } from './context';
-import { useNowPlaying, usePagePlayer } from './now-playing';
-
-/** The demo's hint also speaks of rooms, which do not exist yet. */
-const realLabels = { ...musicLabels, nothingPlayingHint: playerCopy.nothingPlayingHint };
+import { useNowPlaying } from './hooks';
+import { MusicPage } from './MusicPage';
+import type { MusicPageSlots } from './page-context';
 
 /**
  * Props the Music surface understands. Structurally the Workspace's DockableSurfaceProps — Music
@@ -12,64 +11,30 @@ const realLabels = { ...musicLabels, nothingPlayingHint: playerCopy.nothingPlayi
  */
 export interface MusicSurfaceProps {
   readonly placement: WorkspacePlacement;
-  /** Route parameter — `/music` has none. */
+  /** `/music/:view`; null — `/music`. */
   readonly param: string | null;
   readonly onOpenInStage: (param?: string | null) => void;
   readonly onReturnToDock?: () => void;
+  /** The parts of the app shell the page places in its own frame. */
+  readonly page?: MusicPageSlots;
+}
+
+
+function CompactNowPlaying({ onOpen }: { onOpen: () => void }) {
+  const { engineId: _engineId, ...now } = useNowPlaying();
+  return <NowPlaying labels={musicLabels} {...now} onOpen={onOpen} />;
 }
 
 /**
- * Music wherever the Workspace puts it: the Music page in the main area, compact Now Playing in the
- * context panel (D-15, redesign 3/3). It remounts when it moves (ADR-0006); play / pause lives in the
- * playback session, the queue and "liked" in the Music store — all outside React, so a move changes
- * none of it. In the demo previous / next / seek are shown as "незабаром" and nothing is audible; with the real player
- * (Stage 8) the same views drive the one PlaybackEngine of the tab.
+ * Music wherever the Workspace puts it: its own page in the main area (DESIGN D-17), compact Now Playing in the
+ * context panel (D-15). It remounts when it moves (ADR-0006); the player, the queue, the lists and the sound settings
+ * live outside React, so a move changes none of them and the sound goes on.
  */
-export function MusicSurface({ placement, onOpenInStage, onReturnToDock }: MusicSurfaceProps) {
-  const music = useNowPlaying();
-  const pagePlayer = usePagePlayer(music);
+export function MusicSurface({ placement, param, page, onOpenInStage, onReturnToDock }: MusicSurfaceProps) {
   const { player } = useMusicModule();
-  const labels = player ? realLabels : musicLabels;
   return (
-    <div data-playback-engine={music.playbackSessionId} className="contents">
-      {placement === 'stage' ? (
-        <MusicPage
-          labels={labels}
-          track={music.track}
-          isPlaying={music.isPlaying}
-          progress={music.progress}
-          positionLabel={music.positionLabel}
-          durationLabel={music.durationLabel}
-          liked={music.liked}
-          queue={music.queue}
-          likedTracks={music.likedTracks}
-          onPlayPause={music.togglePlayback}
-          onToggleLike={music.toggleLike}
-          onCollapse={onReturnToDock}
-          {...(player && {
-            onPrevious: player.previous,
-            ...(music.hasNext && { onNext: player.next }),
-            ...(!music.loading && { onSeek: player.seekTo }),
-            ...(music.starting && { statusLabel: playerLabels.loading }),
-          })}
-          notice={music.notice}
-          player={pagePlayer}
-        />
-      ) : (
-        <NowPlaying
-          labels={labels}
-          track={music.track}
-          isPlaying={music.isPlaying}
-          progress={music.progress}
-          positionLabel={music.positionLabel}
-          durationLabel={music.durationLabel}
-          liked={music.liked}
-          onPlayPause={music.togglePlayback}
-          onToggleLike={music.toggleLike}
-          onOpen={() => onOpenInStage()}
-          notice={music.notice}
-        />
-      )}
+    <div data-playback-engine={player.engineId} className="contents">
+      {placement === 'stage' && page ? <MusicPage param={param} slots={page} onOpen={onOpenInStage} onCollapse={onReturnToDock} /> : <CompactNowPlaying onOpen={() => onOpenInStage()} />}
     </div>
   );
 }

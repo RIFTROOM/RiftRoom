@@ -1,3 +1,4 @@
+import type { Lyrics } from '../../domain/lyrics';
 import type { Track, TrackId } from '../../domain/track';
 
 export interface LibraryTrack {
@@ -23,11 +24,17 @@ export class MusicSignedOutError extends Error {
   }
 }
 
-/** The catalogue and the account's own "liked" (Stage 8.2). Rejects with MusicSignedOutError, or anything else for "try later". */
+/** The catalogue and the account's own "liked" and "recently played". Rejects with MusicSignedOutError, or anything else for "try later". */
 export interface MusicLibraryPort {
   /** An empty query lists the whole catalogue. */
   search(query: string, cursor: string | null, options?: LibraryCallOptions): Promise<LibraryPage>;
   /** Newest like first. */
   liked(cursor: string | null, options?: LibraryCallOptions): Promise<LibraryPage>;
   setLiked(trackId: TrackId, liked: boolean): Promise<void>;
+  /** Last played first, each track once. */
+  recent(cursor: string | null, options?: LibraryCallOptions): Promise<LibraryPage>;
+  /** The track has just started. */
+  recordPlayed(trackId: TrackId): Promise<void>;
+  /** null — the track has no text. */
+  lyrics(trackId: TrackId, options?: LibraryCallOptions): Promise<Lyrics | null>;
 }

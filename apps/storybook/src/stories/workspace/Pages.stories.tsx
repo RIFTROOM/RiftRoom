@@ -1,8 +1,8 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
-import { MusicMiniPlayer, MusicPage, NowPlaying, type MusicPagePlayer } from '@riftroom/ui';
-import { useState } from 'react';
+import { MusicMiniPlayer, NowPlaying } from '@riftroom/ui';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ChatPageDemo, musicLabels, musicPageLabels, tracks, useMusicDemo } from '../../mocks/workspace';
+import { MusicPageDemo } from '../../mocks/music';
+import { ChatPageDemo, musicLabels, tracks, useMusicDemo } from '../../mocks/workspace';
 
 /**
  * The Chat and Music sections and the compact player (D-15, redesign 3/3) on the real components,
@@ -81,101 +81,77 @@ export const ChatNarrow: Story = {
   },
 };
 
-function MusicPageStory() {
-  const music = useMusicDemo();
-  return <MusicPage {...music} queue={tracks.slice(1)} likedTracks={music.liked && music.track ? [music.track] : []} onCollapse={() => {}} />;
-}
+/** The Music page is as high as the window: only its width is set here. */
+const phone: Decorator = (Story) => (
+  <div style={{ width: 390, maxWidth: '100%' }}>
+    <Story />
+  </div>
+);
+const full = { layout: 'fullscreen' } as const;
 
-export const MusicDesktop: Story = {
-  name: 'Music · desktop',
-  decorators: [box(1040, 760)],
-  render: () => <MusicPageStory />,
+/** Floating sidebar and player over the blurred cover (D-17). */
+export const MusicHome: Story = {
+  name: 'Music · home',
+  parameters: full,
+  render: () => <MusicPageDemo onCollapse={() => {}} />,
   play: async ({ canvas, canvasElement }) => {
-    const page = canvas.getByRole('region', { name: 'Музика' });
-    await userEvent.click(within(page).getByRole('button', { name: 'Додати до вподобаного' }));
-    await expect(within(page).getByRole('list', { name: 'Вподобане' })).toHaveTextContent('Midnight Echo');
-    await expect(within(page).getByRole('button', { name: 'Наступний трек — незабаром' })).toBeDisabled();
+    const player = within(canvas.getByRole('region', { name: 'Плеєр' }));
+    await userEvent.click(player.getByRole('button', { name: 'Додати до улюблених' }));
+    await userEvent.click(canvas.getByRole('link', { name: 'Улюблені' }));
+    await expect(canvas.getByRole('list', { name: 'Треки' })).toHaveTextContent('Midnight Echo');
+    await userEvent.click(player.getByRole('button', { name: 'Наступний трек' }));
+    await expect(player.getByText('Northern Lights')).toBeVisible();
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Пошук треків' }), 'low');
+    await expect(within(canvas.getByRole('list', { name: 'Треки' })).getAllByRole('listitem')).toHaveLength(1);
+    await userEvent.clear(canvas.getByRole('searchbox', { name: 'Пошук треків' }));
     await noOverflow(canvasElement);
   },
 };
 
-export const MusicNarrow: Story = {
-  name: 'Music · narrow',
-  decorators: [box(360, 760)],
-  render: () => <MusicPageStory />,
-  play: async ({ canvasElement }) => {
-    await noOverflow(canvasElement);
+export const MusicQueue: Story = {
+  name: 'Music · queue',
+  parameters: full,
+  render: () => <MusicPageDemo view="queue" />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Нижче в черзі: Northern Lights' }));
+    await expect(within(canvas.getByRole('list', { name: 'Черга' })).getAllByRole('listitem')[2]).toHaveTextContent('Northern Lights');
   },
 };
 
-const nothing = () => {};
-
-/** The real player's sections (Stage 8) with story-local state: no sound, no requests. */
-function MusicPlayerStory({ notice }: { notice?: string }) {
-  const music = useMusicDemo();
-  const [queue, setQueue] = useState(tracks.slice(1, 4));
-  const [query, setQuery] = useState('');
-  const [volume, setVolume] = useState(70);
-  const list = { busy: false, hasMore: false, empty: 'Нічого не знайдено.', onMore: nothing, onRetry: nothing };
-  const found = tracks.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
-  const player: MusicPagePlayer = {
-    labels: {
-      volume: 'Гучність',
-      mute: 'Вимкнути звук',
-      unmute: 'Увімкнути звук',
-      search: 'Пошук треків',
-      catalogue: 'Треки',
-      loading: 'Завантаження…',
-      more: 'Показати ще',
-      retry: 'Спробувати ще раз',
-      clearQueue: 'Очистити чергу',
-      likeTrack: (title) => `Додати до вподобаного: ${title}`,
-      queueTrack: (title) => `Додати в чергу: ${title}`,
-      moveUp: (title) => `Вище в черзі: ${title}`,
-      moveDown: (title) => `Нижче в черзі: ${title}`,
-      removeFromQueue: (title) => `Прибрати з черги: ${title}`,
-    },
-    volume,
-    onVolume: setVolume,
-    seekStep: 1,
-    onPlayEntry: nothing,
-    onRemoveEntry: (id) => setQueue((all) => all.filter((item) => item.id !== id)),
-    onMoveEntry: nothing,
-    onClearQueue: () => setQueue([]),
-    query,
-    onQuery: setQuery,
-    resultsSummary: query === '' ? '' : `Знайдено треків: ${found.length}`,
-    results: { ...list, tracks: found.map((track) => ({ ...track, liked: track.id === 't2' })) },
-    liked: { ...list, tracks: tracks.slice(1, 2).map((track) => ({ ...track, liked: true })) },
-    onPlayTrack: nothing,
-    onQueueTrack: nothing,
-    onLikeTrack: nothing,
-  };
-  return <MusicPage {...music} isPlaying={music.isPlaying && notice === undefined} queue={queue} onPrevious={nothing} onNext={nothing} onSeek={nothing} onCollapse={nothing} notice={notice} player={player} />;
-}
-
-export const MusicPlayerDesktop: Story = {
-  name: 'Music · real player, desktop',
-  decorators: [box(1040, 760)],
-  render: () => <MusicPlayerStory />,
-  play: async ({ canvas, canvasElement }) => {
-    const page = canvas.getByRole('region', { name: 'Музика' });
-    await userEvent.type(within(page).getByRole('searchbox', { name: 'Пошук треків' }), 'low');
-    await expect(within(within(page).getByRole('list', { name: 'Треки' })).getAllByRole('listitem')).toHaveLength(1);
-    await userEvent.click(within(page).getByRole('button', { name: 'Очистити чергу' }));
-    await expect(within(page).getByText('Черга порожня.')).toBeVisible();
-    await userEvent.clear(within(page).getByRole('searchbox', { name: 'Пошук треків' }));
-    await noOverflow(canvasElement);
+/** Six bands over the spectrum, and one effect at a time. */
+export const MusicSound: Story = {
+  name: 'Music · sound',
+  parameters: full,
+  render: () => <MusicPageDemo view="sound" />,
+  play: async ({ canvas }) => {
+    const band = canvas.getByRole('slider', { name: '60 Гц' });
+    band.focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(band).toHaveAttribute('aria-valuenow', '4.5');
+    await userEvent.click(canvas.getByRole('button', { name: 'Телефон' }));
+    await expect(canvas.getByRole('button', { name: 'Телефон' })).toHaveAttribute('aria-pressed', 'true');
   },
 };
 
-/** The browser waits for a press (autoplay), on a phone. */
-export const MusicPlayerNarrow: Story = {
-  name: 'Music · real player, narrow, blocked',
-  decorators: [box(360, 760)],
-  render: () => <MusicPlayerStory notice="Браузер не дозволив почати звук. Натисніть «Відтворити»." />,
+export const MusicLyrics: Story = {
+  name: 'Music · synced text',
+  parameters: full,
+  render: () => <MusicPageDemo view="lyrics" />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Опівночі все звучить повільніше' }));
+    await expect(canvas.getByRole('button', { name: 'Опівночі все звучить повільніше' })).toHaveAttribute('aria-current', 'true');
+  },
+};
+
+/** A phone: the sections are tabs under the player; the browser waits for a press (autoplay). */
+export const MusicPhone: Story = {
+  name: 'Music · phone, blocked',
+  parameters: full,
+  decorators: [phone],
+  render: () => <MusicPageDemo view="library" notice="Браузер не дозволив почати звук. Натисніть «Відтворити»." />,
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(within(canvas.getByRole('navigation', { name: 'Розділи музики' })).getByRole('button', { name: 'Ще' })).toBeVisible();
     await noOverflow(canvasElement);
   },
 };
@@ -201,7 +177,7 @@ export const CompactNowPlaying: Story = {
 export const CompactNowPlayingEmpty: Story = {
   name: 'Now Playing · nothing playing',
   decorators: [box(340, 200)],
-  render: () => <NowPlaying labels={musicPageLabels} track={null} onPlayPause={() => {}} onOpen={() => {}} />,
+  render: () => <NowPlaying labels={musicLabels} track={null} onPlayPause={() => {}} onOpen={() => {}} />,
 };
 
 /** Mobile mini player: track (opens Music) and play / pause on 44 px targets. */

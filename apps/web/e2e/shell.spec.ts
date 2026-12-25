@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dock, openWorkspace, stage, waitForWorkspace } from './helpers';
+import { dock, openWorkspace, player, stage, waitForWorkspace } from './helpers';
 
 /*
  * The Apple-inspired app shell (D-15), checked by DOM geometry — no screenshots: sidebar · main ·
@@ -94,7 +94,7 @@ test.describe('Feed and module pages', () => {
 
     await page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', { name: 'Музика' }).click();
     await waitForWorkspace(page, '/music');
-    await expect(stage(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
+    await expect(player(page).getByRole('button', { name: 'Пауза' })).toBeVisible();
     await page.goBack();
     await waitForWorkspace(page, '/chat/c1');
     await expect(stage(page).getByRole('textbox', { name: 'Повідомлення' })).toHaveValue('чернетка');
